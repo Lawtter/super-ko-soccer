@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Super KO Soccer — Laboratorio 8-bit vs 2D HD</title>
+    <style>
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body {
+        background: #090d14;
+        color: #f1f5f9;
+        font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 14px;
+        gap: 12px;
+      }
+      header {
+        width: 100%;
+        max-width: 960px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+      h1 {
+        font-size: 19px;
+        color: #fde047;
+        letter-spacing: 0.04em;
+      }
+      h1 span { color: #38bdf8; font-size: 13px; }
+      .back-link {
+        color: #0f172a;
+        background: #fde047;
+        text-decoration: none;
+        font-weight: 800;
+        font-size: 12px;
+        padding: 7px 14px;
+        border-radius: 8px;
+      }
+      .canvas-card {
+        width: 100%;
+        max-width: 960px;
+        background: #0f172a;
+        border: 2px solid #334155;
+        border-radius: 12px;
+        overflow: hidden;
+        box-shadow: 0 18px 45px rgba(0, 0, 0, 0.55);
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        aspect-ratio: 16 / 9;
+        background: #146b1e;
+      }
+      .info-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 12px 16px;
+        background: #0b1120;
+        border-top: 1px solid #1e293b;
+      }
+      .shot-desc h2 { font-size: 15px; color: #fde047; }
+      .shot-desc p { font-size: 12px; color: #cbd5e1; margin-top: 3px; max-width: 520px; }
+      .sim-controls {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 7px;
+        align-items: center;
+      }
+      .sim-controls button {
+        background: #1e293b;
+        color: #f8fafc;
+        border: 1px solid #475569;
+        border-radius: 8px;
+        padding: 7px 11px;
+        font-family: inherit;
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .sim-controls button.primary {
+        background: #16a34a;
+        border-color: #22c55e;
+      }
+      .sim-controls button.active {
+        background: #2563eb;
+        border-color: #60a5fa;
+      }
+      .sim-controls button.hd-active {
+        background: linear-gradient(135deg, #f59e0b, #ef4444);
+        border-color: #fde047;
+        color: #0f172a;
+      }
+      .grid {
+        width: 100%;
+        max-width: 960px;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+        gap: 10px;
+      }
+      .shot-btn {
+        background: #111827;
+        border: 2px solid #1e293b;
+        border-radius: 10px;
+        padding: 11px;
+        color: #f8fafc;
+        font-family: inherit;
+        text-align: left;
+        cursor: pointer;
+        transition: transform 0.08s ease, border-color 0.1s ease;
+      }
+      .shot-btn:hover { transform: translateY(-2px); border-color: #475569; }
+      .shot-btn.selected {
+        border-color: #fde047;
+        background: #172033;
+      }
+      .shot-btn .title { font-size: 13px; font-weight: 800; color: #fde047; }
+      .shot-btn .sub { font-size: 11px; color: #94a3b8; margin-top: 4px; line-height: 1.3; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>✨ COMPARATIVA 8-BIT vs 2D HD (TIENDA) <span>· SUPER KO SOCCER</span></h1>
+      <a class="back-link" href="/">← Volver al Juego</a>
+    </header>
+
+    <div class="canvas-card">
+      <canvas id="demo-canvas" width="852" height="480"></canvas>
+      <div class="info-bar">
+        <div class="shot-desc">
+          <h2 id="shot-title">🦈 TIRO TIBURÓN</h2>
+          <p id="shot-detail">Cambia entre 8-bit Clásico y 2D HD con textura para comparar cómo se verían los skins y súper tiros de la tienda.</p>
+        </div>
+        <div class="sim-controls">
+          <button id="style-8bit" type="button">🕹️ 8-bit Clásico</button>
+          <button id="style-hd" class="hd-active" type="button">✨ 2D HD + Textura (Skin)</button>
+          <button id="def-0" type="button">0 Def</button>
+          <button id="def-2" class="active" type="button">2 Def</button>
+          <button id="def-3" type="button">3 Def (Detienen)</button>
+          <button id="btn-fire" class="primary" type="button">▶ Disparar</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid" id="shot-grid"></div>
+
+    <script type="module" src="/src/supershotsDemo.ts"></script>
+  </body>
+</html>

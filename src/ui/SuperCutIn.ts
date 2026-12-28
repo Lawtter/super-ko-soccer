@@ -1,0 +1,277 @@
+import type { PlayerCosmetics } from '../data/teams';
+
+export interface SuperCutInState {
+  cosmetics: PlayerCosmetics;
+  shotName: string;
+  shout: string;
+  accentColor: string;
+  side: 'left' | 'right';
+  timer: number;
+  duration: number;
+}
+
+const SHOT_SHOUTS: Record<string, string> = {
+  'TIRO TIBURÓN': '¡MUERDE, TIBURÓN!',
+  'TIRO METEORITO': '¡CAEN DEL CIELO!',
+  'TIRO RELÁMPAGO': '¡DESCARGA TOTAL!',
+  'TIRO APLANADORA': '¡A VOLAR TODOS!',
+  'TIRO TORNADO': '¡REMOLINO KO!',
+  'TIRO ESPEJISMO x3': '¡ADIVINA CUÁL ES!',
+  'TIRO CONGELADOR': '¡QUEDEN HELADOS!',
+  'TIRO BOMBA': '¡VA A EXPLOTAR!',
+  'TIRO COHETE': '¡TURBO AL MÁXIMO!',
+  'TIRO DRAGÓN': '¡FUEGO DE DRAGÓN!',
+  'TIRO CUBO DE RUBIK': '¡RESUELVE ESTO!',
+  'TIRO CANGURO': '¡SALTO IMPARABLE!',
+  'TIRO AGUJERO NEGRO': '¡GRAVEDAD CERO!',
+  'TIRO TERREMOTO': '¡TIEMBLA EL PISO!',
+};
+
+export function getShoutForShot(shotName: string): string {
+  return SHOT_SHOUTS[shotName.toUpperCase()] ?? '¡TOMA SÚPER TIRO!';
+}
+
+/**
+ * Modal/viñeta estilo anime-arcade que entra desde la esquina superior
+ * mostrando el rostro en primer plano del jugador gritando su Súper Tiro
+ * (usando sus prendas reales de `cosmetics`!).
+ */
+export function drawSuperCutIn(
+  ctx: CanvasRenderingContext2D,
+  cutIn: SuperCutInState,
+  canvasW: number
+): void {
+  const progress = 1 - cutIn.timer / Math.max(0.01, cutIn.duration);
+  // Entrada rápida (0..0.15), sostenido (0.15..0.82), salida rápida (0.82..1)
+  let slide = 1;
+  if (progress < 0.15) {
+    slide = easeOutBack(progress / 0.15);
+  } else if (progress > 0.82) {
+    slide = Math.max(0, 1 - (progress - 0.82) / 0.18);
+  }
+
+  const boxW = 166;
+  const boxH = 54;
+  const margin = 8;
+  const targetX = cutIn.side === 'left' ? margin : canvasW - boxW - margin;
+  const offX = cutIn.side === 'left' ? -boxW - 16 : canvasW + 16;
+  const x = offX + (targetX - offX) * slide;
+  const y = 8;
+
+  ctx.save();
+  ctx.translate(x, y);
+
+  // Sombra fuerte del modal
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+  ctx.fillRect(3, 3, boxW, boxH);
+
+  // Fondo inclinado dinámico con líneas de velocidad estilo cómic/anime
+  ctx.fillStyle = '#090d16';
+  ctx.fillRect(0, 0, boxW, boxH);
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(2, 2, boxW - 4, boxH - 4);
+  ctx.clip();
+
+  // Líneas de velocidad animadas
+  const speedShift = (performance.now() * 0.18) % 24;
+  ctx.fillStyle = cutIn.accentColor;
+  ctx.globalAlpha = 0.22;
+  for (let i = -1; i < 6; i++) {
+    const ly = i * 11 + (speedShift % 11);
+    ctx.fillRect(0, ly, boxW, 3);
+  }
+  ctx.globalAlpha = 1;
+
+  // Fondo del retrato
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(4, 4, 48, 46);
+
+  // Retrato en primer plano del jugador hablando/gritando!
+  drawCloseUpPortrait(ctx, cutIn.cosmetics, 28, 34, progress);
+
+  ctx.restore();
+
+  // Marco brillante doble
+  ctx.strokeStyle = cutIn.accentColor;
+  ctx.lineWidth = 2;
+  ctx.strokeRect(1, 1, boxW - 2, boxH - 2);
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(3, 3, 48, 48);
+
+  // Globo de diálogo / grito animado
+  const bubbleX = 56;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(bubbleX, 7, boxW - bubbleX - 6, 20);
+  // Triangulito del globo apuntando a la boca del jugador
+  ctx.beginPath();
+  ctx.moveTo(bubbleX, 14);
+  ctx.lineTo(bubbleX - 5, 18);
+  ctx.lineTo(bubbleX, 21);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#0f172a';
+  ctx.font = 'bold 8px monospace';
+  ctx.fillText(cutIn.shout, bubbleX + 4, 20);
+
+  // Nombre del Súper Tiro abajo
+  ctx.fillStyle = cutIn.accentColor;
+  ctx.font = 'bold 9px monospace';
+  ctx.fillText(`⚡ ${cutIn.shotName}`, bubbleX + 2, 41);
+
+  ctx.restore();
+}
+
+function drawCloseUpPortrait(
+  ctx: CanvasRenderingContext2D,
+  c: PlayerCosmetics,
+  cx: number,
+  cy: number,
+  progress: number
+): void {
+  const talkingOpen = Math.floor(progress * 18) % 2 === 0;
+  const jitter = Math.sin(progress * 45) * 0.8;
+
+  ctx.save();
+  ctx.translate(cx, cy + jitter);
+
+  // Hombros / camiseta en primer plano
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(-20, 6, 40, 14);
+  ctx.fillStyle = c.jerseyPrimary;
+  ctx.fillRect(-18, 8, 36, 12);
+  ctx.fillStyle = c.jerseyAccent;
+  ctx.fillRect(-16, 12, 32, 4);
+
+  // Cuello
+  ctx.fillStyle = c.skin;
+  ctx.fillRect(-5, 3, 10, 6);
+
+  // Cabeza grande expresiva
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(-14, -22, 28, 26);
+  ctx.fillStyle = c.skin;
+  ctx.fillRect(-12, -20, 24, 22);
+
+  // Pelo arriba en primer plano según el corte del jugador!
+  if (c.hairStyle === 'bald') {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(-6, -18, 5, 2);
+  } else {
+    ctx.fillStyle = c.hairColor;
+    if (c.hairStyle === 'afro') {
+      ctx.fillRect(-17, -29, 34, 13);
+      ctx.fillRect(-18, -24, 5, 14);
+      ctx.fillRect(13, -24, 5, 14);
+    } else if (c.hairStyle === 'mohawk') {
+      ctx.fillRect(-5, -31, 10, 12);
+      ctx.fillRect(-12, -23, 24, 4);
+    } else if (c.hairStyle === 'buzz') {
+      ctx.fillRect(-13, -23, 26, 4);
+    } else if (c.hairStyle === 'receding') {
+      // Entradas pronunciadas (estilo Dayro Moreno!) en primer plano
+      ctx.fillRect(-14, -22, 5, 12);
+      ctx.fillRect(9, -22, 5, 12);
+      ctx.fillRect(-6, -24, 12, 4);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(-9, -19, 3, 2);
+      ctx.fillRect(6, -19, 3, 2);
+    } else if (c.hairStyle === 'dreads') {
+      ctx.fillRect(-15, -27, 30, 9);
+      ctx.fillRect(-16, -18, 4, 16);
+      ctx.fillRect(12, -18, 4, 16);
+    } else if (c.hairStyle === 'quiff') {
+      ctx.fillRect(-13, -25, 26, 7);
+      ctx.fillRect(-4, -30, 15, 6);
+    } else if (c.hairStyle === 'mullet' || c.hairStyle === 'ponytail') {
+      ctx.fillRect(-14, -26, 28, 8);
+      ctx.fillRect(-17, -18, 5, 18);
+      ctx.fillRect(12, -18, 4, 12);
+    } else {
+      ctx.fillRect(-14, -26, 28, 8);
+      ctx.fillRect(-15, -22, 4, 10);
+      ctx.fillRect(11, -22, 4, 8);
+      if (c.hairStyle === 'spiky') {
+        ctx.fillRect(-8, -30, 6, 5);
+        ctx.fillRect(1, -29, 6, 4);
+      }
+    }
+  }
+
+  // Accesorio real del jugador (banda, gorra o gafas!)
+  if (c.accessory === 'headband') {
+    ctx.fillStyle = c.accessoryColor;
+    ctx.fillRect(-13, -19, 26, 4);
+  } else if (c.accessory === 'cap') {
+    ctx.fillStyle = c.accessoryColor;
+    ctx.fillRect(-14, -25, 28, 6);
+    ctx.fillRect(4, -21, 14, 3);
+  }
+
+  // Ojos intensos estilo anime/arcade
+  if (c.accessory === 'shades') {
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(-10, -13, 22, 7);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(-8, -11, 7, 3);
+    ctx.fillRect(3, -11, 7, 3);
+  } else {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(-9, -13, 7, 6);
+    ctx.fillRect(3, -13, 7, 6);
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(-6, -11, 3, 3);
+    ctx.fillRect(6, -11, 3, 3);
+    // Brillo de determinación en los ojos
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(-7, -12, 1, 1);
+    ctx.fillRect(5, -12, 1, 1);
+    // Cejas inclinadas gritando!
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(-10, -15, 8, 2);
+    ctx.fillRect(2, -15, 8, 2);
+  }
+
+  // Barba en el retrato en primer plano!
+  if (c.beard !== 'none') {
+    ctx.fillStyle = c.hairColor;
+    if (c.beard === 'full') {
+      ctx.fillRect(-12, -5, 24, 8);
+      ctx.fillRect(-10, 1, 20, 4);
+    } else if (c.beard === 'goatee') {
+      ctx.fillRect(-8, -6, 16, 2); // bigote
+      ctx.fillRect(-7, 0, 14, 4);  // barbilla
+      ctx.fillRect(-8, -4, 2, 5);
+      ctx.fillRect(6, -4, 2, 5);
+    } else if (c.beard === 'stubble') {
+      ctx.globalAlpha = 0.45;
+      ctx.fillRect(-11, -4, 22, 7);
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  // Boca animada hablando / gritando el súper tiro!
+  ctx.fillStyle = '#7f1d1d';
+  if (talkingOpen) {
+    ctx.fillRect(-6, -4, 13, 6);
+    // Dientes arriba
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(-5, -4, 11, 2);
+  } else {
+    ctx.fillRect(-4, -3, 9, 3);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(-3, -3, 7, 1);
+  }
+
+  ctx.restore();
+}
+
+function easeOutBack(x: number): number {
+  const c1 = 1.70158;
+  const c3 = c1 + 1;
+  return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
+}

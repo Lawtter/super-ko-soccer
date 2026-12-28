@@ -1,0 +1,1754 @@
+import { GAME_CONFIG, TACTICS, type TacticId } from '../config/gameConfig';
+import {
+  buildPlayerCosmetics,
+  type PlayerCosmetics,
+  type SuperShotType,
+  type TeamDef,
+} from '../data/teams';
+import type { RenderablePlayer } from '../sprites/LayeredPlayer';
+import type { BallRenderState } from '../sprites/PitchRenderer';
+import { audio } from '../audio/RetroAudio';
+import type { InputSnapshot } from './InputManager';
+import { getShoutForShot, type SuperCutInState } from '../ui/SuperCutIn';
+
+export type MatchPhase =
+  | 'kickoff'
+  | 'playing'
+  | 'goal'
+  | 'halftime'
+  | 'fulltime'
+  | 'paused';
+
+export type PlayerRole = 'gk' | 'def' | 'mid' | 'captain';
+
+export interface PlayerEntity extends RenderablePlayer {
+  id: number;
+  teamIndex: 0 | 1; // 0 = usuario (ataca derecha), 1 = CPU (ataca izquierda)
+  role: PlayerRole;
+  homeX: number;
+  homeY: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  hp: number;
+  maxHp: number;
+  speed: number;
+  power: number;
+  stateTimer: number;
+  koTimer: number;
+  stealCooldown: number;
+  stepDist: number;
+  stepsRun: number;
+  superReady: boolean;
+  aiThinkTimer: number;
+  orderTimer: number;
+  orderType: 'none' | 'press' | 'pass' | 'shoot';
+  tackleConnected: boolean;
+  grabTargetId: number | null;
+  thrownByTeam: 0 | 1 | null;
+  extraStunOnLand: number;
+  wallSlammed: boolean;
+  cosmetics: PlayerCosmetics;
+}
+
+export interface BallEntity extends BallRenderState {
+  vx: number;
+  vy: number;
+  vz: number;
+  ownerId: number | null;
+  lastTouchTeam: 0 | 1;
+  superTimer: number;
+  superHitsRemaining: number;
+  superBaseDirX: number;
+  superBaseDirY: number;
+  pickupCooldown: number;
+}
+
+export interface MatchBanner {
+  text: string;
+  subtext: string;
+  timer: number;
+  color: string;
+}
+
+export class GameEngine {
+  public teams: [TeamDef, TeamDef];
+  public tacticId: TacticId = 'balanced';
+  public players: PlayerEntity[] = [];
+  public ball: BallEntity;
+
+  public phase: MatchPhase = 'kickoff';
+  public half: 1 | 2 = 1;
+  public clockSec: number = GAME_CONFIG.HALF_DURATION_SEC;
+  public score: [number, number] = [0, 0];
+  /** Barra de carga de Súper Tiro (0..100) — se llena con jugadas del capitán Y compañeros */
+  public superCharge: [number, number] = [0, 0];
+  public superFlashTimer: [number, number] = [0, 0];
+  public koCount: [number, number] = [0, 0];
+
+  public camX = 0;
+  public camY = 0;
+  public shakeTimer = 0;
+  public netRippleLeft = 0;
+  public netRippleRight = 0;
+  public phaseTimer = 1.2;
+  public banner: MatchBanner | null = null;
+  public cutIn: SuperCutInState | null = null;
+  public lastScorerTeam: 0 | 1 = 0;
+  public isGoldenGoal = false;
+
+  private kickoffTeam: 0 | 1 = 0;
+  private keeperCutInTriggered = false;
+  private lastCountdownSec = 11;
+
+  constructor(userTeam: TeamDef, cpuTeam: TeamDef, tactic: TacticId) {
+    this.teams = [userTeam, cpuTeam];
+    this.tacticId = tactic;
+    this.ball = this.createBall();
+    this.spawnTeams();
+    this.resetPositions(0);
+    this.showBanner('1er TIEMPO', `${userTeam.name} vs ${cpuTeam.name}`, 1.4, '#fde047');
+    audio.whistle();
+  }
+
+  private createBall(): BallEntity {
+    return {
+      x: GAME_CONFIG.WORLD_W / 2,
+      y: GAME_CONFIG.WORLD_H / 2,
+      z: 0,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      spin: 0,
+      ownerId: null,
+      lastTouchTeam: 0,
+      superType: null,
+      superTimer: 0,
+      superHitsRemaining: 0,
+      superBaseDirX: 1,
+      superBaseDirY: 0,
+      pickupCooldown: 0,
+      trail: [],
+    };
+  }
+
+  private spawnTeams(): void {
+    this.players = [];
+    let id = 1;
+
+    // Posiciones base relativas al campo (para equipo 0 que ataca derecha)
+    const formation: Array<{ role: PlayerRole; x: number; y: number; isCaptain: boolean }> = [
+      { role: 'gk', x: 76, y: 130, isCaptain: false },
+      { role: 'def', x: 195, y: 82, isCaptain: false },
+      { role: 'def', x: 195, y: 178, isCaptain: false },
+      { role: 'mid', x: 310, y: 74, isCaptain: false },
+      { role: 'mid', x: 310, y: 186, isCaptain: false },
+      { role: 'captain', x: 356, y: 130, isCaptain: true },
+    ];
+
+    ([0, 1] as const).forEach((teamIndex) => {
+      const team = this.teams[teamIndex];
+      const baseSpeed = 52 + team.stats.speed * 5;
+      const basePower = 148 + team.stats.power * 12;
+      const baseHp = 84 + team.stats.toughness * 8;
+
+      formation.forEach((slot, idx) => {
+        const isKeeper = slot.role === 'gk';
+        const hx = teamIndex === 0 ? slot.x : GAME_CONFIG.WORLD_W - slot.x;
+        const hy = slot.y;
+        const p: PlayerEntity = {
+          id: id++,
+          teamIndex,
+          role: slot.role,
+          homeX: hx,
+          homeY: hy,
+          x: hx,
+          y: hy,
+          z: 0,
+          vx: 0,
+          vy: 0,
+          vz: 0,
+          facing: teamIndex === 0 ? 1 : -1,
+          state: 'idle',
+          animTime: Math.random() * 5,
+          isCaptain: slot.isCaptain,
+          isUserTeam: teamIndex === 0,
+          isKeeper,
+          hasBall: false,
+          flashTimer: 0,
+          hp: isKeeper ? 90 : baseHp,
+          maxHp: isKeeper ? 90 : baseHp,
+          speed: slot.isCaptain ? baseSpeed + 8 : isKeeper ? baseSpeed + 10 : baseSpeed,
+          power: slot.isCaptain ? basePower + 16 : basePower,
+          stateTimer: 0,
+          koTimer: 0,
+          koMaxDuration: GAME_CONFIG.KO_DURATION,
+          stealCooldown: 0,
+          stepDist: 0,
+          stepsRun: 0,
+          superReady: false,
+          aiThinkTimer: 0.1 + Math.random() * 0.2,
+          orderTimer: 0,
+          orderType: 'none',
+          tackleConnected: false,
+          grabTargetId: null,
+          thrownByTeam: null,
+          extraStunOnLand: 0,
+          wallSlammed: false,
+          cosmetics: buildPlayerCosmetics(team, idx, isKeeper, slot.isCaptain),
+        };
+        this.players.push(p);
+      });
+    });
+  }
+
+  public getUserCaptain(): PlayerEntity {
+    return this.players.find((p) => p.teamIndex === 0 && p.isCaptain)!;
+  }
+
+  /** Dirección de ataque (+1 derecha, -1 izquierda): cambia de lado en el 2do tiempo! */
+  public getAttackDir(teamIndex: 0 | 1): 1 | -1 {
+    if (this.half === 1) return teamIndex === 0 ? 1 : -1;
+    return teamIndex === 0 ? -1 : 1;
+  }
+
+  /** Lado de la cancha donde defiende este equipo ('left' o 'right') */
+  public getTeamSide(teamIndex: 0 | 1): 'left' | 'right' {
+    return this.getAttackDir(teamIndex) === 1 ? 'left' : 'right';
+  }
+
+  public getTargetGoalX(teamIndex: 0 | 1): number {
+    return this.getAttackDir(teamIndex) === 1 ? GAME_CONFIG.FIELD_RIGHT : GAME_CONFIG.FIELD_LEFT;
+  }
+
+  public getDefendGoalX(teamIndex: 0 | 1): number {
+    return this.getAttackDir(teamIndex) === 1 ? GAME_CONFIG.FIELD_LEFT : GAME_CONFIG.FIELD_RIGHT;
+  }
+
+  /** Los súper tiros solo se habilitan del lado de ataque de la cancha */
+  public isInAttackingHalf(p: PlayerEntity): boolean {
+    const midX = (GAME_CONFIG.FIELD_LEFT + GAME_CONFIG.FIELD_RIGHT) / 2;
+    return this.getAttackDir(p.teamIndex) === 1 ? p.x >= midX : p.x <= midX;
+  }
+
+  public canUseSuperShot(p: PlayerEntity): boolean {
+    return this.superCharge[p.teamIndex] >= GAME_CONFIG.SUPER_MAX && this.isInAttackingHalf(p);
+  }
+
+  public setTactic(tactic: TacticId): void {
+    this.tacticId = tactic;
+  }
+
+  public startSecondHalf(): void {
+    this.half = 2;
+    this.clockSec = GAME_CONFIG.HALF_DURATION_SEC;
+    this.lastCountdownSec = 11;
+    // ¡Cambio de lado completo para el 2do tiempo!
+    this.players.forEach((p) => {
+      p.homeX = GAME_CONFIG.WORLD_W - p.homeX;
+      p.hp = p.maxHp;
+      p.koTimer = 0;
+    });
+    this.resetPositions(1);
+    this.showBanner('2do TIEMPO · CAMBIO DE LADO', '¡AHORA ATACAS A LA IZQUIERDA!', 1.6, '#fde047');
+    audio.whistle();
+  }
+
+  private addSuperCharge(team: 0 | 1, amount: number): void {
+    const prev = this.superCharge[team];
+    this.superCharge[team] = Math.min(GAME_CONFIG.SUPER_MAX, prev + amount);
+    if (amount >= 10) {
+      this.superFlashTimer[team] = 0.35;
+    }
+    if (prev < GAME_CONFIG.SUPER_MAX && this.superCharge[team] >= GAME_CONFIG.SUPER_MAX) {
+      if (team === 0) {
+        this.showBanner('★ ¡SÚPER TIRO LISTO!', 'REMATA O HAZ CHILENA', 1.1, '#fde047');
+      }
+      audio.confirm();
+    }
+  }
+
+  public resetPositions(kickoffTeam: 0 | 1): void {
+    this.kickoffTeam = kickoffTeam;
+    this.phase = 'kickoff';
+    this.phaseTimer = 1.05;
+
+    this.ball = this.createBall();
+    this.ball.x = GAME_CONFIG.WORLD_W / 2;
+    this.ball.y = GAME_CONFIG.WORLD_H / 2;
+
+    this.players.forEach((p) => {
+      const dir = this.getAttackDir(p.teamIndex);
+      p.x = p.homeX;
+      p.y = p.homeY;
+      p.z = 0;
+      p.vx = 0;
+      p.vy = 0;
+      p.vz = 0;
+      p.facing = dir;
+      p.state = 'idle';
+      p.stateTimer = 0;
+      p.koTimer = 0;
+      if (p.isKeeper) p.hp = p.maxHp; // Después de cada gol los arqueros recuperan sus 3 rayas!
+      p.hasBall = false;
+      p.stepsRun = 0;
+      p.stepDist = 0;
+      p.superReady = false;
+      p.orderTimer = 0;
+      p.orderType = 'none';
+      p.grabTargetId = null;
+      p.thrownByTeam = null;
+      p.extraStunOnLand = 0;
+      if (p.isCaptain && p.teamIndex === kickoffTeam) {
+        p.x = GAME_CONFIG.WORLD_W / 2 - dir * 12;
+        p.y = GAME_CONFIG.WORLD_H / 2;
+      }
+    });
+
+    this.updateCamera(1);
+  }
+
+  private showBanner(text: string, subtext: string, duration: number, color: string): void {
+    // Evitar saturar la pantalla con varios modales si ya hay un Cut-In de Súper Tiro activo
+    if (this.cutIn && text !== '¡GOOOOL!') return;
+    this.banner = { text, subtext, timer: duration, color };
+  }
+
+  public update(dt: number, input: InputSnapshot): void {
+    if (this.shakeTimer > 0) this.shakeTimer = Math.max(0, this.shakeTimer - dt);
+    if (this.superFlashTimer[0] > 0) this.superFlashTimer[0] = Math.max(0, this.superFlashTimer[0] - dt);
+    if (this.superFlashTimer[1] > 0) this.superFlashTimer[1] = Math.max(0, this.superFlashTimer[1] - dt);
+    if (this.netRippleLeft > 0) this.netRippleLeft = Math.max(0, this.netRippleLeft - dt);
+    if (this.netRippleRight > 0) this.netRippleRight = Math.max(0, this.netRippleRight - dt);
+    if (this.banner) {
+      this.banner.timer -= dt;
+      if (this.banner.timer <= 0) this.banner = null;
+    }
+    if (this.cutIn) {
+      this.cutIn.timer -= dt;
+      if (this.cutIn.timer <= 0) this.cutIn = null;
+    }
+
+    if (this.phase === 'paused') {
+      if (input.startJustPressed) this.phase = 'playing';
+      return;
+    }
+
+    if (this.phase === 'playing' && input.startJustPressed) {
+      this.phase = 'paused';
+      audio.blip();
+      return;
+    }
+
+    if (this.phase === 'halftime' || this.phase === 'fulltime') {
+      return;
+    }
+
+    if (this.phase === 'kickoff') {
+      this.phaseTimer -= dt;
+      this.players.forEach((p) => (p.animTime += dt));
+      if (this.phaseTimer <= 0) {
+        this.phase = 'playing';
+        const cap = this.players.find((p) => p.teamIndex === this.kickoffTeam && p.isCaptain);
+        if (cap) this.giveBallTo(cap);
+      }
+      this.updateCamera(dt);
+      return;
+    }
+
+    if (this.phase === 'goal') {
+      this.phaseTimer -= dt;
+      this.updateBall(dt);
+      this.players.forEach((p) => {
+        p.animTime += dt;
+        if (p.koTimer > 0) {
+          p.state = 'ko';
+        } else if (p.teamIndex === this.lastScorerTeam) {
+          p.state = 'celebrate';
+        } else {
+          p.state = 'idle';
+        }
+      });
+      if (this.phaseTimer <= 0) {
+        if (this.isGoldenGoal) {
+          this.phase = 'fulltime';
+          audio.whistle();
+          return;
+        }
+        const nextKickoff: 0 | 1 = this.lastScorerTeam === 0 ? 1 : 0;
+        this.resetPositions(nextKickoff);
+      }
+      this.updateCamera(dt);
+      return;
+    }
+
+    // --- FASE PLAYING ---
+    if (!this.isGoldenGoal) {
+      this.clockSec -= dt;
+      if (this.clockSec > 0 && this.clockSec <= 10) {
+        const secNum = Math.ceil(this.clockSec);
+        if (secNum < this.lastCountdownSec) {
+          this.lastCountdownSec = secNum;
+          audio.countdownBeep(secNum <= 3);
+        }
+      }
+      if (this.clockSec <= 0) {
+        this.clockSec = 0;
+        audio.whistle();
+        if (this.half === 1) {
+          this.phase = 'halftime';
+          return;
+        }
+        if (this.score[0] === this.score[1]) {
+          this.isGoldenGoal = true;
+          this.showBanner('¡GOL DE ORO!', 'EL PRÓXIMO GOL GANA', 2.0, '#facc15');
+          this.resetPositions(0);
+          return;
+        }
+        this.phase = 'fulltime';
+        return;
+      }
+    }
+
+    this.handleUserInput(dt, input);
+    this.updateAI(dt);
+    this.updatePlayers(dt);
+    this.updateBall(dt);
+    this.checkGoalAndBounds();
+    this.updateCamera(dt);
+  }
+
+  private handleUserInput(dt: number, input: InputSnapshot): void {
+    const cap = this.getUserCaptain();
+    const ballOwner = this.getBallOwner();
+
+    // Movimiento directo del capitán (si no está en KO, golpeado 1s, agarrado, lanzado o recuperándose)
+    if (
+      cap.koTimer <= 0 &&
+      (cap.state === 'hurt' || cap.state === 'recover' || cap.state === 'grabbed' || cap.state === 'thrown')
+    ) {
+      return;
+    }
+
+    // --- SI EL CAPITÁN TIENE AGARRADO A UN RIVAL: apuntar con las flechas y lanzarlo! ---
+    if (cap.state === 'grabHold' && cap.grabTargetId !== null) {
+      cap.vx = 0;
+      cap.vy = 0;
+      if (Math.abs(input.dx) > 0.15) {
+        cap.facing = input.dx > 0 ? 1 : -1;
+      }
+      const victim = this.players.find((pl) => pl.id === cap.grabTargetId);
+      if (!victim || victim.koTimer > 0) {
+        cap.state = 'idle';
+        cap.grabTargetId = null;
+        return;
+      }
+      // Mantener al rival levantado frente al capitán mientras apunta
+      victim.x = cap.x + cap.facing * 12;
+      victim.y = cap.y;
+      victim.z = 5;
+      victim.vx = 0;
+      victim.vy = 0;
+      victim.facing = -cap.facing;
+
+      // Al pulsar B/A o al acabarse el tiempo de espera -> ¡LO LANZA hacia las flechas!
+      if (input.bJustPressed || input.aJustPressed || cap.stateTimer <= 0.05) {
+        const dirX = Math.abs(input.dx) + Math.abs(input.dy) > 0.15 ? input.dx : cap.facing;
+        const dirY = Math.abs(input.dx) + Math.abs(input.dy) > 0.15 ? input.dy : 0;
+        this.throwGrabbedPlayer(cap, victim, dirX, dirY);
+      }
+      return;
+    }
+
+    if (cap.koTimer <= 0 && cap.state !== 'slide' && cap.state !== 'shoulder' && cap.state !== 'hurricane') {
+      // El jugador con el balón corre más lento (0.78x) que los que corren sin balón!
+      const moveSpeed = cap.hasBall ? cap.speed * 0.78 : cap.speed;
+      cap.vx = input.dx * moveSpeed;
+      cap.vy = input.dy * moveSpeed;
+      if (Math.abs(input.dx) > 0.1) {
+        cap.facing = input.dx > 0 ? 1 : -1;
+      }
+
+      // Regateando con balón se carga poco a poco la barra de Súper Tiro
+      const spd = Math.hypot(cap.vx, cap.vy);
+      if (cap.hasBall && spd > 20 && cap.z <= 0.1) {
+        this.addSuperCharge(0, GAME_CONFIG.SUPER_GAIN_DRIBBLE_PER_SEC * dt);
+      }
+    }
+
+    // --- SALTO CON 2 BOTONES (A + B juntos): ¡Salta incluso CON el balón para hacer Chilena / Súper Tiro! ---
+    if (input.abJustPressed && cap.koTimer <= 0 && cap.z <= 0.5 && cap.state !== 'slide') {
+      cap.vz = 205;
+      cap.state = 'jump';
+      audio.jump();
+      return;
+    }
+
+    // --- ACCIONES EN EL AIRE (A = Cabezazo en palomita, B = Chilena con balón / Batidora sin balón!) ---
+    if (
+      cap.z > 2 &&
+      cap.koTimer <= 0 &&
+      cap.state !== 'hurricane' &&
+      cap.state !== 'bicycle' &&
+      cap.state !== 'header'
+    ) {
+      if (input.bJustPressed || input.aJustPressed) {
+        const distToBall = Math.hypot(this.ball.x - cap.x, this.ball.y - cap.y);
+        const canAerialShot =
+          cap.hasBall || (distToBall < 44 && Math.abs(this.ball.z - cap.z) < 42);
+
+        if (canAerialShot) {
+          const useSuper = this.canUseSuperShot(cap);
+          if (input.aJustPressed) {
+            // ¡CABEZAZO EN PALOMITA! (impulso frontal + remate picado rápido)
+            this.shootBall(cap, input.dx, input.dy, useSuper, true);
+            cap.state = 'header';
+            cap.stateTimer = 0.42;
+            cap.vx = this.getAttackDir(0) * (cap.speed * 1.5);
+            if (!useSuper) {
+              this.showBanner('¡CABEZAZO!', '', 0.8, '#38bdf8');
+            }
+          } else {
+            // ¡CHILENA!
+            this.shootBall(cap, input.dx, input.dy, useSuper, true);
+            cap.state = 'bicycle';
+            cap.stateTimer = 0.42;
+            if (!useSuper) {
+              this.showBanner('¡CHILENA!', '', 0.8, '#fde047');
+            }
+          }
+          return;
+        }
+
+        // Sin balón en el aire + B (golpear) -> ¡BATIDORA estilo Double Dragon!
+        if (input.bJustPressed) {
+          this.startHurricaneKick(cap, input.dx, input.dy);
+          return;
+        }
+      }
+    }
+
+    // --- SI EL CAPITÁN TIENE EL BALÓN ---
+    if (cap.hasBall && cap.koTimer <= 0) {
+      if (input.aJustPressed) {
+        this.passBall(cap, input.dx, input.dy, false);
+      } else if (input.jumpJustPressed) {
+        // Botón C con balón -> PASE ALTO / CENTRO BOMBEADO para chilena!
+        this.passBall(cap, input.dx, input.dy, true);
+        this.showBanner('¡CENTRO ALTO!', '', 0.65, '#facc15');
+      } else if (input.bJustPressed) {
+        const useSuper = this.canUseSuperShot(cap);
+        this.shootBall(cap, input.dx, input.dy, useSuper, false);
+      }
+      return;
+    }
+
+    // --- SI UN COMPAÑERO TIENE EL BALÓN -> ÓRDENES A / B / C ---
+    if (ballOwner && ballOwner.teamIndex === 0 && !ballOwner.isCaptain) {
+      if (input.aJustPressed) {
+        this.passBallToTarget(ballOwner, cap, false);
+        this.showBanner('¡PÁSAMELA!', '', 0.55, '#38bdf8');
+        return;
+      }
+      if (input.jumpJustPressed) {
+        // Botón C cuando un compañero tiene balón -> ¡Pide CENTRO ALTO hacia ti para hacer chilena!
+        this.passBallToTarget(ballOwner, cap, true);
+        this.showBanner('¡TIRA EL CENTRO!', 'SALTA (C) + TIRO (B)', 0.95, '#facc15');
+        return;
+      }
+      if (input.bJustPressed) {
+        const useSuper = this.canUseSuperShot(ballOwner);
+        this.shootBall(ballOwner, this.getAttackDir(0), 0, useSuper, false);
+        this.showBanner('¡REMATA!', '', 0.55, '#f97316');
+        return;
+      }
+    }
+
+    // --- SALTO (Botón C / Espacio) cuando NO tienes balón -> para conectar chilenas y cabezazos ---
+    if (input.jumpJustPressed && cap.koTimer <= 0 && cap.z <= 0.5 && cap.state !== 'slide') {
+      cap.vz = 195;
+      cap.state = 'jump';
+      audio.jump();
+      return;
+    }
+
+    // --- SIN BALÓN: BARRIDA (A) / EMBESTIDA (B) + ORDEN DE PRESIÓN A COMPAÑEROS ---
+    if (cap.koTimer <= 0 && cap.z <= 0.5 && cap.state !== 'slide') {
+      if (input.aJustPressed) {
+        this.startSlideTackle(cap, input.dx, input.dy);
+        this.commandNearestTeammatePress();
+      } else if (input.bJustPressed) {
+        this.startShoulderTackle(cap, input.dx, input.dy);
+        this.commandNearestTeammatePress();
+      }
+    }
+  }
+
+  private commandNearestTeammatePress(): void {
+    let best: PlayerEntity | null = null;
+    let bestD = Infinity;
+    for (const p of this.players) {
+      if (p.teamIndex !== 0 || p.isCaptain || p.isKeeper || p.koTimer > 0) continue;
+      const d = Math.hypot(p.x - this.ball.x, p.y - this.ball.y);
+      if (d < bestD) {
+        bestD = d;
+        best = p;
+      }
+    }
+    if (best) {
+      best.orderType = 'press';
+      best.orderTimer = 1.4;
+    }
+  }
+
+  private startSlideTackle(p: PlayerEntity, dx: number, dy: number): void {
+    const dirX = Math.abs(dx) + Math.abs(dy) > 0.1 ? dx : p.facing;
+    const dirY = Math.abs(dx) + Math.abs(dy) > 0.1 ? dy : 0;
+    const len = Math.hypot(dirX, dirY) || 1;
+    p.state = 'slide';
+    p.stateTimer = GAME_CONFIG.SLIDE_DURATION;
+    p.tackleConnected = false;
+    p.vx = (dirX / len) * (p.speed * 1.65);
+    p.vy = (dirY / len) * (p.speed * 1.65);
+    p.facing = p.vx >= 0 ? 1 : -1;
+    audio.tackle();
+  }
+
+  /** Agarrón con las manos (si falla el agarrón, pierde ~1 segundo recuperándose igual que la barrida!) */
+  private startShoulderTackle(p: PlayerEntity, dx: number, dy: number): void {
+    const dirX = Math.abs(dx) + Math.abs(dy) > 0.1 ? dx : p.facing;
+    const dirY = Math.abs(dx) + Math.abs(dy) > 0.1 ? dy : 0;
+    const len = Math.hypot(dirX, dirY) || 1;
+    p.state = 'shoulder';
+    p.stateTimer = GAME_CONFIG.SHOULDER_DURATION;
+    p.tackleConnected = false;
+    p.vx = (dirX / len) * (p.speed * 1.38);
+    p.vy = (dirY / len) * (p.speed * 1.38);
+    p.facing = p.vx >= 0 ? 1 : -1;
+    audio.tackle();
+  }
+
+  /** Lanza al jugador agarrado hacia la dirección señalada con las flechas! */
+  private throwGrabbedPlayer(
+    grabber: PlayerEntity,
+    victim: PlayerEntity,
+    dirX: number,
+    dirY: number
+  ): void {
+    const len = Math.hypot(dirX, dirY) || 1;
+    const nx = dirX / len;
+    const ny = dirY / len;
+
+    grabber.grabTargetId = null;
+    grabber.state = 'kick';
+    grabber.stateTimer = 0.22;
+    grabber.facing = nx >= 0 ? 1 : -1;
+
+    // Daño inicial del agarrón/lanzamiento
+    victim.hp = Math.max(0, victim.hp - 34);
+    victim.state = 'thrown';
+    victim.stateTimer = 0.55;
+    victim.thrownByTeam = grabber.teamIndex;
+    victim.extraStunOnLand = 0;
+    victim.wallSlammed = false;
+    victim.vx = nx * 245;
+    victim.vy = ny * 220;
+    victim.vz = 110;
+    victim.flashTimer = 0.25;
+    this.shakeTimer = Math.max(this.shakeTimer, 0.16);
+    this.addSuperCharge(grabber.teamIndex, GAME_CONFIG.SUPER_GAIN_HIT);
+    audio.kick();
+  }
+
+  /** Patada giratoria en el aire ("Batidora" estilo Double Dragon — se sostiene a la altura exacta donde se activó) */
+  private startHurricaneKick(p: PlayerEntity, dx: number, dy: number): void {
+    const dirX = Math.abs(dx) + Math.abs(dy) > 0.1 ? dx : p.facing;
+    const dirY = Math.abs(dx) + Math.abs(dy) > 0.1 ? dy : 0;
+    const len = Math.hypot(dirX, dirY) || 1;
+    p.state = 'hurricane';
+    p.stateTimer = 0.58;
+    // Congelar altura vertical exacta donde se pulsó el botón (vuelo horizontal sostenido!)
+    p.z = Math.max(4, p.z);
+    p.vz = 0;
+    p.vx = (dirX / len) * (p.speed * 1.6);
+    p.vy = (dirY / len) * (p.speed * 1.25);
+    p.facing = p.vx >= 0 ? 1 : -1;
+    this.showBanner('¡PATADA BATIDORA!', '', 0.65, '#f97316');
+    audio.hurricane();
+  }
+
+  private passBall(passer: PlayerEntity, dx: number, dy: number, highCross: boolean): void {
+    const aimX = Math.abs(dx) + Math.abs(dy) > 0.1 ? dx : passer.facing;
+    const aimY = Math.abs(dx) + Math.abs(dy) > 0.1 ? dy : 0;
+
+    let bestMate: PlayerEntity | null = null;
+    let bestScore = -Infinity;
+    for (const mate of this.players) {
+      if (mate.teamIndex !== passer.teamIndex || mate.id === passer.id || mate.koTimer > 0) continue;
+      if (highCross && mate.isKeeper) continue;
+      const vx = mate.x - passer.x;
+      const vy = mate.y - passer.y;
+      const dist = Math.hypot(vx, vy);
+      if (dist < 10) continue;
+      const dot = (vx * aimX + vy * aimY) / (dist * (Math.hypot(aimX, aimY) || 1));
+      const score = dot * 120 - dist * 0.2;
+      if (score > bestScore) {
+        bestScore = score;
+        bestMate = mate;
+      }
+    }
+
+    if (bestMate) {
+      this.passBallToTarget(passer, bestMate, highCross);
+    } else {
+      const spd = highCross ? 125 : 165;
+      const loft = highCross ? 205 : 42;
+      this.releaseBall(passer, aimX * spd, aimY * spd, loft, null);
+      this.addSuperCharge(passer.teamIndex, GAME_CONFIG.SUPER_GAIN_PASS);
+      audio.pass();
+    }
+  }
+
+  private passBallToTarget(passer: PlayerEntity, target: PlayerEntity, highCross = false): void {
+    const vx = target.x - passer.x;
+    const vy = target.y - passer.y;
+    const dist = Math.hypot(vx, vy) || 1;
+    const speed = highCross
+      ? Math.min(145, Math.max(88, dist * 0.85))
+      : Math.min(185, Math.max(115, dist * 1.15));
+    const loft = highCross ? 205 : dist > 125 ? 72 : 28;
+    this.releaseBall(passer, (vx / dist) * speed, (vy / dist) * speed, loft, null);
+    passer.facing = vx >= 0 ? 1 : -1;
+    passer.state = 'kick';
+    passer.stateTimer = 0.24;
+    this.addSuperCharge(passer.teamIndex, GAME_CONFIG.SUPER_GAIN_PASS);
+    audio.pass();
+  }
+
+  private shootBall(
+    shooter: PlayerEntity,
+    dx: number,
+    dy: number,
+    isSuper: boolean,
+    isAerial: boolean
+  ): void {
+    const attackDir = this.getAttackDir(shooter.teamIndex);
+    const goalX = this.getTargetGoalX(shooter.teamIndex);
+    const goalY = (GAME_CONFIG.GOAL_TOP + GAME_CONFIG.GOAL_BOTTOM) / 2 + dy * 28;
+
+    let dirX = goalX - shooter.x;
+    let dirY = goalY - shooter.y;
+    // Si el jugador apunta claramente en otra dirección con el stick, mezclar un poco
+    if (Math.abs(dx) > 0.2 && Math.sign(dx) === attackDir) {
+      dirY += dy * 35;
+    }
+    const len = Math.hypot(dirX, dirY) || 1;
+    dirX /= len;
+    dirY /= len;
+
+    shooter.facing = attackDir;
+    shooter.state = 'kick';
+    shooter.stateTimer = 0.26;
+    shooter.stepsRun = 0;
+    shooter.superReady = false;
+
+    if (isSuper && this.canUseSuperShot(shooter)) {
+      this.superCharge[shooter.teamIndex] = 0;
+      const superType = this.teams[shooter.teamIndex].superShot;
+      let speed =
+        superType === 'bowling'
+          ? 215
+          : superType === 'shark'
+            ? 240
+            : 255;
+      let vz = superType === 'shark' ? 0 : isAerial ? 75 : 55;
+
+      // ¡Tiro Meteorito con arco balístico exacto según la distancia al arco!
+      if (superType === 'meteor') {
+        const distToGoal = Math.hypot(goalX - shooter.x, goalY - shooter.y);
+        const flightTime = clamp(distToGoal / 215, 0.48, 1.3);
+        const effectiveG = GAME_CONFIG.GRAVITY * 1.45;
+        speed = distToGoal / flightTime;
+        // Llega justo a la boca del arco (z ≈ 10, debajo del travesaño!) sin pasarse al muro del fondo
+        vz = 0.5 * effectiveG * flightTime + (10 - Math.max(2, shooter.z + 4)) / flightTime;
+      }
+
+      this.releaseBall(shooter, dirX * speed, dirY * speed, vz, superType);
+      this.ball.superBaseDirX = dirX;
+      this.ball.superBaseDirY = dirY;
+      this.ball.superTimer = 0;
+      this.ball.superHitsRemaining = 3; // 3 defensas que se metan detienen cualquier Súper Tiro
+      this.keeperCutInTriggered = false;
+      this.banner = null; // Un solo modal en pantalla a la vez!
+      this.shakeTimer = 0.22;
+      const shotName = this.teams[shooter.teamIndex].superShotName;
+      const accentColor =
+        superType === 'shark'
+          ? '#38bdf8'
+          : superType === 'meteor'
+            ? '#f97316'
+            : superType === 'lightning'
+              ? '#fde047'
+              : '#ef4444';
+      this.cutIn = {
+        cosmetics: shooter.cosmetics,
+        shotName,
+        shout: getShoutForShot(shotName),
+        accentColor,
+        side: this.getTeamSide(shooter.teamIndex),
+        timer: 1.35,
+        duration: 1.35,
+      };
+      audio.superShot();
+    } else {
+      const speed = shooter.power + (isAerial ? 42 : 0);
+      const vz = isAerial ? 88 : 68;
+      this.releaseBall(shooter, dirX * speed, dirY * speed, vz, null);
+      audio.kick();
+    }
+  }
+
+  private releaseBall(
+    p: PlayerEntity,
+    vx: number,
+    vy: number,
+    vz: number,
+    superType: SuperShotType | null
+  ): void {
+    // Seguridad anti-teletransporte: solo soltar si realmente posee el balón o está cerca en el aire
+    const ownsBall = this.ball.ownerId === p.id;
+    const nearBall = Math.hypot(this.ball.x - p.x, this.ball.y - p.y) < 52;
+    if (!ownsBall && !nearBall) return;
+
+    this.players.forEach((pl) => (pl.hasBall = false));
+    p.stealCooldown = 0.24;
+    this.ball.ownerId = null;
+    this.ball.lastTouchTeam = p.teamIndex;
+    this.ball.x = p.x + p.facing * 8;
+    this.ball.y = p.y;
+    this.ball.z = Math.max(2, p.z + 4);
+    this.ball.vx = vx;
+    this.ball.vy = vy;
+    this.ball.vz = vz;
+    this.ball.superType = superType;
+    this.ball.trail = [];
+    this.ball.pickupCooldown = 0.16;
+  }
+
+  private giveBallTo(p: PlayerEntity): void {
+    this.players.forEach((pl) => (pl.hasBall = false));
+    p.hasBall = true;
+    this.ball.ownerId = p.id;
+    this.ball.lastTouchTeam = p.teamIndex;
+    this.ball.superType = null;
+    this.ball.trail = [];
+    // Sincronizar posición del balón al instante para evitar saltos/teletransportes
+    this.ball.x = p.x + p.facing * (p.isKeeper ? 6 : 8);
+    this.ball.y = p.y + 1;
+    this.ball.z = p.isKeeper ? p.z + 11 : p.z;
+    this.ball.vx = 0;
+    this.ball.vy = 0;
+    this.ball.vz = 0;
+    this.ball.pickupCooldown = 0.12;
+  }
+
+  private getBallOwner(): PlayerEntity | null {
+    if (this.ball.ownerId == null) return null;
+    return this.players.find((p) => p.id === this.ball.ownerId) ?? null;
+  }
+
+  private updateAI(dt: number): void {
+    const tactic = TACTICS.find((t) => t.id === this.tacticId) ?? TACTICS[1];
+    const owner = this.getBallOwner();
+
+    // Elegir qué jugador de cada equipo persigue la pelota
+    const chaserIds = new Set<number>();
+    ([0, 1] as const).forEach((teamIdx) => {
+      let best: PlayerEntity | null = null;
+      let bestD = Infinity;
+      for (const p of this.players) {
+        if (p.teamIndex !== teamIdx || p.isKeeper || p.koTimer > 0) continue;
+        if (teamIdx === 0 && p.isCaptain) continue;
+        const d = Math.hypot(p.x - this.ball.x, p.y - this.ball.y);
+        if (d < bestD) {
+          bestD = d;
+          best = p;
+        }
+      }
+      if (best) chaserIds.add(best.id);
+    });
+
+    for (const p of this.players) {
+      if (p.teamIndex === 0 && p.isCaptain) continue;
+      if (
+        p.koTimer > 0 ||
+        p.state === 'slide' ||
+        p.state === 'shoulder' ||
+        p.state === 'grabHold' ||
+        p.state === 'grabbed' ||
+        p.state === 'thrown' ||
+        p.state === 'hurt' ||
+        p.state === 'recover'
+      ) {
+        continue;
+      }
+
+      p.aiThinkTimer -= dt;
+      if (p.orderTimer > 0) {
+        p.orderTimer -= dt;
+        if (p.orderTimer <= 0) p.orderType = 'none';
+      }
+
+      if (p.isKeeper) {
+        this.updateKeeperAI(p);
+        continue;
+      }
+
+      const attackDir = this.getAttackDir(p.teamIndex);
+      const goalX = this.getTargetGoalX(p.teamIndex);
+
+      if (p.hasBall) {
+        // El que lleva el balón corre más lento (0.78x) que los jugadores sin balón
+        const targetX = goalX - attackDir * 40;
+        const targetY = (GAME_CONFIG.GOAL_TOP + GAME_CONFIG.GOAL_BOTTOM) / 2;
+        this.steerTowards(p, targetX, targetY, p.speed * 0.78);
+
+        if (p.aiThinkTimer <= 0) {
+          p.aiThinkTimer = 0.68 + Math.random() * 0.45;
+          const distGoal = Math.abs(goalX - p.x);
+
+          if (p.teamIndex === 0) {
+            // Compañero del usuario: puede tirar centro alto al capitán si el capitán está cerca del área
+            if (distGoal < 125) {
+              const useSuper = this.canUseSuperShot(p);
+              this.shootBall(p, attackDir, 0, useSuper, false);
+            } else if (Math.random() < tactic.passRate) {
+              const cap = this.getUserCaptain();
+              if (cap.koTimer <= 0 && Math.hypot(cap.x - p.x, cap.y - p.y) < 195) {
+                const capInAttackBox = Math.abs(goalX - cap.x) < 250;
+                const wantHigh = capInAttackBox && Math.random() < 0.45;
+                this.passBallToTarget(p, cap, wantHigh);
+              }
+            }
+          } else {
+            // CPU con balón: si tiene el Súper Tiro cargado y está en rango de ataque, ¡lo ejecuta de una!
+            if (this.canUseSuperShot(p) && distGoal < 245) {
+              const cornerAim = Math.random() < 0.5 ? -0.65 : 0.65;
+              this.shootBall(p, attackDir, cornerAim, true, false);
+            } else if (distGoal < 165) {
+              this.shootBall(p, attackDir, (Math.random() - 0.5) * 0.85, false, false);
+            } else if (Math.random() < 0.32) {
+              const mates = this.players.filter(
+                (m) =>
+                  m.teamIndex === 1 &&
+                  m.id !== p.id &&
+                  !m.isKeeper &&
+                  m.koTimer <= 0 &&
+                  (attackDir === 1 ? m.x > p.x : m.x < p.x)
+              );
+              if (mates.length > 0) {
+                this.passBallToTarget(p, mates[Math.floor(Math.random() * mates.length)], false);
+              }
+            }
+          }
+        }
+        continue;
+      }
+
+      // Sin balón: presionar si es el perseguidor más cercano o recibió orden
+      const isChaser = chaserIds.has(p.id) || p.orderType === 'press';
+      if (isChaser && (!owner || owner.teamIndex !== p.teamIndex)) {
+        this.steerTowards(p, this.ball.x, this.ball.y, p.speed * 0.85);
+
+        // Intentar barrida / embestida si está cerca del rival con balón
+        if (owner && owner.teamIndex !== p.teamIndex && p.aiThinkTimer <= 0) {
+          const dOwner = Math.hypot(owner.x - p.x, owner.y - p.y);
+          const aggr = p.teamIndex === 0 ? tactic.pressAggression : 0.48;
+          if (dOwner < 32 && Math.random() < aggr) {
+            p.aiThinkTimer = 1.05;
+            if (dOwner > 18) {
+              this.startSlideTackle(p, owner.x - p.x, owner.y - p.y);
+            } else {
+              this.startShoulderTackle(p, owner.x - p.x, owner.y - p.y);
+            }
+          }
+        }
+      } else {
+        // ¡Desmarque inteligente buscando ESPACIOS LIBRES para recibir pase!
+        const bias = p.teamIndex === 0 ? tactic.forwardBias * attackDir : 0;
+        const teamHasBall = owner !== null && owner.teamIndex === p.teamIndex;
+        const ballShift = (this.ball.x - GAME_CONFIG.WORLD_W / 2) * 0.52;
+
+        // Si nuestro equipo tiene el balón (o nuestro arquero va a sacar), adelantarse y abrir la cancha!
+        const pushUp = teamHasBall ? attackDir * (owner?.isKeeper ? 95 : 58) : 0;
+        let tx = p.homeX + ballShift + bias + pushUp;
+        let ty = p.homeY + (this.ball.y - GAME_CONFIG.WORLD_H / 2) * 0.22;
+
+        // Separarse de rivales cercanos buscando hueco libre para pase
+        if (teamHasBall) {
+          let repelX = 0;
+          let repelY = 0;
+          for (const opp of this.players) {
+            if (opp.teamIndex === p.teamIndex || opp.koTimer > 0) continue;
+            const dx = p.x - opp.x;
+            const dy = p.y - opp.y;
+            const d = Math.hypot(dx, dy);
+            if (d < 68 && d > 1) {
+              const force = (68 - d) / 68;
+              repelX += (dx / d) * force * 42;
+              repelY += (dy / d) * force * 52;
+            }
+          }
+          // También evitar amontonarse con el portador del balón
+          if (owner) {
+            const dOwn = Math.hypot(p.x - owner.x, p.y - owner.y);
+            if (dOwn < 55 && dOwn > 1) {
+              repelX += ((p.x - owner.x) / dOwn) * 35;
+              repelY += ((p.y - owner.y) / dOwn) * 45;
+            }
+          }
+          tx += repelX;
+          ty += repelY;
+        }
+
+        tx = clamp(tx, GAME_CONFIG.FIELD_LEFT + 34, GAME_CONFIG.FIELD_RIGHT - 34);
+        ty = clamp(ty, GAME_CONFIG.FIELD_TOP + 18, GAME_CONFIG.FIELD_BOTTOM - 18);
+        this.steerTowards(p, tx, ty, p.speed * (teamHasBall ? 0.94 : 0.82));
+      }
+    }
+  }
+
+  private updateKeeperAI(gk: PlayerEntity): void {
+    const attackDir = this.getAttackDir(gk.teamIndex);
+    const goalLineX = this.getDefendGoalX(gk.teamIndex) + attackDir * 14;
+    if (gk.hasBall) {
+      gk.vx = 0;
+      gk.vy = 0;
+      gk.facing = attackDir;
+      // Espera ~1.65s para que sus compañeros se abran y busquen espacio libre, luego saca ALTO!
+      if (gk.aiThinkTimer <= 0) {
+        gk.aiThinkTimer = 1.65;
+        const mates = this.players.filter(
+          (m) => m.teamIndex === gk.teamIndex && !m.isKeeper && m.koTimer <= 0
+        );
+        if (mates.length > 0) {
+          // Evaluar qué compañero tiene MÁS espacio libre (más lejos del rival más cercano)
+          let bestTarget = mates[0];
+          let bestOpenScore = -Infinity;
+          for (const m of mates) {
+            let minOppDist = 999;
+            for (const opp of this.players) {
+              if (opp.teamIndex === gk.teamIndex || opp.koTimer > 0) continue;
+              const d = Math.hypot(m.x - opp.x, m.y - opp.y);
+              if (d < minOppDist) minOppDist = d;
+            }
+            const captainBonus = gk.teamIndex === 0 && m.isCaptain ? 18 : 0;
+            const score = minOppDist + captainBonus;
+            if (score > bestOpenScore) {
+              bestOpenScore = score;
+              bestTarget = m;
+            }
+          }
+          // Saque ALTO bombeado para pasar por encima de rivales sin que lo intercepten fácil!
+          this.passBallToTarget(gk, bestTarget, true);
+        }
+      }
+      return;
+    }
+
+    // Predicción de trayectoria: si el balón viene hacia su arco, anticipa la Y exacta donde llegará!
+    let predictedY = this.ball.y;
+    const comingTowardsGoal =
+      (attackDir === 1 && this.ball.vx < -25) ||
+      (attackDir === -1 && this.ball.vx > 25);
+
+    if (comingTowardsGoal && this.ball.ownerId == null) {
+      const timeToGoal = Math.abs(goalLineX - this.ball.x) / Math.max(40, Math.abs(this.ball.vx));
+      if (timeToGoal < 1.8) {
+        predictedY = this.ball.y + this.ball.vy * timeToGoal;
+      }
+    }
+
+    const targetY = clamp(
+      predictedY,
+      GAME_CONFIG.GOAL_TOP + 8,
+      GAME_CONFIG.GOAL_BOTTOM - 8
+    );
+    const ballNearBox =
+      Math.abs(this.ball.x - goalLineX) < 42 &&
+      this.ball.ownerId == null &&
+      Math.hypot(this.ball.vx, this.ball.vy) < 80;
+    const targetX = ballNearBox
+      ? clamp(this.ball.x, Math.min(goalLineX, goalLineX + attackDir * 20), Math.max(goalLineX, goalLineX + attackDir * 20))
+      : goalLineX;
+
+    this.steerTowards(gk, targetX, targetY, gk.speed * 1.15);
+    gk.facing = attackDir;
+  }
+
+  private steerTowards(p: PlayerEntity, tx: number, ty: number, speed: number): void {
+    const dx = tx - p.x;
+    const dy = ty - p.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 4) {
+      p.vx = 0;
+      p.vy = 0;
+      return;
+    }
+    p.vx = (dx / dist) * speed;
+    p.vy = (dy / dist) * speed;
+    if (Math.abs(dx) > 2) p.facing = dx > 0 ? 1 : -1;
+  }
+
+  private updatePlayers(dt: number): void {
+    for (const p of this.players) {
+      p.animTime += dt;
+      if (p.flashTimer > 0) p.flashTimer = Math.max(0, p.flashTimer - dt);
+      if (p.stealCooldown > 0) p.stealCooldown = Math.max(0, p.stealCooldown - dt);
+
+      // Estado KO (sale volando por los aires con ojos brotados y rebota en el piso y muros!)
+      if (p.koTimer > 0) {
+        p.koTimer -= dt;
+        p.state = 'ko';
+        p.vx *= 0.92;
+        p.vy *= 0.92;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        if (p.z > 0 || p.vz > 0) {
+          p.z += p.vz * dt;
+          p.vz -= GAME_CONFIG.GRAVITY * dt;
+          if (p.z <= 0) {
+            p.z = 0;
+            p.vz = Math.abs(p.vz) > 70 ? -p.vz * 0.35 : 0;
+          }
+        }
+        if (p.x < GAME_CONFIG.FIELD_LEFT + 6) {
+          p.x = GAME_CONFIG.FIELD_LEFT + 6;
+          p.vx = Math.abs(p.vx) * 0.7;
+          audio.wallBounce();
+        } else if (p.x > GAME_CONFIG.FIELD_RIGHT - 6) {
+          p.x = GAME_CONFIG.FIELD_RIGHT - 6;
+          p.vx = -Math.abs(p.vx) * 0.7;
+          audio.wallBounce();
+        }
+        if (p.y < GAME_CONFIG.FIELD_TOP + 6) {
+          p.y = GAME_CONFIG.FIELD_TOP + 6;
+          p.vy = Math.abs(p.vy) * 0.7;
+          audio.wallBounce();
+        } else if (p.y > GAME_CONFIG.FIELD_BOTTOM - 6) {
+          p.y = GAME_CONFIG.FIELD_BOTTOM - 6;
+          p.vy = -Math.abs(p.vy) * 0.7;
+          audio.wallBounce();
+        }
+        if (p.koTimer <= 0) {
+          p.hp = p.isKeeper ? p.maxHp : p.maxHp * 0.7;
+          p.state = 'idle';
+          p.flashTimer = 0.8;
+        }
+        continue;
+      }
+
+      // Si está siendo agarrado, su posición la controla el que lo sujeta
+      if (p.state === 'grabbed') {
+        continue;
+      }
+
+      // Si está volando LANZADO por un agarrón -> ¡puede chocar con sus propios compañeros (BOLICHE)!
+      if (p.state === 'thrown') {
+        p.stateTimer -= dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vx *= 0.96;
+        p.vy *= 0.96;
+        if (p.z > 0 || p.vz > 0) {
+          p.z += p.vz * dt;
+          p.vz -= GAME_CONFIG.GRAVITY * dt;
+          if (p.z <= 0) {
+            p.z = 0;
+            p.vz = 0;
+          }
+        }
+        // Rebotar contra muros / tribuna -> ¡si se azota contra la valla/tribuna suma +1s de stun extra!
+        let hitWall = false;
+        if (p.x < GAME_CONFIG.FIELD_LEFT + 6) {
+          p.x = GAME_CONFIG.FIELD_LEFT + 6;
+          p.vx = Math.abs(p.vx) * 0.65;
+          hitWall = true;
+        } else if (p.x > GAME_CONFIG.FIELD_RIGHT - 6) {
+          p.x = GAME_CONFIG.FIELD_RIGHT - 6;
+          p.vx = -Math.abs(p.vx) * 0.65;
+          hitWall = true;
+        }
+        if (p.y < GAME_CONFIG.FIELD_TOP + 6) {
+          p.y = GAME_CONFIG.FIELD_TOP + 6;
+          p.vy = Math.abs(p.vy) * 0.65;
+          hitWall = true;
+        } else if (p.y > GAME_CONFIG.FIELD_BOTTOM - 6) {
+          p.y = GAME_CONFIG.FIELD_BOTTOM - 6;
+          p.vy = -Math.abs(p.vy) * 0.65;
+          hitWall = true;
+        }
+        if (hitWall) {
+          audio.wallBounce();
+          if (!p.wallSlammed) {
+            p.wallSlammed = true;
+            p.extraStunOnLand += 1.0;
+            this.shakeTimer = Math.max(this.shakeTimer, 0.22);
+            this.showBanner('¡AZOTADO EN LA TRIBUNA!', '+1s STUN EXTRA', 0.85, '#facc15');
+          }
+        }
+
+        // ¡Choque contra OTRO jugador del mismo equipo rival -> +1s stun adicional y aturde al compañero!
+        const attackerTeam = p.thrownByTeam ?? (p.teamIndex === 0 ? 1 : 0);
+        for (const ally of this.players) {
+          if (
+            ally.id === p.id ||
+            ally.teamIndex !== p.teamIndex ||
+            ally.isKeeper ||
+            ally.koTimer > 0 ||
+            ally.flashTimer > 0
+          ) {
+            continue;
+          }
+          if (Math.hypot(ally.x - p.x, ally.y - p.y) < 17) {
+            p.extraStunOnLand += 1.0; // ¡+1 segundo extra de stun por chocar con su compañero!
+            this.damagePlayer(ally, 34, p.vx, p.vy, attackerTeam);
+            this.showBanner('¡CHOQUE EN CADENA!', '+1s STUN EXTRA', 0.85, '#f97316');
+            p.vx *= 0.45;
+            p.vy *= 0.45;
+            break;
+          }
+        }
+
+        // Al terminar el vuelo / aterrizar: cae KO si quedó sin rayas, o aturdido (1s + extraStunOnLand)
+        if (p.stateTimer <= 0 || (p.z <= 0 && Math.hypot(p.vx, p.vy) < 40)) {
+          p.thrownByTeam = null;
+          if (p.hp <= 0) {
+            p.hp = 0;
+            p.koTimer = GAME_CONFIG.KO_DURATION + p.extraStunOnLand;
+            p.state = 'ko';
+            p.vz = 110;
+            this.koCount[attackerTeam] += 1;
+            this.addSuperCharge(attackerTeam, GAME_CONFIG.SUPER_GAIN_KO);
+            audio.ko();
+          } else {
+            p.state = 'hurt';
+            p.stateTimer = 1.0 + p.extraStunOnLand;
+            audio.tackle();
+          }
+          p.extraStunOnLand = 0;
+        }
+        continue;
+      }
+
+      // Timers de barrida / agarrón / patada / golpe recibido / recuperación por fallo (1s)
+      if (p.stateTimer > 0) {
+        p.stateTimer -= dt;
+        if (p.state === 'slide' || p.state === 'shoulder') {
+          p.vx *= 0.93;
+          p.vy *= 0.93;
+        } else if (p.state === 'hurt' || p.state === 'recover') {
+          p.vx *= 0.76;
+          p.vy *= 0.76;
+        }
+        if (p.stateTimer <= 0) {
+          // Si falló la barrida o el agarrón sin tocar a nadie -> pierde 1 segundo recuperándose!
+          if ((p.state === 'slide' || p.state === 'shoulder') && !p.tackleConnected) {
+            p.state = 'recover';
+            p.stateTimer = 0.95;
+            p.vx *= 0.25;
+            p.vy *= 0.25;
+          } else {
+            p.state = 'idle';
+          }
+        }
+      }
+
+      // Física vertical (salto — durante la batidora se sostiene en el aire a la altura exacta!)
+      if (p.state === 'hurricane' && p.stateTimer > 0) {
+        p.vz = 0;
+      } else if (p.z > 0 || p.vz > 0) {
+        p.z += p.vz * dt;
+        p.vz -= GAME_CONFIG.GRAVITY * dt;
+        if (p.z <= 0) {
+          p.z = 0;
+          p.vz = 0;
+          if (p.state === 'jump') {
+            p.state = 'idle';
+            p.stateTimer = 0;
+          }
+        }
+      }
+
+      // Integrar posición
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+
+      // Límites cerrados de la cancha indoor (nadie sale de los muros)
+      p.x = clamp(p.x, GAME_CONFIG.FIELD_LEFT + 5, GAME_CONFIG.FIELD_RIGHT - 5);
+      p.y = clamp(p.y, GAME_CONFIG.FIELD_TOP + 5, GAME_CONFIG.FIELD_BOTTOM - 5);
+
+      // Actualizar animación
+      if (p.stateTimer <= 0) {
+        if (p.z > 2) {
+          p.state = 'jump';
+        } else if (Math.hypot(p.vx, p.vy) > 12) {
+          p.state = 'run';
+        } else {
+          p.state = 'idle';
+        }
+      }
+
+      // Colisión de barrida / embestida / BATIDORA contra rivales (¡SIN FALTAS, pero AL ARQUERO NO SE LE TOCA!)
+      if (p.state === 'slide' || p.state === 'shoulder' || p.state === 'hurricane') {
+        const hitRadius = p.state === 'hurricane' ? 24 : 15;
+        const zTolerance = p.state === 'hurricane' ? 42 : 12;
+        for (const other of this.players) {
+          if (other.teamIndex === p.teamIndex || other.koTimer > 0 || other.flashTimer > 0) continue;
+          const dist = Math.hypot(other.x - p.x, other.y - p.y);
+          if (dist < hitRadius && Math.abs(other.z - p.z) < zTolerance) {
+            // ¡Protección del arquero: nadie le puede hacer falta -> quien lo toque SALE VOLANDO!
+            if (other.isKeeper) {
+              const repelX = p.x - other.x || this.getAttackDir(other.teamIndex);
+              const repelY = p.y - other.y;
+              p.vz = 185;
+              this.damagePlayer(p, p.maxHp, repelX, repelY, other.teamIndex);
+              other.flashTimer = 0.25;
+              this.showBanner('¡ARQUERO PROTEGIDO!', '¡SALIÓ VOLANDO!', 0.75, '#38bdf8');
+              break;
+            }
+
+            const dmg = p.state === 'hurricane' ? 48 : p.state === 'slide' ? 38 : 34;
+            const knockX = other.x - p.x || p.facing;
+            const knockY = other.y - p.y;
+            p.tackleConnected = true;
+            // Guardar si tenía el balón ANTES de damagePlayer (porque si cae KO, damagePlayer lo soltaba)
+            const victimHadBall = other.hasBall || this.ball.ownerId === other.id;
+
+            // --- ¡AGARRÓN (shoulder): sujeta al rival para tirarlo hacia donde apuntes con las flechas! ---
+            if (p.state === 'shoulder') {
+              if (victimHadBall) {
+                other.hasBall = false;
+                this.ball.ownerId = null;
+                this.ball.x = p.x;
+                this.ball.y = p.y + 8;
+                this.ball.vx = 0;
+                this.ball.vy = 0;
+                this.ball.vz = 40;
+                this.ball.pickupCooldown = 0.4;
+                this.addSuperCharge(p.teamIndex, GAME_CONFIG.SUPER_GAIN_STEAL);
+              }
+              if (p.teamIndex === 0 && p.isCaptain) {
+                // El usuario tiene ~0.85s para apuntar con flechas y lanzarlo (o presionar B/A para lanzar ya!)
+                p.state = 'grabHold';
+                p.stateTimer = 0.85;
+                p.grabTargetId = other.id;
+                p.vx = 0;
+                p.vy = 0;
+                other.state = 'grabbed';
+                other.vx = 0;
+                other.vy = 0;
+                this.showBanner('¡AGARRADO!', 'FLECHAS + B PARA LANZAR', 0.8, '#fde047');
+                audio.tackle();
+                break;
+              } else {
+                // La IA lo lanza de inmediato hacia otro jugador rival si hay uno cerca
+                const targetAlly = this.players.find(
+                  (a) => a.teamIndex === other.teamIndex && a.id !== other.id && !a.isKeeper && a.koTimer <= 0
+                );
+                const tx = targetAlly ? targetAlly.x - p.x : p.facing;
+                const ty = targetAlly ? targetAlly.y - p.y : (Math.random() - 0.5) * 2;
+                this.throwGrabbedPlayer(p, other, tx, ty);
+                break;
+              }
+            }
+
+            this.damagePlayer(other, dmg, knockX, knockY, p.teamIndex);
+
+            // Robar balón limpio a tus pies (incluso si el golpe lo dejó KO!)
+            if (victimHadBall) {
+              this.giveBallTo(p);
+              this.addSuperCharge(p.teamIndex, GAME_CONFIG.SUPER_GAIN_STEAL);
+            }
+          }
+        }
+      }
+
+      // Incluso corriendo normal: si un jugador rival choca al arquero en pie, ¡sale volando!
+      if (!p.isKeeper && p.koTimer <= 0 && p.flashTimer <= 0) {
+        const oppKeeper = this.players.find(
+          (k) => k.isKeeper && k.teamIndex !== p.teamIndex && k.koTimer <= 0
+        );
+        if (oppKeeper) {
+          const distK = Math.hypot(p.x - oppKeeper.x, p.y - oppKeeper.y);
+          if (distK < 13 && Math.abs(p.z - oppKeeper.z) < 16) {
+            const repelX = p.x - oppKeeper.x || this.getAttackDir(oppKeeper.teamIndex);
+            const repelY = p.y - oppKeeper.y;
+            p.vz = 180;
+            this.damagePlayer(p, p.maxHp, repelX, repelY, oppKeeper.teamIndex);
+            oppKeeper.flashTimer = 0.2;
+          }
+        }
+      }
+    }
+  }
+
+  private damagePlayer(
+    target: PlayerEntity,
+    dmg: number,
+    dirX: number,
+    dirY: number,
+    attackerTeam: 0 | 1
+  ): void {
+    target.hp -= dmg;
+    const len = Math.hypot(dirX, dirY) || 1;
+    target.vx = (dirX / len) * 140;
+    target.vy = (dirY / len) * 140;
+    target.flashTimer = 0.35;
+    this.shakeTimer = Math.max(this.shakeTimer, 0.14);
+
+    if (target.hp <= 0) {
+      target.hp = 0;
+      target.koTimer = GAME_CONFIG.KO_DURATION;
+      target.state = 'ko';
+      // ¡Se levanta por los aires con los ojos brotados al perder las 3 rayas!
+      target.vz = Math.max(target.vz, 170);
+      if (target.hasBall) {
+        target.hasBall = false;
+        this.ball.ownerId = null;
+        this.ball.vx = (dirX / len) * 60;
+        this.ball.vy = (dirY / len) * 60;
+        this.ball.vz = 70;
+      }
+      this.koCount[attackerTeam] += 1;
+      // ¡KO del capitán O de cualquier compañero carga fuerte la barra de Súper Tiro!
+      this.addSuperCharge(attackerTeam, GAME_CONFIG.SUPER_GAIN_KO);
+      audio.ko();
+    } else {
+      // Perdió 1 raya -> animación de golpe y se queda quieto aturdido por 1 segundo!
+      target.state = 'hurt';
+      target.stateTimer = 1.0;
+      target.vx = (dirX / len) * 95;
+      target.vy = (dirY / len) * 95;
+      target.stealCooldown = 0.65;
+      // Cada golpe violento (barrida o codazo) también suma carga al Súper Tiro del equipo
+      this.addSuperCharge(attackerTeam, GAME_CONFIG.SUPER_GAIN_HIT);
+      audio.tackle();
+    }
+  }
+
+  private updateBall(dt: number): void {
+    if (this.ball.pickupCooldown > 0) {
+      this.ball.pickupCooldown = Math.max(0, this.ball.pickupCooldown - dt);
+    }
+
+    const owner = this.getBallOwner();
+    if (owner) {
+      this.ball.x = owner.x + owner.facing * (owner.isKeeper ? 6 : 8);
+      this.ball.y = owner.y + 1;
+      // Si es el arquero, la sostiene arriba con las manos!
+      this.ball.z = owner.isKeeper ? owner.z + 11 : owner.z;
+      this.ball.vx = owner.vx;
+      this.ball.vy = owner.vy;
+      this.ball.spin += Math.hypot(owner.vx, owner.vy) * dt * 0.04;
+      return;
+    }
+
+    // Trayectorias especiales de Súper Tiros
+    if (this.ball.superType) {
+      this.ball.superTimer += dt;
+      this.ball.trail.push({ x: this.ball.x, y: this.ball.y, z: this.ball.z });
+      if (this.ball.trail.length > 10) this.ball.trail.shift();
+
+      // Si el Súper Tiro se acerca al arquero rival y el arquero tiene sus 3 RAYAS llenas -> ¡Modal del arquero diciendo que lo va a detener!
+      if (!this.keeperCutInTriggered && this.ball.superTimer > 0.35) {
+        const defTeam: 0 | 1 = this.ball.lastTouchTeam === 0 ? 1 : 0;
+        const defGk = this.players.find((pl) => pl.teamIndex === defTeam && pl.isKeeper);
+        if (
+          defGk &&
+          defGk.koTimer <= 0 &&
+          defGk.hp >= defGk.maxHp &&
+          Math.abs(this.ball.x - defGk.x) < 165
+        ) {
+          this.keeperCutInTriggered = true;
+          this.banner = null;
+          this.cutIn = {
+            cosmetics: defGk.cosmetics,
+            shotName: 'ARQUERO AL 100%',
+            shout: '¡LA VOY A DETENER!',
+            accentColor: '#22c55e',
+            side: this.getTeamSide(defTeam),
+            timer: 1.25,
+            duration: 1.25,
+          };
+        }
+      }
+
+      if (this.ball.superType === 'shark') {
+        // Aleta de tiburón bajo el césped zigzagueando; cerca del arco salta explosivo!
+        const targetGoalX = this.getTargetGoalX(this.ball.lastTouchTeam);
+        const distToGoal = Math.abs(targetGoalX - this.ball.x);
+        const perpX = -this.ball.superBaseDirY;
+        const perpY = this.ball.superBaseDirX;
+        const wave = Math.sin(this.ball.superTimer * 12) * 120;
+        this.ball.vx = this.ball.superBaseDirX * 235 + perpX * wave * 0.25;
+        this.ball.vy = this.ball.superBaseDirY * 235 + perpY * wave * 0.25;
+        if (distToGoal < 75 && this.ball.z <= 2) {
+          this.ball.vz = 155;
+        }
+      } else if (this.ball.superType === 'lightning') {
+        const perpX = -this.ball.superBaseDirY;
+        const perpY = this.ball.superBaseDirX;
+        const zig = Math.sign(Math.sin(this.ball.superTimer * 22)) * 340;
+        this.ball.vx = this.ball.superBaseDirX * 245 + perpX * zig * 0.42;
+        this.ball.vy = this.ball.superBaseDirY * 245 + perpY * zig * 0.42;
+      } else if (this.ball.superType === 'meteor') {
+        // Gravedad constante balística (1.45x total) para que el arco caiga exacto en el arco desde cualquier distancia!
+        this.ball.vz -= GAME_CONFIG.GRAVITY * 0.45 * dt;
+      } else if (this.ball.superType === 'bowling') {
+        // Bola gigante rodando pesada por el piso
+        this.ball.z = Math.min(this.ball.z, 2);
+        this.ball.vz = 0;
+      }
+    }
+
+    // Integrar posición del balón
+    this.ball.x += this.ball.vx * dt;
+    this.ball.y += this.ball.vy * dt;
+    this.ball.z += this.ball.vz * dt;
+    this.ball.spin += Math.hypot(this.ball.vx, this.ball.vy) * dt * 0.05;
+
+    // Gravedad y rebote
+    if (this.ball.z > 0) {
+      this.ball.vz -= GAME_CONFIG.GRAVITY * dt;
+      this.ball.vx *= GAME_CONFIG.BALL_AIR_DRAG;
+      this.ball.vy *= GAME_CONFIG.BALL_AIR_DRAG;
+    } else {
+      this.ball.z = 0;
+      if (Math.abs(this.ball.vz) > 35) {
+        this.ball.vz = -this.ball.vz * GAME_CONFIG.BALL_BOUNCE;
+      } else {
+        this.ball.vz = 0;
+      }
+      this.ball.vx *= GAME_CONFIG.BALL_GROUND_FRICTION;
+      this.ball.vy *= GAME_CONFIG.BALL_GROUND_FRICTION;
+      if (Math.hypot(this.ball.vx, this.ball.vy) < 40) {
+        this.ball.superType = null;
+        this.ball.trail = [];
+      }
+    }
+
+    // Intercepción / atajada del arquero / impacto con jugadores
+    if (this.ball.pickupCooldown <= 0 && this.phase === 'playing') {
+      const ballSpeed = Math.hypot(this.ball.vx, this.ball.vy);
+      for (const p of this.players) {
+        if (p.koTimer > 0 || p.stealCooldown > 0) continue;
+        const dist = Math.hypot(p.x - this.ball.x, p.y - this.ball.y);
+        const reach = p.state === 'hurricane' ? 22 : p.isKeeper ? 19 : 11;
+        const zReach = p.state === 'hurricane' ? 30 : p.isKeeper ? 30 : 16;
+        if (dist < reach && Math.abs(this.ball.z - p.z) < zReach) {
+          // --- LÓGICA ESPECIAL DEL ARQUERO (Buen tapador con 3 rayas de resistencia) ---
+          if (p.isKeeper && p.teamIndex !== this.ball.lastTouchTeam) {
+            if (this.ball.superType) {
+              // ¡Si al arquero solo le queda 1 raya (<= 30 HP) -> el Súper Tiro LO LEVANTA POR LOS AIRES y SIGUE ADENTRO PARA GOL!
+              if (p.hp <= 30) {
+                p.vz = 205;
+                this.damagePlayer(p, p.maxHp, this.ball.vx, this.ball.vy, this.ball.lastTouchTeam);
+                this.showBanner('¡ARQUERO VOLANDO!', '¡ENTRA CON TODO!', 0.9, '#fde047');
+                continue; // el balón NO se frena -> gol!
+              }
+              // Con 2 o 3 rayas: ataja heroicamente, pero queda AGOTADO (0 rayas / KO) volando y deja rebote vivo!
+              p.vz = 155;
+              this.damagePlayer(p, p.maxHp, this.ball.vx * 0.5, this.ball.vy * 0.5, this.ball.lastTouchTeam);
+              this.ball.superType = null;
+              this.ball.trail = [];
+              const reboundDir = this.getAttackDir(p.teamIndex);
+              this.ball.vx = reboundDir * 95;
+              this.ball.vy = (Math.random() - 0.5) * 90;
+              this.ball.vz = 95;
+              this.ball.pickupCooldown = 0.28;
+              this.showBanner('¡ATAJADÓN! ARQUERO KO', '¡REMATA EL REBOTE!', 1.0, '#f97316');
+              break;
+            }
+
+            // Tiro normal rival fuerte -> le quita exactamente 1 raya (30 HP de 90)
+            const isShot = ballSpeed > 105;
+            if (isShot) {
+              p.hp = Math.max(0, p.hp - 30);
+              p.flashTimer = 0.3;
+              this.shakeTimer = Math.max(this.shakeTimer, 0.1);
+              if (p.hp <= 0) {
+                // Sin rayas -> cae agotado levantado con ojos brotados dejando rebote para el gol!
+                p.koTimer = GAME_CONFIG.KO_DURATION;
+                p.state = 'ko';
+                p.vz = 165;
+                const reboundDir = this.getAttackDir(p.teamIndex);
+                this.ball.vx = reboundDir * 80;
+                this.ball.vy = (Math.random() - 0.5) * 85;
+                this.ball.vz = 75;
+                this.ball.pickupCooldown = 0.28;
+                this.koCount[this.ball.lastTouchTeam] += 1;
+                this.addSuperCharge(this.ball.lastTouchTeam, GAME_CONFIG.SUPER_GAIN_KO);
+                this.showBanner('¡ARQUERO AGOTADO!', '¡APROVECHA EL REBOTE!', 0.9, '#fde047');
+                audio.ko();
+                break;
+              }
+            }
+
+            // Si aún le quedan rayas -> ¡la toma con las manos, espera ~1.65s a que busquen espacio y saca ALTO!
+            this.giveBallTo(p);
+            p.aiThinkTimer = 1.65;
+            p.flashTimer = 0.45;
+            this.showBanner('¡ATAJADA!', '', 0.55, '#38bdf8');
+            audio.pass();
+            break;
+          }
+
+          // Si es Súper Tiro de rival contra jugador de campo: ¡LOS LEVANTA POR LOS AIRES! 3 jugadores lo detienen.
+          if (this.ball.superType && p.teamIndex !== this.ball.lastTouchTeam) {
+            p.vz = this.ball.superType === 'shark' ? 215 : 175;
+            this.damagePlayer(p, 999, this.ball.vx, this.ball.vy, this.ball.lastTouchTeam);
+            this.ball.superHitsRemaining -= 1;
+            if (this.ball.superHitsRemaining <= 0) {
+              // ¡3er jugador detiene el Súper Tiro!
+              this.ball.superType = null;
+              this.ball.trail = [];
+              this.ball.vx *= -0.3;
+              this.ball.vy *= 0.4;
+              this.ball.vz = 85;
+              this.showBanner('¡SÚPER TIRO DETENIDO!', '3 DEFENSAS LO FRENARON', 0.85, '#38bdf8');
+              break;
+            }
+            this.ball.vx *= 0.9;
+            this.ball.vy *= 0.9;
+            continue;
+          }
+          // ¡Si el balón llega justo mientras hace la BATIDORA -> remate giratorio (o SÚPER TIRO si está cargado y en ataque)!
+          if (p.state === 'hurricane') {
+            const useSuper = this.canUseSuperShot(p);
+            this.shootBall(p, p.facing, 0, useSuper, true);
+            if (!useSuper) {
+              this.showBanner('¡REMATE BATIDORA!', '', 0.75, '#f97316');
+            }
+            break;
+          }
+          // ¡Si el jugador saltó a buscar un balón alto -> CABEZAZO automático al contacto aéreo!
+          if (!p.isKeeper && p.z > 4 && this.ball.z > 6) {
+            const useSuper = this.canUseSuperShot(p);
+            const atkDir = this.getAttackDir(p.teamIndex);
+            this.shootBall(p, atkDir, 0, useSuper, true);
+            p.state = 'header';
+            p.stateTimer = 0.42;
+            p.vx = atkDir * (p.speed * 1.45);
+            if (!useSuper) {
+              this.showBanner('¡CABEZAZO!', '', 0.8, '#38bdf8');
+            }
+            break;
+          }
+
+          this.giveBallTo(p);
+          if (p.isKeeper) p.aiThinkTimer = 0.75;
+          audio.pass();
+          break;
+        }
+      }
+    }
+  }
+
+  private checkGoalAndBounds(): void {
+    const { FIELD_LEFT, FIELD_RIGHT, FIELD_TOP, FIELD_BOTTOM, GOAL_TOP, GOAL_BOTTOM, GOAL_HEIGHT } =
+      GAME_CONFIG;
+
+    const inGoalY = this.ball.y > GOAL_TOP + 2 && this.ball.y < GOAL_BOTTOM - 2;
+
+    // Gol en arco derecho -> anota el equipo que ataca hacia la derecha!
+    if (this.ball.x > FIELD_RIGHT + 3 && inGoalY && this.ball.z <= GOAL_HEIGHT) {
+      const scoringTeam: 0 | 1 = this.getAttackDir(0) === 1 ? 0 : 1;
+      this.scoreGoal(scoringTeam, 'right');
+      return;
+    }
+
+    // Gol en arco izquierdo -> anota el equipo que ataca hacia la izquierda!
+    if (this.ball.x < FIELD_LEFT - 3 && inGoalY && this.ball.z <= GOAL_HEIGHT) {
+      const scoringTeam: 0 | 1 = this.getAttackDir(0) === -1 ? 0 : 1;
+      this.scoreGoal(scoringTeam, 'left');
+      return;
+    }
+
+    // Cancha cerrada tipo hockey/showbol: ¡REBOTES EN TODOS LOS MUROS (sin saques de banda ni córner)!
+    const bounceRestitution = 0.86;
+    const pad = GAME_CONFIG.BALL_RADIUS;
+
+    // Muros superior e inferior + malla
+    if (this.ball.y < FIELD_TOP + pad) {
+      this.ball.y = FIELD_TOP + pad;
+      this.ball.vy = Math.abs(this.ball.vy) * bounceRestitution;
+      this.ball.superBaseDirY = Math.abs(this.ball.superBaseDirY);
+      if (Math.abs(this.ball.vy) > 18) audio.wallBounce();
+    } else if (this.ball.y > FIELD_BOTTOM - pad) {
+      this.ball.y = FIELD_BOTTOM - pad;
+      this.ball.vy = -Math.abs(this.ball.vy) * bounceRestitution;
+      this.ball.superBaseDirY = -Math.abs(this.ball.superBaseDirY);
+      if (Math.abs(this.ball.vy) > 18) audio.wallBounce();
+    }
+
+    // Muros izquierdo y derecho (fuera de la boca del arco, o por encima del travesaño)
+    const blockedByEndWall = !inGoalY || this.ball.z > GOAL_HEIGHT;
+    if (blockedByEndWall) {
+      if (this.ball.x > FIELD_RIGHT - pad) {
+        this.ball.x = FIELD_RIGHT - pad;
+        this.ball.vx = -Math.abs(this.ball.vx) * bounceRestitution;
+        this.ball.superBaseDirX = -Math.abs(this.ball.superBaseDirX);
+        if (Math.abs(this.ball.vx) > 18) audio.wallBounce();
+      } else if (this.ball.x < FIELD_LEFT + pad) {
+        this.ball.x = FIELD_LEFT + pad;
+        this.ball.vx = Math.abs(this.ball.vx) * bounceRestitution;
+        this.ball.superBaseDirX = Math.abs(this.ball.superBaseDirX);
+        if (Math.abs(this.ball.vx) > 18) audio.wallBounce();
+      }
+    }
+  }
+
+  private scoreGoal(scoringTeam: 0 | 1, goalSide: 'left' | 'right'): void {
+    this.score[scoringTeam] += 1;
+    this.lastScorerTeam = scoringTeam;
+    this.phase = 'goal';
+    this.phaseTimer = 2.1;
+    this.ball.ownerId = null;
+    this.ball.superType = null;
+    this.ball.vx *= 0.25;
+    this.ball.vy *= 0.25;
+    this.cutIn = null;
+    this.shakeTimer = 0.35;
+    if (goalSide === 'right') this.netRippleRight = 0.85;
+    else this.netRippleLeft = 0.85;
+    this.showBanner('¡GOOOOL!', this.teams[scoringTeam].name, 2.0, '#fde047');
+    audio.goal();
+  }
+
+  private updateCamera(dt: number): void {
+    const cap = this.getUserCaptain();
+    // Enfocar principalmente la pelota con ligera anticipación al capitán
+    const focusX = this.ball.x * 0.78 + cap.x * 0.22;
+    const focusY = this.ball.y * 0.8 + cap.y * 0.2;
+
+    const targetX = clamp(
+      focusX - GAME_CONFIG.CANVAS_W / 2,
+      0,
+      GAME_CONFIG.WORLD_W - GAME_CONFIG.CANVAS_W
+    );
+    const targetY = clamp(
+      focusY - GAME_CONFIG.VIEW_H / 2,
+      0,
+      GAME_CONFIG.WORLD_H - GAME_CONFIG.VIEW_H
+    );
+
+    const lerp = Math.min(1, dt * 5.5);
+    this.camX += (targetX - this.camX) * lerp;
+    this.camY += (targetY - this.camY) * lerp;
+  }
+}
+
+function clamp(v: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, v));
+}

@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#090c10" />
+    <title>Super KO Soccer — LAW Games</title>
+  </head>
+  <body>
+    <div id="app">
+      <div class="stage-wrap">
+        <canvas id="game-canvas" width="1278" height="720"></canvas>
+
+        <!-- Barra flotante discreta arriba a la derecha -->
+        <div class="top-utility">
+          <button id="btn-mute" type="button" title="Silenciar / Activar sonido">🔊</button>
+          <button id="btn-pause" type="button" title="Pausar (Enter)">⏸</button>
+          <button id="btn-touch-toggle" type="button" title="Mostrar / Ocultar controles">🎮</button>
+        </div>
+
+        <!-- Controles móviles (Joystick + 3 botones) visibles por defecto -->
+        <div id="touch-controls" class="touch-controls visible" aria-hidden="false">
+          <div class="dpad" id="touch-dpad">
+            <div class="dpad-ring"></div>
+            <div class="dpad-cross">
+              <div class="dpad-arm dpad-h"></div>
+              <div class="dpad-arm dpad-v"></div>
+            </div>
+            <div class="dpad-thumb" id="dpad-thumb"></div>
+          </div>
+
+          <div class="action-pad">
+            <button class="btn-retro btn-c" data-action="jump" type="button">
+              <span>C</span>
+              <small>CENTRO / SALTO</small>
+            </button>
+            <div class="ab-row">
+              <button class="btn-retro btn-a" data-action="a" type="button">
+                <span>A</span>
+                <small>PASE / BARR</small>
+              </button>
+              <button class="btn-retro btn-b" data-action="b" type="button">
+                <span>B</span>
+                <small>TIRO / GOLPE</small>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

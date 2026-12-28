@@ -1,0 +1,83 @@
+export const GAME_CONFIG = {
+  // Resolución interna panorámica 16:9 pixel-perfect (ideal móvil horizontal y PC)
+  CANVAS_W: 426,
+  CANVAS_H: 240,
+  HUD_H: 42,
+  VIEW_H: 198, // CANVAS_H - HUD_H
+
+  // Dimensiones del campo en coordenadas del mundo
+  WORLD_W: 780,
+  WORLD_H: 260,
+  FIELD_LEFT: 58,
+  FIELD_RIGHT: 722,
+  FIELD_TOP: 24,
+  FIELD_BOTTOM: 236,
+
+  // Arcos (porterías)
+  GOAL_TOP: 94,
+  GOAL_BOTTOM: 166,
+  GOAL_HEIGHT: 36,
+  GOAL_DEPTH: 28,
+
+  // Partido
+  HALF_DURATION_SEC: 120, // 2:00 minutos por tiempo
+
+  // Carga de barra de Súper Tiro (0..100, cargada por capitán Y compañeros)
+  SUPER_MAX: 100,
+  SUPER_GAIN_PASS: 10,
+  SUPER_GAIN_STEAL: 14,
+  SUPER_GAIN_HIT: 16,
+  SUPER_GAIN_KO: 28,
+  SUPER_GAIN_DRIBBLE_PER_SEC: 4,
+
+  // Física 2.5D
+  GRAVITY: 400,
+  BALL_RADIUS: 4.5,
+  BALL_GROUND_FRICTION: 0.978,
+  BALL_AIR_DRAG: 0.994,
+  BALL_BOUNCE: 0.62,
+
+  // Jugadores (3 golpes aprox. -> KO)
+  PLAYER_RADIUS: 8,
+  KO_DURATION: 4.5,
+  SLIDE_DURATION: 0.46,
+  SHOULDER_DURATION: 0.32,
+} as const;
+
+export type TacticId = 'offensive' | 'balanced' | 'defensive';
+
+export interface TacticDef {
+  id: TacticId;
+  name: string;
+  desc: string;
+  forwardBias: number;
+  pressAggression: number;
+  passRate: number;
+}
+
+export const TACTICS: TacticDef[] = [
+  {
+    id: 'offensive',
+    name: 'ATAQUE TOTAL',
+    desc: 'Tus compañeros suben, golpean y rematan más',
+    forwardBias: 55,
+    pressAggression: 0.85,
+    passRate: 0.42,
+  },
+  {
+    id: 'balanced',
+    name: 'EQUILIBRADA',
+    desc: 'Buen balance entre pase, centro y marca',
+    forwardBias: 0,
+    pressAggression: 0.65,
+    passRate: 0.65,
+  },
+  {
+    id: 'defensive',
+    name: 'MURALLA',
+    desc: 'Defensa cerrada y contragolpe rápido',
+    forwardBias: -55,
+    pressAggression: 0.5,
+    passRate: 0.78,
+  },
+];

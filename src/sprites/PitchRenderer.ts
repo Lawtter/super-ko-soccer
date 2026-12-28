@@ -1,0 +1,504 @@
+import { GAME_CONFIG } from '../config/gameConfig';
+import type { SuperShotType } from '../data/teams';
+
+export interface BallRenderState {
+  x: number;
+  y: number;
+  z: number;
+  vx?: number;
+  spin: number;
+  superType: SuperShotType | null;
+  trail: Array<{ x: number; y: number; z: number }>;
+}
+
+export function drawPitch(
+  ctx: CanvasRenderingContext2D,
+  camX: number,
+  camY: number,
+  netRippleLeft: number,
+  netRippleRight: number
+): void {
+  const {
+    FIELD_LEFT,
+    FIELD_RIGHT,
+    FIELD_TOP,
+    FIELD_BOTTOM,
+    GOAL_TOP,
+    GOAL_BOTTOM,
+    GOAL_DEPTH,
+  } = GAME_CONFIG;
+
+  // Fondo exterior oscuro tipo estadio indoor
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(0, 0, GAME_CONFIG.CANVAS_W, GAME_CONFIG.VIEW_H);
+
+  // Franjas horizontales clásicas NES dentro de la arena cerrada
+  const stripeH = 12;
+  const fieldX = Math.round(FIELD_LEFT - camX);
+  const fieldW = FIELD_RIGHT - FIELD_LEFT;
+  for (let wy = FIELD_TOP; wy < FIELD_BOTTOM; wy += stripeH) {
+    const sy = Math.round(wy - camY);
+    const sh = Math.min(stripeH, FIELD_BOTTOM - wy);
+    if (sy + sh < 0 || sy > GAME_CONFIG.VIEW_H) continue;
+    const isLight = Math.floor((wy - FIELD_TOP) / stripeH) % 2 === 0;
+    ctx.fillStyle = isLight ? '#24c436' : '#1ca62c';
+    ctx.fillRect(fieldX, sy, fieldW, sh);
+  }
+
+  // Líneas blancas del campo
+  const L = Math.round(FIELD_LEFT - camX);
+  const R = Math.round(FIELD_RIGHT - camX);
+  const T = Math.round(FIELD_TOP - camY);
+  const B = Math.round(FIELD_BOTTOM - camY);
+  const midX = Math.round((FIELD_LEFT + FIELD_RIGHT) / 2 - camX);
+  const midY = Math.round((FIELD_TOP + FIELD_BOTTOM) / 2 - camY);
+
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2;
+
+  // Perímetro
+  ctx.strokeRect(L, T, R - L, B - T);
+
+  // Línea central y círculo central
+  ctx.beginPath();
+  ctx.moveTo(midX, T);
+  ctx.lineTo(midX, B);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(midX, midY, 32, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(midX - 2, midY - 2, 4, 4);
+
+  // Área grande izquierda
+  const boxW = 74;
+  const boxH = 124;
+  const boxTop = midY - Math.floor(boxH / 2);
+  ctx.strokeRect(L, boxTop, boxW, boxH);
+  // Área chica izquierda
+  ctx.strokeRect(L, midY - 40, 26, 80);
+  // Semicírculo área izquierda
+  ctx.beginPath();
+  ctx.arc(L + boxW - 14, midY, 26, -Math.PI * 0.36, Math.PI * 0.36);
+  ctx.stroke();
+
+  // Área grande derecha
+  ctx.strokeRect(R - boxW, boxTop, boxW, boxH);
+  // Área chica derecha
+  ctx.strokeRect(R - 26, midY - 40, 26, 80);
+  // Semicírculo área derecha
+  ctx.beginPath();
+  ctx.arc(R - boxW + 14, midY, 26, Math.PI - Math.PI * 0.36, Math.PI + Math.PI * 0.36);
+  ctx.stroke();
+
+  // --- MUROS CERRADOS TIPO HOCKEY / SHOWBOL + MALLA SUPERIOR ---
+  drawIndoorWalls(ctx, L, R, T, B, Math.round(GOAL_TOP - camY), Math.round(GOAL_BOTTOM - camY));
+
+  // Porterías retro con red en cuadrícula empotradas en el muro
+  drawGoal(ctx, L - GOAL_DEPTH, Math.round(GOAL_TOP - camY), GOAL_DEPTH, GOAL_BOTTOM - GOAL_TOP, 'left', netRippleLeft);
+  drawGoal(ctx, R, Math.round(GOAL_TOP - camY), GOAL_DEPTH, GOAL_BOTTOM - GOAL_TOP, 'right', netRippleRight);
+}
+
+function drawIndoorWalls(
+  ctx: CanvasRenderingContext2D,
+  L: number,
+  R: number,
+  T: number,
+  B: number,
+  goalTop: number,
+  goalBottom: number
+): void {
+  const wallH = 12;
+  const meshH = 15;
+  const fieldW = R - L;
+  const wallTop = T - wallH;
+  const meshTop = wallTop - meshH;
+  const now = performance.now() / 1000;
+
+  // --- 1) GRADAS / PÚBLICO DE FONDO DETRÁS DE LA MALLA NORTE ---
+  ctx.fillStyle = '#0b1220';
+  ctx.fillRect(L - 12, meshTop - 8, fieldW + 24, meshH + 8);
+
+  // Grada escalonada sutil
+  ctx.fillStyle = '#131d31';
+  ctx.fillRect(L - 8, meshTop - 4, fieldW + 16, 6);
+  ctx.fillStyle = '#1a2742';
+  ctx.fillRect(L - 8, meshTop + 2, fieldW + 16, 6);
+
+  // Público animado (punticos de colores vitoreando suavemente)
+  const crowdColors = ['#facc15', '#38bdf8', '#f87171', '#4ade80', '#e2e8f0', '#fb923c'];
+  for (let cx = L + 4; cx < R - 4; cx += 9) {
+    const idx = Math.floor((cx - L) / 9);
+    const cheer = Math.sin(now * 3.5 + idx * 1.7) > 0.65 ? -1 : 0;
+    ctx.fillStyle = crowdColors[idx % crowdColors.length];
+    ctx.fillRect(cx, meshTop + 1 + cheer, 3, 3);
+    ctx.fillStyle = crowdColors[(idx + 3) % crowdColors.length];
+    ctx.fillRect(cx + 4, meshTop + 6 - cheer, 3, 3);
+  }
+
+  // --- 2) MALLA METÁLICA ROMBOIDAL SUPERIOR + POSTES DE ACERO ---
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.38)';
+  ctx.fillRect(L - 6, meshTop, fieldW + 12, meshH);
+
+  // Tejido diagonal (malla ciclónica / rombos)
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(L - 5, meshTop, fieldW + 10, meshH);
+  ctx.clip();
+  ctx.strokeStyle = 'rgba(226, 232, 240, 0.28)';
+  ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  for (let x = L - meshH; x <= R + meshH; x += 6) {
+    ctx.moveTo(x, meshTop);
+    ctx.lineTo(x + meshH, wallTop);
+    ctx.moveTo(x + meshH, meshTop);
+    ctx.lineTo(x, wallTop);
+  }
+  ctx.stroke();
+  ctx.restore();
+
+  // Travesaño metálico superior con brillo
+  ctx.fillStyle = '#475569';
+  ctx.fillRect(L - 7, meshTop - 1, fieldW + 14, 3);
+  ctx.fillStyle = '#cbd5e1';
+  ctx.fillRect(L - 7, meshTop - 1, fieldW + 14, 1);
+
+  // Postes metálicos verticales + focos del estadio cada 72 px
+  for (let px = L; px <= R; px += 72) {
+    // Poste de acero
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(px - 2, meshTop - 2, 4, meshH + 3);
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(px - 1, meshTop - 2, 1.5, meshH + 3);
+    // Foco LED arriba del poste
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(px - 2, meshTop - 3, 4, 1.5);
+  }
+
+  // --- 3) VALLAS PERIMETRALES NORTE (ESTILO SHOWBOL / HOCKEY PRO) ---
+  // Sombra proyectada sobre el césped
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.26)';
+  ctx.fillRect(L, T, fieldW, 4);
+
+  // Cuerpo blanco/gris metálico del muro
+  ctx.fillStyle = '#f1f5f9';
+  ctx.fillRect(L - 6, wallTop, fieldW + 12, wallH);
+  // Pasamanos superior azul oscuro
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(L - 6, wallTop, fieldW + 12, 2.5);
+  ctx.fillStyle = '#64748b';
+  ctx.fillRect(L - 6, wallTop, fieldW + 12, 1);
+  // Zócalo inferior amarillo de seguridad (contra el césped)
+  ctx.fillStyle = '#eab308';
+  ctx.fillRect(L - 6, T - 2.5, fieldW + 12, 2.5);
+
+  // Paneles publicitarios LED limpios a lo largo de la valla norte
+  const sponsors: Array<{ bg: string; fg: string; text: string }> = [
+    { bg: '#0f172a', fg: '#fde047', text: 'SUPER KO SOCCER' },
+    { bg: '#1d4ed8', fg: '#ffffff', text: 'LAW GAMES' },
+    { bg: '#b91c1c', fg: '#fef08a', text: '6v6 KO ARENA' },
+    { bg: '#0f172a', fg: '#38bdf8', text: 'SIN FALTAS' },
+  ];
+  const panelW = 84;
+  ctx.font = 'bold 5.5px monospace';
+  ctx.textAlign = 'center';
+  for (let i = 0; L + 8 + i * (panelW + 10) < R - 20; i++) {
+    const px = L + 8 + i * (panelW + 10);
+    const w = Math.min(panelW, R - 8 - px);
+    if (w < 46) break;
+    const sp = sponsors[i % sponsors.length];
+    ctx.fillStyle = sp.bg;
+    ctx.fillRect(px, wallTop + 3, w, 6.2);
+    ctx.fillStyle = sp.fg;
+    ctx.fillText(sp.text, px + w / 2, wallTop + 7.8);
+  }
+
+  // --- 4) MUROS LATERALES + MALLA LATERAL (IZQUIERDA Y DERECHA, FUERA DE LOS ARCOS) ---
+  const drawSideWall = (x: number, y1: number, y2: number, isLeft: boolean) => {
+    const h = y2 - y1;
+    if (h <= 0) return;
+    // Malla exterior oscura
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.5)';
+    ctx.fillRect(isLeft ? x - 5 : x + 6, y1, 5, h);
+    ctx.strokeStyle = 'rgba(226, 232, 240, 0.28)';
+    ctx.lineWidth = 0.7;
+    ctx.beginPath();
+    for (let gy = y1 + 3; gy < y2; gy += 5) {
+      ctx.moveTo(isLeft ? x - 5 : x + 6, gy);
+      ctx.lineTo(isLeft ? x : x + 11, gy);
+    }
+    ctx.stroke();
+
+    // Valla metálica lateral con profundidad 3D
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(x, y1, 6, h);
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(isLeft ? x : x + 4.5, y1, 1.5, h);
+    ctx.fillStyle = '#eab308';
+    ctx.fillRect(isLeft ? x + 4.5 : x, y1, 1.5, h);
+
+    // Postes metálicos en los extremos del tramo
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(x - 1, y1 - 1, 8, 3);
+    ctx.fillRect(x - 1, y2 - 2, 8, 3);
+  };
+
+  drawSideWall(L - 6, wallTop, goalTop, true);
+  drawSideWall(L - 6, goalBottom, B + 5, true);
+  drawSideWall(R, wallTop, goalTop, false);
+  drawSideWall(R, goalBottom, B + 5, false);
+
+  // --- 5) BARANDA INFERIOR ACRÍLICA TRANSLÚCIDA (NO TAPA JUGADORES) ---
+  ctx.fillStyle = 'rgba(234, 179, 8, 0.85)';
+  ctx.fillRect(L - 6, B, fieldW + 12, 2);
+  ctx.fillStyle = 'rgba(226, 232, 240, 0.34)';
+  ctx.fillRect(L - 6, B + 2, fieldW + 12, 6);
+  // Brillos diagonales de acrílico/vidrio estilo pista de hockey
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+  for (let gx = L + 12; gx < R - 12; gx += 44) {
+    ctx.fillRect(gx, B + 2, 12, 5);
+  }
+  // Borde superior del acrílico y postes bajos
+  ctx.fillStyle = 'rgba(148, 163, 184, 0.65)';
+  ctx.fillRect(L - 6, B + 7.5, fieldW + 12, 1.5);
+  for (let px = L; px <= R; px += 72) {
+    ctx.fillStyle = '#64748b';
+    ctx.fillRect(px - 1.5, B, 3, 9);
+  }
+}
+
+function drawGoal(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  side: 'left' | 'right',
+  ripple: number
+): void {
+  const shake = ripple > 0 ? Math.round(Math.sin(ripple * 35) * 2.5) : 0;
+  const rx = x + (side === 'left' ? -shake : shake);
+
+  // Fondo semitransparente de la red
+  ctx.fillStyle = 'rgba(20, 30, 25, 0.35)';
+  ctx.fillRect(rx, y, w, h);
+
+  // Cuadrícula de red
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let gx = 4; gx < w; gx += 5) {
+    ctx.moveTo(rx + gx, y);
+    ctx.lineTo(rx + gx, y + h);
+  }
+  for (let gy = 4; gy < h; gy += 5) {
+    ctx.moveTo(rx, y + gy);
+    ctx.lineTo(rx + w, y + gy);
+  }
+  ctx.stroke();
+
+  // Marco y postes blancos gruesos
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(rx, y, w, h);
+
+  // Postes frontales con borde oscuro para dar profundidad 8-bit
+  const postX = side === 'left' ? x + w : x;
+  ctx.fillStyle = '#111111';
+  ctx.fillRect(postX - 2, y - 2, 4, 4);
+  ctx.fillRect(postX - 2, y + h - 2, 4, 4);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(postX - 1, y - 1, 2, 2);
+  ctx.fillRect(postX - 1, y + h - 1, 2, 2);
+}
+
+export function drawBall(
+  ctx: CanvasRenderingContext2D,
+  ball: BallRenderState,
+  camX: number,
+  camY: number
+): void {
+  const bx = Math.round(ball.x - camX);
+  const by = Math.round(ball.y - camY);
+  const bz = Math.round(ball.z);
+
+  // --- TIRO TIBURÓN: aleta cortando el césped + cabeza de tiburón mordiendo con dientes grandes! ---
+  if (ball.superType === 'shark') {
+    const dir = (ball.vx ?? 1) >= 0 ? 1 : -1;
+    drawSharkBall(ctx, bx, by, bz, dir);
+    return;
+  }
+
+  // Diana roja en el piso cuando el Meteorito vuela alto
+  if (ball.superType === 'meteor' && bz > 18) {
+    const pulse = Math.floor(performance.now() / 80) % 2 === 0;
+    ctx.strokeStyle = pulse ? '#ef4444' : '#fde047';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(bx, by, 13, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // Estela de Súper Tiro
+  if (ball.superType && ball.trail.length > 0) {
+    if (ball.superType === 'lightning') {
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let i = 0; i < ball.trail.length; i++) {
+        const t = ball.trail[i];
+        if (i === 0) ctx.moveTo(Math.round(t.x - camX), Math.round(t.y - camY - t.z));
+        else ctx.lineTo(Math.round(t.x - camX), Math.round(t.y - camY - t.z));
+      }
+      ctx.stroke();
+    } else {
+      const trailColor =
+        ball.superType === 'meteor' ? '#f97316' : '#ef4444';
+
+      for (let i = 0; i < ball.trail.length; i++) {
+        const t = ball.trail[i];
+        const alpha = (i + 1) / (ball.trail.length + 1);
+        ctx.fillStyle = trailColor;
+        ctx.globalAlpha = alpha * 0.65;
+        const r = ball.superType === 'bowling' ? 6 : Math.max(2, Math.round(4 * alpha));
+        ctx.fillRect(Math.round(t.x - camX - r), Math.round(t.y - camY - t.z - r), r * 2, r * 2);
+      }
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  // Sombra en el césped
+  const shadowSize = Math.max(4, Math.round((ball.superType === 'bowling' ? 12 : 8) - bz * 0.05));
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+  ctx.fillRect(bx - Math.floor(shadowSize / 2), by - 1, shadowSize, 3);
+
+  const drawY = by - bz;
+
+  // Balón (especial si es Súper Tiro)
+  if (ball.superType) {
+    const size = ball.superType === 'bowling' ? 13 : 9;
+    const half = Math.floor(size / 2);
+    ctx.fillStyle = '#111111';
+    ctx.fillRect(bx - half - 1, drawY - half - 1, size + 2, size + 2);
+    ctx.fillStyle =
+      ball.superType === 'meteor'
+        ? '#fb923c'
+        : ball.superType === 'lightning'
+          ? '#fde047'
+          : '#dc2626';
+    ctx.fillRect(bx - half, drawY - half, size, size);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(bx - 2, drawY - 2, 4, 4);
+  } else {
+    // Balón clásico pixelado blanco y negro
+    ctx.fillStyle = '#111111';
+    ctx.fillRect(bx - 4, drawY - 4, 8, 8);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(bx - 3, drawY - 3, 6, 6);
+    // Pentágono que rota
+    const rot = Math.floor(ball.spin * 6) % 4;
+    ctx.fillStyle = '#111111';
+    if (rot === 0) {
+      ctx.fillRect(bx - 1, drawY - 1, 2, 2);
+      ctx.fillRect(bx - 3, drawY - 3, 1, 1);
+    } else if (rot === 1) {
+      ctx.fillRect(bx, drawY - 2, 2, 2);
+      ctx.fillRect(bx - 2, drawY + 1, 2, 1);
+    } else if (rot === 2) {
+      ctx.fillRect(bx - 2, drawY, 2, 2);
+      ctx.fillRect(bx + 1, drawY - 2, 1, 2);
+    } else {
+      ctx.fillRect(bx - 1, drawY - 2, 2, 2);
+      ctx.fillRect(bx + 1, drawY + 1, 2, 1);
+    }
+  }
+}
+
+/**
+ * Cabeza de tiburón pixel-art 8-bit mordiendo con dientes grandes y aleta dorsal.
+ */
+export function drawSharkBall(
+  ctx: CanvasRenderingContext2D,
+  bx: number,
+  by: number,
+  bz: number,
+  dir: number
+): void {
+  const chompOpen = Math.floor(performance.now() / 85) % 2 === 0;
+  const jawGap = chompOpen ? 4 : 1;
+  const drawY = by - bz;
+
+  // Espuma / estela en el césped
+  ctx.fillStyle = 'rgba(147, 197, 253, 0.65)';
+  ctx.fillRect(bx - dir * 18, by - 2, 18, 4);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+  ctx.fillRect(bx - dir * 12, by - 1, 10, 2);
+
+  ctx.save();
+  ctx.translate(bx, drawY);
+  if (dir < 0) ctx.scale(-1, 1);
+
+  // Aleta dorsal atrás
+  ctx.fillStyle = '#0f172a';
+  ctx.beginPath();
+  ctx.moveTo(-14, -3);
+  ctx.lineTo(-4, -3);
+  ctx.lineTo(-10, -14);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#0284c7';
+  ctx.beginPath();
+  ctx.moveTo(-12, -3);
+  ctx.lineTo(-5, -3);
+  ctx.lineTo(-10, -12);
+  ctx.closePath();
+  ctx.fill();
+
+  // Cabeza superior del tiburón (hocico puntiagudo)
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(-11, -10, 21, 10);
+  ctx.fillRect(9, -8, 6, 6);
+  ctx.fillStyle = '#38bdf8';
+  ctx.fillRect(-10, -9, 19, 8);
+  ctx.fillRect(8, -7, 6, 4);
+  // Lomo más oscuro
+  ctx.fillStyle = '#0369a1';
+  ctx.fillRect(-10, -9, 19, 3);
+
+  // Ojo feroz
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(1, -7, 4, 3);
+  ctx.fillStyle = '#dc2626';
+  ctx.fillRect(3, -6, 2, 2);
+  // Ceja enojada
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(1, -8, 4, 1);
+
+  // Interior rojo oscuro de la boca abierta
+  ctx.fillStyle = '#7f1d1d';
+  ctx.fillRect(-2, -1, 14, jawGap + 3);
+
+  // Dientes grandes superiores (picos blancos afilados!)
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, -1, 2, 3);
+  ctx.fillRect(4, -1, 2, 3);
+  ctx.fillRect(8, -1, 2, 3);
+  ctx.fillRect(11, -2, 2, 3);
+
+  // Mandíbula inferior (se abre y cierra mordiendo!)
+  const lowerY = 1 + jawGap;
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(-8, lowerY, 19, 5);
+  ctx.fillStyle = '#e2e8f0'; // panza/mandíbula clara
+  ctx.fillRect(-7, lowerY + 1, 17, 3);
+
+  // Dientes grandes inferiores apuntando arriba!
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(2, lowerY - 2, 2, 3);
+  ctx.fillRect(6, lowerY - 2, 2, 3);
+  ctx.fillRect(10, lowerY - 2, 2, 3);
+
+  ctx.restore();
+}
