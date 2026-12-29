@@ -1,10 +1,13 @@
 import { GAME_CONFIG, TACTICS, type TacticId } from '../config/gameConfig';
 import {
   buildPlayerCosmetics,
+  SUPER_SHOT_NAMES,
   type PlayerCosmetics,
   type SuperShotType,
   type TeamDef,
 } from '../data/teams';
+import { getPitchById, type PitchDef, type PitchId } from '../data/pitches';
+import { playerProfile } from '../state/PlayerProfile';
 import type { RenderablePlayer } from '../sprites/LayeredPlayer';
 import type { BallRenderState } from '../sprites/PitchRenderer';
 import { audio } from '../audio/RetroAudio';
@@ -48,6 +51,8 @@ export interface PlayerEntity extends RenderablePlayer {
   thrownByTeam: 0 | 1 | null;
   extraStunOnLand: number;
   wallSlammed: boolean;
+  frozenTimer: number;
+  rockCooldown: number;
   cosmetics: PlayerCosmetics;
 }
 
@@ -73,6 +78,8 @@ export interface MatchBanner {
 
 export class GameEngine {
   public teams: [TeamDef, TeamDef];
+  public pitch: PitchDef;
+  public cpuDifficulty: number;
   public tacticId: TacticId = 'balanced';
   public players: PlayerEntity[] = [];
   public ball: BallEntity;
@@ -101,13 +108,21 @@ export class GameEngine {
   private keeperCutInTriggered = false;
   private lastCountdownSec = 11;
 
-  constructor(userTeam: TeamDef, cpuTeam: TeamDef, tactic: TacticId) {
+  constructor(
+    userTeam: TeamDef,
+    cpuTeam: TeamDef,
+    tactic: TacticId,
+    pitchId: PitchId = 'grass',
+    cpuDifficulty = 1.0
+  ) {
     this.teams = [userTeam, cpuTeam];
+    this.pitch = getPitchById(pitchId);
+    this.cpuDifficulty = cpuDifficulty;
     this.tacticId = tactic;
     this.ball = this.createBall();
     this.spawnTeams();
     this.resetPositions(0);
-    this.showBanner('1er TIEMPO', `${userTeam.name} vs ${cpuTeam.name}`, 1.4, '#fde047');
+    this.showBanner('1er TIEMPO', `${userTeam.name} vs ${cpuTeam.name} · ${this.pitch.name}`, 1.5, '#fde047');
     audio.whistle();
   }
 
@@ -148,14 +163,20 @@ export class GameEngine {
 
     ([0, 1] as const).forEach((teamIndex) => {
       const team = this.teams[teamIndex];
-      const baseSpeed = 52 + team.stats.speed * 5;
-      const basePower = 148 + team.stats.power * 12;
+      const diffBoost = teamIndex === 1 ? this.cpuDifficulty : 1.0;
+      const baseSpeed = (52 + team.stats.speed * 5) * this.pitch.speedScale * (teamIndex === 1 ? 0.92 + 0.08 * diffBoost : 1);
+      const basePower = (148 + team.stats.power * 12) * (teamIndex === 1 ? 0.95 + 0.05 * diffBoost : 1);
       const baseHp = 84 + team.stats.toughness * 8;
 
       formation.forEach((slot, idx) => {
         const isKeeper = slot.role === 'gk';
         const hx = teamIndex === 0 ? slot.x : GAME_CONFIG.WORLD_W - slot.x;
         const hy = slot.y;
+        const baseCosmetics = buildPlayerCosmetics(team, idx, isKeeper, slot.isCaptain);
+        const cosmetics =
+          teamIndex === 0 && slot.isCaptain
+            ? playerProfile.applyToCaptainCosmetics(baseCosmetics)
+            : baseCosmetics;
         const p: PlayerEntity = {
           id: id++,
           teamIndex,
@@ -195,7 +216,9 @@ export class GameEngine {
           thrownByTeam: null,
           extraStunOnLand: 0,
           wallSlammed: false,
-          cosmetics: buildPlayerCosmetics(team, idx, isKeeper, slot.isCaptain),
+          frozenTimer: 0,
+          rockCooldown: 0,
+          cosmetics,
         };
         this.players.push(p);
       });
@@ -460,11 +483,15 @@ export class GameEngine {
       return;
     }
 
-    if (cap.koTimer <= 0 && cap.state !== 'slide' && cap.state !== 'shoulder' && cap.state !== 'hurricane') {
-      // El jugador con el balón corre más lento (0.78x) que los que corren sin balón!
+    if (cap.koTimer <= 0 && cap.frozenTimer <= 0 && cap.state !== 'slide' && cap.state !== 'shoulder' && cap.state !== 'hurricane') {
+      // El jugador con el balón corre más lento (0.78x) que los jugadores sin balón!
       const moveSpeed = cap.hasBall ? cap.speed * 0.78 : cap.speed;
-      cap.vx = input.dx * moveSpeed;
-      cap.vy = input.dy * moveSpeed;
+      const targetVx = input.dx * moveSpeed;
+      const targetVy = input.dy * moveSpeed;
+      // Física de tracción de la cancha (en Hielo patina suavemente!)
+      const tr = this.pitch.traction;
+      cap.vx += (targetVx - cap.vx) * tr;
+      cap.vy += (targetVy - cap.vy) * tr;
       if (Math.abs(input.dx) > 0.1) {
         cap.facing = input.dx > 0 ? 1 : -1;
       }
@@ -754,13 +781,16 @@ export class GameEngine {
 
     if (isSuper && this.canUseSuperShot(shooter)) {
       this.superCharge[shooter.teamIndex] = 0;
-      const superType = this.teams[shooter.teamIndex].superShot;
+      const customShot = shooter.teamIndex === 0 ? playerProfile.getEquippedSuperShotOverride() : null;
+      const superType: SuperShotType = customShot ?? this.teams[shooter.teamIndex].superShot;
       let speed =
         superType === 'bowling'
           ? 215
-          : superType === 'shark'
-            ? 240
-            : 255;
+          : superType === 'rocket'
+            ? 125
+            : superType === 'shark'
+              ? 240
+              : 250;
       let vz = superType === 'shark' ? 0 : isAerial ? 75 : 55;
 
       // ¡Tiro Meteorito con arco balístico exacto según la distancia al arco!
@@ -769,7 +799,6 @@ export class GameEngine {
         const flightTime = clamp(distToGoal / 215, 0.48, 1.3);
         const effectiveG = GAME_CONFIG.GRAVITY * 1.45;
         speed = distToGoal / flightTime;
-        // Llega justo a la boca del arco (z ≈ 10, debajo del travesaño!) sin pasarse al muro del fondo
         vz = 0.5 * effectiveG * flightTime + (10 - Math.max(2, shooter.z + 4)) / flightTime;
       }
 
@@ -777,19 +806,25 @@ export class GameEngine {
       this.ball.superBaseDirX = dirX;
       this.ball.superBaseDirY = dirY;
       this.ball.superTimer = 0;
-      this.ball.superHitsRemaining = 3; // 3 defensas que se metan detienen cualquier Súper Tiro
+      this.ball.superHitsRemaining = 3;
       this.keeperCutInTriggered = false;
-      this.banner = null; // Un solo modal en pantalla a la vez!
+      this.banner = null;
       this.shakeTimer = 0.22;
-      const shotName = this.teams[shooter.teamIndex].superShotName;
+      const shotName = SUPER_SHOT_NAMES[superType];
       const accentColor =
         superType === 'shark'
           ? '#38bdf8'
-          : superType === 'meteor'
+          : superType === 'meteor' || superType === 'bomb'
             ? '#f97316'
             : superType === 'lightning'
               ? '#fde047'
-              : '#ef4444';
+              : superType === 'freeze'
+                ? '#67e8f9'
+                : superType === 'rubik'
+                  ? '#3b82f6'
+                  : superType === 'tornado'
+                    ? '#2dd4bf'
+                    : '#ef4444';
       this.cutIn = {
         cosmetics: shooter.cosmetics,
         shotName,
@@ -1105,6 +1140,16 @@ export class GameEngine {
       p.animTime += dt;
       if (p.flashTimer > 0) p.flashTimer = Math.max(0, p.flashTimer - dt);
       if (p.stealCooldown > 0) p.stealCooldown = Math.max(0, p.stealCooldown - dt);
+      if (p.rockCooldown > 0) p.rockCooldown = Math.max(0, p.rockCooldown - dt);
+
+      // Congelado por Tiro Congelador -> quieto en cubo de hielo!
+      if (p.frozenTimer > 0) {
+        p.frozenTimer = Math.max(0, p.frozenTimer - dt);
+        p.vx = 0;
+        p.vy = 0;
+        p.state = 'idle';
+        continue;
+      }
 
       // Estado KO (sale volando por los aires con ojos brotados y rebota en el piso y muros!)
       if (p.koTimer > 0) {
@@ -1287,6 +1332,22 @@ export class GameEngine {
       // Límites cerrados de la cancha indoor (nadie sale de los muros)
       p.x = clamp(p.x, GAME_CONFIG.FIELD_LEFT + 5, GAME_CONFIG.FIELD_RIGHT - 5);
       p.y = clamp(p.y, GAME_CONFIG.FIELD_TOP + 5, GAME_CONFIG.FIELD_BOTTOM - 5);
+
+      // Piedras en la cancha de Tierra y Piedras -> ¡tropiezo cómico al chocarlas!
+      if (this.pitch.rocks.length > 0 && p.z <= 2 && p.rockCooldown <= 0 && !p.isKeeper) {
+        for (const rock of this.pitch.rocks) {
+          if (Math.hypot(p.x - rock.x, p.y - rock.y) < rock.r + 5 && Math.hypot(p.vx, p.vy) > 35) {
+            p.rockCooldown = 1.4;
+            p.state = 'hurt';
+            p.stateTimer = 0.45;
+            p.vz = 95;
+            p.vx *= -0.4;
+            p.vy *= -0.4;
+            audio.wallBounce();
+            break;
+          }
+        }
+      }
 
       // Actualizar animación
       if (p.stateTimer <= 0) {
@@ -1506,9 +1567,25 @@ export class GameEngine {
         // Gravedad constante balística (1.45x total) para que el arco caiga exacto en el arco desde cualquier distancia!
         this.ball.vz -= GAME_CONFIG.GRAVITY * 0.45 * dt;
       } else if (this.ball.superType === 'bowling') {
-        // Bola gigante rodando pesada por el piso
         this.ball.z = Math.min(this.ball.z, 2);
         this.ball.vz = 0;
+      } else if (this.ball.superType === 'dragon' || this.ball.superType === 'tornado') {
+        const perpX = -this.ball.superBaseDirY;
+        const perpY = this.ball.superBaseDirX;
+        const wave = Math.sin(this.ball.superTimer * 13) * 185;
+        this.ball.vx = this.ball.superBaseDirX * 235 + perpX * wave * 0.35;
+        this.ball.vy = this.ball.superBaseDirY * 235 + perpY * wave * 0.35;
+      } else if (this.ball.superType === 'rocket') {
+        const turbo = this.ball.superTimer > 0.32 ? 320 : 120;
+        this.ball.vx = this.ball.superBaseDirX * turbo;
+        this.ball.vy = this.ball.superBaseDirY * turbo;
+      } else if (this.ball.superType === 'rubik') {
+        const step = Math.floor(this.ball.superTimer * 6) % 4;
+        const perpX = -this.ball.superBaseDirY;
+        const perpY = this.ball.superBaseDirX;
+        const side = step === 1 ? -145 : step === 3 ? 145 : 0;
+        this.ball.vx = this.ball.superBaseDirX * 225 + perpX * side * 0.5;
+        this.ball.vy = this.ball.superBaseDirY * 225 + perpY * side * 0.5;
       }
     }
 
@@ -1530,11 +1607,30 @@ export class GameEngine {
       } else {
         this.ball.vz = 0;
       }
-      this.ball.vx *= GAME_CONFIG.BALL_GROUND_FRICTION;
-      this.ball.vy *= GAME_CONFIG.BALL_GROUND_FRICTION;
+      this.ball.vx *= this.pitch.ballFriction;
+      this.ball.vy *= this.pitch.ballFriction;
       if (Math.hypot(this.ball.vx, this.ball.vy) < 40) {
         this.ball.superType = null;
         this.ball.trail = [];
+      }
+    }
+
+    // Rebote del balón en piedras de la cancha
+    if (this.pitch.rocks.length > 0 && this.ball.z < 9) {
+      for (const rock of this.pitch.rocks) {
+        const dx = this.ball.x - rock.x;
+        const dy = this.ball.y - rock.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < rock.r + GAME_CONFIG.BALL_RADIUS && dist > 0.1) {
+          const nx = dx / dist;
+          const ny = dy / dist;
+          const spd = Math.max(60, Math.hypot(this.ball.vx, this.ball.vy) * 0.85);
+          this.ball.vx = nx * spd;
+          this.ball.vy = ny * spd;
+          this.ball.vz = Math.max(this.ball.vz, 55);
+          audio.wallBounce();
+          break;
+        }
       }
     }
 
@@ -1604,10 +1700,16 @@ export class GameEngine {
             break;
           }
 
-          // Si es Súper Tiro de rival contra jugador de campo: ¡LOS LEVANTA POR LOS AIRES! 3 jugadores lo detienen.
+          // Si es Súper Tiro de rival contra jugador de campo: ¡LOS LEVANTA (o CONGELA)! 3 jugadores lo detienen.
           if (this.ball.superType && p.teamIndex !== this.ball.lastTouchTeam) {
-            p.vz = this.ball.superType === 'shark' ? 215 : 175;
-            this.damagePlayer(p, 999, this.ball.vx, this.ball.vy, this.ball.lastTouchTeam);
+            if (this.ball.superType === 'freeze') {
+              p.frozenTimer = 3.5;
+              p.hasBall = false;
+              audio.ko();
+            } else {
+              p.vz = this.ball.superType === 'shark' ? 215 : 175;
+              this.damagePlayer(p, 999, this.ball.vx, this.ball.vy, this.ball.lastTouchTeam);
+            }
             this.ball.superHitsRemaining -= 1;
             if (this.ball.superHitsRemaining <= 0) {
               // ¡3er jugador detiene el Súper Tiro!

@@ -1,8 +1,20 @@
 import { GAME_CONFIG, TACTICS, type TacticId } from '../config/gameConfig';
-import { buildPlayerCosmetics, TEAMS, type TeamDef } from '../data/teams';
+import { PITCHES } from '../data/pitches';
+import { buildPlayerCosmetics, SUPER_SHOT_NAMES, TEAMS, type TeamDef } from '../data/teams';
 import { drawLayeredPlayer } from '../sprites/LayeredPlayer';
+import { playerProfile, type MatchRewardBreakdown } from '../state/PlayerProfile';
 import { drawMiniFlag } from './HudRenderer';
 import type { GameEngine } from '../engine/GameEngine';
+
+export type GameMode = 'quick' | 'cup';
+
+export interface CupProgress {
+  round: 0 | 1 | 2; // 0 = Cuartos, 1 = Semifinal, 2 = Final
+  opponents: number[]; // índices en TEAMS
+  pitches: number[]; // índices en PITCHES
+}
+
+export const CUP_ROUND_NAMES = ['CUARTOS DE FINAL', 'SEMIFINAL', 'GRAN FINAL'] as const;
 
 export function drawTitleScreen(ctx: CanvasRenderingContext2D, time: number): void {
   const W = GAME_CONFIG.CANVAS_W;
@@ -25,6 +37,16 @@ export function drawTitleScreen(ctx: CanvasRenderingContext2D, time: number): vo
     ctx.fillRect(sx, sy, 2, 2);
   }
 
+  // Monedas y Copas ganadas arriba izquierda
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#fde047';
+  ctx.font = 'bold 8px monospace';
+  ctx.fillText(
+    `🪙 ${playerProfile.data.coins}   🏆 COPAS: ${playerProfile.data.stats.cupsWon}`,
+    10,
+    14
+  );
+
   ctx.textAlign = 'center';
   ctx.fillStyle = '#000000';
   ctx.font = 'bold 28px monospace';
@@ -40,7 +62,7 @@ export function drawTitleScreen(ctx: CanvasRenderingContext2D, time: number): vo
 
   ctx.fillStyle = '#e2e8f0';
   ctx.font = 'bold 9px monospace';
-  ctx.fillText('BY LAW GAMES · 6 VS 6 ARCADE', W / 2, 95);
+  ctx.fillText('BY LAW GAMES · 6 VS 6 SHOWBOL ARCADE', W / 2, 95);
 
   const demoTeamA = TEAMS[0];
   const demoTeamB = TEAMS[3];
@@ -64,7 +86,9 @@ export function drawTitleScreen(ctx: CanvasRenderingContext2D, time: number): vo
       maxHp: 100,
       koTimer: 0,
       koMaxDuration: 4.5,
-      cosmetics: buildPlayerCosmetics(demoTeamA, 5, false, true),
+      cosmetics: playerProfile.applyToCaptainCosmetics(
+        buildPlayerCosmetics(demoTeamA, 5, false, true)
+      ),
     },
     0,
     0
@@ -117,14 +141,16 @@ export function drawTitleScreen(ctx: CanvasRenderingContext2D, time: number): vo
   ctx.fillRect(0, H - 16, W, 16);
   ctx.fillStyle = '#94a3b8';
   ctx.font = 'bold 8px monospace';
-  ctx.fillText('A: PASE/BARRIDA · B: TIRO/GOLPE · C: CENTRO ALTO/SALTO', W / 2, H - 5);
+  ctx.fillText('MODO COPA · 4 CANCHAS · TIENDA DE PRENDAS & SKINS 2D HD', W / 2, H - 5);
 }
 
 export interface SelectScreenState {
+  mode: GameMode;
   userTeamIdx: number;
   cpuTeamIdx: number;
+  pitchIdx: number;
   tacticIdx: number;
-  cursorRow: 0 | 1 | 2;
+  cursorRow: 0 | 1 | 2 | 3; // 0 = modo/tu equipo, 1 = rival, 2 = cancha, 3 = táctica
 }
 
 export function drawSelectScreen(
@@ -138,50 +164,151 @@ export function drawSelectScreen(
   ctx.fillStyle = '#0b1320';
   ctx.fillRect(0, 0, W, H);
 
-  ctx.textAlign = 'center';
+  // Encabezado con monedas y selector de Modo
+  ctx.textAlign = 'left';
   ctx.fillStyle = '#fde047';
-  ctx.font = 'bold 13px monospace';
-  ctx.fillText('ELIGE TU SELECCIÓN Y TÁCTICA', W / 2, 18);
+  ctx.font = 'bold 8.5px monospace';
+  ctx.fillText(`🪙 ${playerProfile.data.coins}  🏆 ${playerProfile.data.stats.cupsWon}`, 16, 15);
+
+  // Botones de modo (Partido Rápido vs Modo Copa)
+  const quickActive = sel.mode === 'quick';
+  drawPillBtn(ctx, 134, 4, 108, 16, '⚽ PARTIDO RÁPIDO', quickActive, '#2563eb');
+  drawPillBtn(ctx, 248, 4, 106, 16, '🏆 MODO COPA', !quickActive, '#d97706');
 
   const uTeam = TEAMS[sel.userTeamIdx];
   const cTeam = TEAMS[sel.cpuTeamIdx];
+  const pitch = PITCHES[sel.pitchIdx];
   const tactic = TACTICS[sel.tacticIdx];
 
-  const cardW = 186;
-  drawTeamCard(ctx, 20, 26, cardW, 116, 'TU EQUIPO (TOCA)', uTeam, sel.cursorRow === 0, time);
-  drawTeamCard(ctx, W - 20 - cardW, 26, cardW, 116, 'RIVAL CPU (TOCA)', cTeam, sel.cursorRow === 1, time);
+  const cardW = 188;
+  drawTeamCard(ctx, 18, 25, cardW, 112, 'TU EQUIPO (TOCA)', uTeam, sel.cursorRow === 0, time, true);
+  if (sel.mode === 'quick') {
+    drawTeamCard(ctx, W - 18 - cardW, 25, cardW, 112, 'RIVAL CPU (TOCA)', cTeam, sel.cursorRow === 1, time, false);
+  } else {
+    drawCupInfoCard(ctx, W - 18 - cardW, 25, cardW, 112);
+  }
 
-  const tacY = 150;
+  // Fila inferior dividida: Izquierda = Cancha, Derecha = Táctica
+  const rowY = 143;
+  const halfW = 188;
+
+  // Selector de Cancha
   ctx.fillStyle = '#111827';
-  ctx.fillRect(20, tacY, W - 40, 44);
+  ctx.fillRect(18, rowY, halfW, 46);
   ctx.strokeStyle = sel.cursorRow === 2 ? '#fde047' : '#475569';
   ctx.lineWidth = 2;
-  ctx.strokeRect(21, tacY + 1, W - 42, 42);
+  ctx.strokeRect(19, rowY + 1, halfW - 2, 44);
 
   ctx.textAlign = 'left';
   ctx.fillStyle = '#94a3b8';
-  ctx.font = 'bold 8px monospace';
-  ctx.fillText('TÁCTICA DE COMPAÑEROS (←/→ O TOCA):', 30, tacY + 13);
-
-  ctx.fillStyle = '#fde047';
-  ctx.font = 'bold 11px monospace';
-  ctx.fillText(`◀  ${tactic.name}  ▶`, 30, tacY + 27);
-
+  ctx.font = 'bold 7.5px monospace';
+  ctx.fillText(sel.mode === 'cup' ? 'CANCHAS DE LA COPA:' : 'CANCHA (TOCA):', 25, rowY + 12);
+  ctx.fillStyle = '#38bdf8';
+  ctx.font = 'bold 10px monospace';
+  ctx.fillText(
+    sel.mode === 'cup' ? '🌿→🪨→❄️→🏜️ ROTATIVAS' : `◀ ${pitch.emoji} ${pitch.name} ▶`,
+    25,
+    rowY + 26
+  );
   ctx.fillStyle = '#cbd5e1';
-  ctx.font = '8px monospace';
-  ctx.fillText(tactic.desc, 30, tacY + 38);
+  ctx.font = '7px monospace';
+  ctx.fillText(
+    sel.mode === 'cup' ? '3 rondas · premio +250 monedas' : pitch.desc.slice(0, 32),
+    25,
+    rowY + 38
+  );
 
-  // Botón iniciar partido
-  const btnW = 220;
-  ctx.fillStyle = '#16a34a';
-  ctx.fillRect(W / 2 - btnW / 2, 202, btnW, 26);
+  // Selector de Táctica
+  const rx = W - 18 - halfW;
+  ctx.fillStyle = '#111827';
+  ctx.fillRect(rx, rowY, halfW, 46);
+  ctx.strokeStyle = sel.cursorRow === 3 ? '#fde047' : '#475569';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(rx + 1, rowY + 1, halfW - 2, 44);
+
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = 'bold 7.5px monospace';
+  ctx.fillText('TÁCTICA (TOCA):', rx + 7, rowY + 12);
+  ctx.fillStyle = '#fde047';
+  ctx.font = 'bold 10px monospace';
+  ctx.fillText(`◀ ${tactic.name} ▶`, rx + 7, rowY + 26);
+  ctx.fillStyle = '#cbd5e1';
+  ctx.font = '7px monospace';
+  ctx.fillText(tactic.desc.slice(0, 32), rx + 7, rowY + 38);
+
+  // Botón iniciar partido / copa
+  const btnW = 240;
+  ctx.fillStyle = sel.mode === 'cup' ? '#d97706' : '#16a34a';
+  ctx.fillRect(W / 2 - btnW / 2, 198, btnW, 28);
   ctx.strokeStyle = '#ffffff';
   ctx.lineWidth = 2;
-  ctx.strokeRect(W / 2 - btnW / 2 + 1, 203, btnW - 2, 24);
+  ctx.strokeRect(W / 2 - btnW / 2 + 1, 199, btnW - 2, 26);
   ctx.textAlign = 'center';
   ctx.fillStyle = '#ffffff';
   ctx.font = 'bold 11px monospace';
-  ctx.fillText('¡JUGAR PARTIDO! (ENTER / B)', W / 2, 219);
+  ctx.fillText(
+    sel.mode === 'cup' ? '🏆 ¡INICIAR COPA! (ENTER)' : '⚽ ¡JUGAR PARTIDO! (ENTER)',
+    W / 2,
+    216
+  );
+
+  ctx.fillStyle = '#64748b';
+  ctx.font = 'bold 7.5px monospace';
+  ctx.fillText('TIP: ABRE 🛒 TIENDA ARRIBA PARA EQUIPAR SKINS 2D HD Y SÚPER TIROS', W / 2, H - 4);
+}
+
+function drawPillBtn(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  text: string,
+  active: boolean,
+  activeColor: string
+): void {
+  ctx.fillStyle = active ? activeColor : '#1e293b';
+  ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = active ? '#fde047' : '#475569';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 8px monospace';
+  ctx.fillText(text, x + w / 2, y + 11);
+}
+
+function drawCupInfoCard(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number
+): void {
+  ctx.fillStyle = '#111827';
+  ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = '#eab308';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#fde047';
+  ctx.font = 'bold 10px monospace';
+  ctx.fillText('🏆 COPA SUPER KO', x + w / 2, y + 18);
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = 'bold 8px monospace';
+  ctx.fillText('• RONDA 1: CUARTOS (🌿)', x + 12, y + 38);
+  ctx.fillText('• RONDA 2: SEMIFINAL (❄️/🪨)', x + 12, y + 54);
+  ctx.fillText('• RONDA 3: GRAN FINAL (🏜️)', x + 12, y + 70);
+
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(x + 10, y + 82, w - 20, 22);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#4ade80';
+  ctx.font = 'bold 8.5px monospace';
+  ctx.fillText('PREMIO CAMPEÓN: +250 🪙', x + w / 2, y + 96);
 }
 
 function drawTeamCard(
@@ -193,7 +320,8 @@ function drawTeamCard(
   label: string,
   team: TeamDef,
   selected: boolean,
-  time: number
+  time: number,
+  isUser: boolean
 ): void {
   ctx.fillStyle = '#111827';
   ctx.fillRect(x, y, w, h);
@@ -206,17 +334,22 @@ function drawTeamCard(
   ctx.font = 'bold 8px monospace';
   ctx.fillText(label, x + w / 2, y + 12);
 
-  drawMiniFlag(ctx, x + 12, y + 19, team.flagColors);
+  drawMiniFlag(ctx, x + 12, y + 18, team.flagColors);
   ctx.textAlign = 'left';
   ctx.fillStyle = '#ffffff';
   ctx.font = 'bold 11px monospace';
-  ctx.fillText(`◀ ${team.name} ▶`, x + 32, y + 27);
+  ctx.fillText(`◀ ${team.name} ▶`, x + 30, y + 26);
+
+  const baseCosmetics = buildPlayerCosmetics(team, 5, false, true);
+  const previewCosmetics = isUser
+    ? playerProfile.applyToCaptainCosmetics(baseCosmetics)
+    : baseCosmetics;
 
   drawLayeredPlayer(
     ctx,
     {
       x: x + 34,
-      y: y + 76,
+      y: y + 74,
       z: 0,
       facing: 1,
       state: selected ? 'run' : 'idle',
@@ -230,22 +363,25 @@ function drawTeamCard(
       maxHp: 100,
       koTimer: 0,
       koMaxDuration: 4.5,
-      cosmetics: buildPlayerCosmetics(team, 5, false, true),
+      cosmetics: previewCosmetics,
     },
     0,
     0
   );
 
-  drawStatBar(ctx, x + 68, y + 42, 'VEL', team.stats.speed, '#38bdf8');
-  drawStatBar(ctx, x + 68, y + 55, 'POT', team.stats.power, '#f97316');
-  drawStatBar(ctx, x + 68, y + 68, 'AGU', team.stats.toughness, '#22c55e');
+  drawStatBar(ctx, x + 68, y + 40, 'VEL', team.stats.speed, '#38bdf8');
+  drawStatBar(ctx, x + 68, y + 53, 'POT', team.stats.power, '#f97316');
+  drawStatBar(ctx, x + 68, y + 66, 'AGU', team.stats.toughness, '#22c55e');
+
+  const customShot = isUser ? playerProfile.getEquippedSuperShotOverride() : null;
+  const shotLabel = customShot ? SUPER_SHOT_NAMES[customShot] : team.superShotName;
 
   ctx.fillStyle = '#1e293b';
-  ctx.fillRect(x + 8, y + 88, w - 16, 20);
+  ctx.fillRect(x + 8, y + 86, w - 16, 19);
   ctx.textAlign = 'center';
   ctx.fillStyle = '#fde047';
   ctx.font = 'bold 8px monospace';
-  ctx.fillText(`⚡ ${team.superShotName}`, x + w / 2, y + 101);
+  ctx.fillText(`⚡ ${shotLabel}`, x + w / 2, y + 98);
 }
 
 function drawStatBar(
@@ -269,16 +405,18 @@ function drawStatBar(
 export function drawOverlayModal(
   ctx: CanvasRenderingContext2D,
   engine: GameEngine,
-  tacticId: TacticId
+  tacticId: TacticId,
+  reward: MatchRewardBreakdown | null,
+  cup: CupProgress | null
 ): void {
   const W = GAME_CONFIG.CANVAS_W;
   const H = GAME_CONFIG.CANVAS_H;
 
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.76)';
   ctx.fillRect(0, 0, W, H);
 
-  const bw = 280;
-  const bh = 150;
+  const bw = 300;
+  const bh = 164;
   const x = Math.floor((W - bw) / 2);
   const y = Math.floor((H - bh) / 2);
 
@@ -293,12 +431,12 @@ export function drawOverlayModal(
   if (engine.phase === 'paused') {
     ctx.fillStyle = '#fde047';
     ctx.font = 'bold 16px monospace';
-    ctx.fillText('PAUSA', W / 2, y + 32);
+    ctx.fillText('PAUSA', W / 2, y + 36);
 
     ctx.fillStyle = '#e2e8f0';
     ctx.font = 'bold 10px monospace';
-    ctx.fillText('ENTER / A — CONTINUAR', W / 2, y + 70);
-    ctx.fillText('B — VOLVER AL MENÚ', W / 2, y + 96);
+    ctx.fillText('ENTER / A — CONTINUAR', W / 2, y + 78);
+    ctx.fillText('B — VOLVER AL MENÚ', W / 2, y + 106);
     return;
   }
 
@@ -306,56 +444,86 @@ export function drawOverlayModal(
     const tac = TACTICS.find((t) => t.id === tacticId) ?? TACTICS[1];
     ctx.fillStyle = '#fde047';
     ctx.font = 'bold 15px monospace';
-    ctx.fillText('ENTRETIEMPO', W / 2, y + 26);
+    ctx.fillText('ENTRETIEMPO · CAMBIO DE LADO', W / 2, y + 26);
 
     ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 14px monospace';
+    ctx.font = 'bold 15px monospace';
     ctx.fillText(
       `${engine.teams[0].code} ${engine.score[0]}  -  ${engine.score[1]} ${engine.teams[1].code}`,
       W / 2,
-      y + 54
+      y + 56
     );
 
     ctx.fillStyle = '#94a3b8';
     ctx.font = 'bold 8px monospace';
-    ctx.fillText('CAMBIAR TÁCTICA (←/→):', W / 2, y + 78);
+    ctx.fillText('CAMBIAR TÁCTICA (←/→):', W / 2, y + 82);
     ctx.fillStyle = '#38bdf8';
     ctx.font = 'bold 11px monospace';
-    ctx.fillText(`◀ ${tac.name} ▶`, W / 2, y + 94);
+    ctx.fillText(`◀ ${tac.name} ▶`, W / 2, y + 98);
 
     ctx.fillStyle = '#22c55e';
     ctx.font = 'bold 10px monospace';
-    ctx.fillText('ENTER / A / B — 2do TIEMPO', W / 2, y + 126);
+    ctx.fillText('ENTER / A / B — 2do TIEMPO', W / 2, y + 136);
     return;
   }
 
   if (engine.phase === 'fulltime') {
     const won = engine.score[0] > engine.score[1];
-    ctx.fillStyle = won ? '#fde047' : '#f87171';
-    ctx.font = 'bold 16px monospace';
-    ctx.fillText(won ? '¡VICTORIA!' : 'FIN DEL PARTIDO', W / 2, y + 28);
+    const cupChampion = Boolean(cup && won && cup.round === 2);
+
+    ctx.fillStyle = cupChampion ? '#fde047' : won ? '#4ade80' : '#f87171';
+    ctx.font = 'bold 15px monospace';
+    ctx.fillText(
+      cupChampion
+        ? '🏆 ¡CAMPEÓN DE LA COPA!'
+        : cup && won
+          ? `¡AVANZAS A ${CUP_ROUND_NAMES[cup.round + 1]}!`
+          : won
+            ? '¡VICTORIA!'
+            : 'FIN DEL PARTIDO',
+      W / 2,
+      y + 24
+    );
 
     ctx.fillStyle = '#ffffff';
     ctx.font = 'bold 16px monospace';
     ctx.fillText(
       `${engine.teams[0].code} ${engine.score[0]}  -  ${engine.score[1]} ${engine.teams[1].code}`,
       W / 2,
-      y + 58
+      y + 50
     );
 
     ctx.fillStyle = '#cbd5e1';
-    ctx.font = 'bold 9px monospace';
+    ctx.font = 'bold 8.5px monospace';
     ctx.fillText(
       `KOs LOGRADOS: ${engine.koCount[0]}   ·   KOs RECIBIDOS: ${engine.koCount[1]}`,
       W / 2,
-      y + 84
+      y + 70
     );
+
+    if (reward) {
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(x + 18, y + 79, bw - 36, 36);
+      ctx.fillStyle = '#fde047';
+      ctx.font = 'bold 10px monospace';
+      ctx.fillText(`+🪙 ${reward.total} MONEDAS GANADAS`, W / 2, y + 95);
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '7.5px monospace';
+      const detail = `Goles:+${reward.goalsCoins}  KOs:+${reward.koCoins}  Partido:+${reward.winCoins}${reward.cupBonus ? `  Copa:+${reward.cupBonus}` : ''}`;
+      ctx.fillText(detail, W / 2, y + 109);
+    }
 
     ctx.fillStyle = '#22c55e';
     ctx.font = 'bold 10px monospace';
-    ctx.fillText('ENTER / A — REVANCHA', W / 2, y + 112);
+    ctx.fillText(
+      cup && won && cup.round < 2
+        ? 'ENTER / A — SIGUIENTE RONDA'
+        : 'ENTER / A — JUGAR OTRA VEZ',
+      W / 2,
+      y + 134
+    );
     ctx.fillStyle = '#94a3b8';
-    ctx.font = 'bold 9px monospace';
-    ctx.fillText('B — CAMBIAR EQUIPOS', W / 2, y + 132);
+    ctx.font = 'bold 8.5px monospace';
+    ctx.fillText('B — MENÚ   ·   🛒 TIENDA ARRIBA', W / 2, y + 151);
   }
 }

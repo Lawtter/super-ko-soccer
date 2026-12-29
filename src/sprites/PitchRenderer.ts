@@ -1,5 +1,6 @@
 import { GAME_CONFIG } from '../config/gameConfig';
 import type { SuperShotType } from '../data/teams';
+import { PITCHES, type PitchDef } from '../data/pitches';
 
 export interface BallRenderState {
   x: number;
@@ -16,7 +17,8 @@ export function drawPitch(
   camX: number,
   camY: number,
   netRippleLeft: number,
-  netRippleRight: number
+  netRippleRight: number,
+  pitch: PitchDef = PITCHES[0]
 ): void {
   const {
     FIELD_LEFT,
@@ -32,7 +34,7 @@ export function drawPitch(
   ctx.fillStyle = '#0f172a';
   ctx.fillRect(0, 0, GAME_CONFIG.CANVAS_W, GAME_CONFIG.VIEW_H);
 
-  // Franjas horizontales clásicas NES dentro de la arena cerrada
+  // Franjas horizontales con el color de la cancha elegida (Césped / Tierra / Hielo / Arena)
   const stripeH = 12;
   const fieldX = Math.round(FIELD_LEFT - camX);
   const fieldW = FIELD_RIGHT - FIELD_LEFT;
@@ -41,11 +43,19 @@ export function drawPitch(
     const sh = Math.min(stripeH, FIELD_BOTTOM - wy);
     if (sy + sh < 0 || sy > GAME_CONFIG.VIEW_H) continue;
     const isLight = Math.floor((wy - FIELD_TOP) / stripeH) % 2 === 0;
-    ctx.fillStyle = isLight ? '#24c436' : '#1ca62c';
+    ctx.fillStyle = isLight ? pitch.stripeLight : pitch.stripeDark;
     ctx.fillRect(fieldX, sy, fieldW, sh);
   }
 
-  // Líneas blancas del campo
+  // Brillos de hielo si es Pista de Hielo
+  if (pitch.id === 'ice') {
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.24)';
+    for (let ix = FIELD_LEFT + 30; ix < FIELD_RIGHT - 30; ix += 95) {
+      ctx.fillRect(Math.round(ix - camX), Math.round(FIELD_TOP + 12 - camY), 22, FIELD_BOTTOM - FIELD_TOP - 24);
+    }
+  }
+
+  // Líneas del campo
   const L = Math.round(FIELD_LEFT - camX);
   const R = Math.round(FIELD_RIGHT - camX);
   const T = Math.round(FIELD_TOP - camY);
@@ -53,7 +63,7 @@ export function drawPitch(
   const midX = Math.round((FIELD_LEFT + FIELD_RIGHT) / 2 - camX);
   const midY = Math.round((FIELD_TOP + FIELD_BOTTOM) / 2 - camY);
 
-  ctx.strokeStyle = '#ffffff';
+  ctx.strokeStyle = pitch.lineColor;
   ctx.lineWidth = 2;
 
   // Perímetro
@@ -92,6 +102,25 @@ export function drawPitch(
   ctx.beginPath();
   ctx.arc(R - boxW + 14, midY, 26, Math.PI - Math.PI * 0.36, Math.PI + Math.PI * 0.36);
   ctx.stroke();
+
+  // Piedras físicas en cancha de Tierra y Piedras
+  for (const rock of pitch.rocks) {
+    const rx = Math.round(rock.x - camX);
+    const ry = Math.round(rock.y - camY);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+    ctx.beginPath();
+    ctx.ellipse(rx, ry + 2, rock.r + 1, rock.r * 0.55, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#64748b';
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.ellipse(rx, ry, rock.r, rock.r * 0.72, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(rx - 2, ry - 3, 3, 2);
+  }
 
   // --- MUROS CERRADOS TIPO HOCKEY / SHOWBOL + MALLA SUPERIOR ---
   drawIndoorWalls(ctx, L, R, T, B, Math.round(GOAL_TOP - camY), Math.round(GOAL_BOTTOM - camY));
@@ -331,6 +360,91 @@ export function drawBall(
     return;
   }
 
+  // --- TIRO DRAGÓN ---
+  if (ball.superType === 'dragon') {
+    const dir = (ball.vx ?? 1) >= 0 ? 1 : -1;
+    ctx.save();
+    ctx.translate(bx, by - bz);
+    if (dir < 0) ctx.scale(-1, 1);
+    ctx.fillStyle = 'rgba(249, 115, 22, 0.5)';
+    ctx.beginPath(); ctx.arc(0, 0, 13, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath(); ctx.moveTo(-8, -5); ctx.lineTo(-14, -10); ctx.lineTo(-5, -7); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#dc2626';
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(-10, 0); ctx.quadraticCurveTo(-4, -9, 6, -7); ctx.lineTo(13, -1); ctx.lineTo(-3, 2); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(3, -5, 3, 2);
+    ctx.restore();
+    return;
+  }
+
+  // --- TIRO CUBO DE RUBIK ---
+  if (ball.superType === 'rubik') {
+    const colors = ['#ef4444', '#3b82f6', '#facc15', '#22c55e', '#f97316', '#ffffff'];
+    const now = performance.now() / 1000;
+    const shift = Math.floor(now * 9);
+    ctx.save();
+    ctx.translate(bx, by - bz);
+    ctx.rotate(now * 7);
+    const cell = 4;
+    const half = 6;
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(-half - 1, -half - 1, 14, 14);
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 3; c++) {
+        ctx.fillStyle = colors[(r * 3 + c + shift) % colors.length];
+        ctx.fillRect(-half + c * cell + 0.5, -half + r * cell + 0.5, cell - 1, cell - 1);
+      }
+    }
+    ctx.restore();
+    return;
+  }
+
+  // --- TIRO BOMBA ---
+  if (ball.superType === 'bomb') {
+    ctx.fillStyle = '#0f172a';
+    ctx.strokeStyle = '#475569';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.arc(bx, by - bz, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = Math.floor(performance.now() / 70) % 2 === 0 ? '#fde047' : '#ef4444';
+    ctx.beginPath(); ctx.arc(bx + 5, by - bz - 8, 2.5, 0, Math.PI * 2); ctx.fill();
+    return;
+  }
+
+  // --- TIRO COHETE ---
+  if (ball.superType === 'rocket') {
+    const dir = (ball.vx ?? 1) >= 0 ? 1 : -1;
+    ctx.save();
+    ctx.translate(bx, by - bz);
+    if (dir < 0) ctx.scale(-1, 1);
+    ctx.fillStyle = '#f97316';
+    ctx.fillRect(-14, -2, 6, 4);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(-8, -3.5, 14, 7);
+    ctx.fillStyle = '#dc2626';
+    ctx.beginPath(); ctx.moveTo(6, -3.5); ctx.lineTo(12, 0); ctx.lineTo(6, 3.5); ctx.closePath(); ctx.fill();
+    ctx.restore();
+    return;
+  }
+
+  // --- TIRO TORNADO ---
+  if (ball.superType === 'tornado') {
+    const now = performance.now() / 1000;
+    for (let i = 0; i < 6; i++) {
+      const rw = 5 + i * 2.4;
+      const sway = Math.sin(now * 26 + i) * 2.5;
+      ctx.strokeStyle = i % 2 === 0 ? '#2dd4bf' : '#ffffff';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(bx + sway, by - i * 3.5, rw, 2, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    return;
+  }
+
   // Diana roja en el piso cuando el Meteorito vuela alto
   if (ball.superType === 'meteor' && bz > 18) {
     const pulse = Math.floor(performance.now() / 80) % 2 === 0;
@@ -355,7 +469,11 @@ export function drawBall(
       ctx.stroke();
     } else {
       const trailColor =
-        ball.superType === 'meteor' ? '#f97316' : '#ef4444';
+        ball.superType === 'meteor'
+          ? '#f97316'
+          : ball.superType === 'freeze'
+            ? '#67e8f9'
+            : '#ef4444';
 
       for (let i = 0; i < ball.trail.length; i++) {
         const t = ball.trail[i];
@@ -387,7 +505,9 @@ export function drawBall(
         ? '#fb923c'
         : ball.superType === 'lightning'
           ? '#fde047'
-          : '#dc2626';
+          : ball.superType === 'freeze'
+            ? '#67e8f9'
+            : '#dc2626';
     ctx.fillRect(bx - half, drawY - half, size, size);
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(bx - 2, drawY - 2, 4, 4);

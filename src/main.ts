@@ -1,5 +1,6 @@
 import './styles.css';
 import { GAME_CONFIG, TACTICS } from './config/gameConfig';
+import { PITCHES } from './data/pitches';
 import { TEAMS } from './data/teams';
 import { audio } from './audio/RetroAudio';
 import { InputManager } from './engine/InputManager';
@@ -7,10 +8,14 @@ import { GameEngine } from './engine/GameEngine';
 import { drawPitch, drawBall } from './sprites/PitchRenderer';
 import { drawLayeredPlayer } from './sprites/LayeredPlayer';
 import { drawHud } from './ui/HudRenderer';
+import { ShopModal } from './ui/ShopModal';
+import { playerProfile, type MatchRewardBreakdown } from './state/PlayerProfile';
 import {
+  CUP_ROUND_NAMES,
   drawOverlayModal,
   drawSelectScreen,
   drawTitleScreen,
+  type CupProgress,
   type SelectScreenState,
 } from './ui/MenuScreens';
 
@@ -21,19 +26,33 @@ const ctx = canvas.getContext('2d')!;
 ctx.imageSmoothingEnabled = false;
 
 const input = new InputManager();
+const shopModal = new ShopModal();
 
 let screen: AppScreen = 'title';
 let appTime = 0;
 let engine: GameEngine | null = null;
+let cupProgress: CupProgress | null = null;
+let lastReward: MatchRewardBreakdown | null = null;
+let rewardGrantedForMatch = false;
 
 const selectState: SelectScreenState = {
+  mode: 'quick',
   userTeamIdx: 0,
   cpuTeamIdx: 3,
+  pitchIdx: 0,
   tacticIdx: 1,
   cursorRow: 0,
 };
 
 // Botones utilitarios flotantes
+const shopBtn = document.getElementById('btn-shop') as HTMLButtonElement | null;
+shopBtn?.addEventListener('click', () => {
+  if (screen === 'match' && engine && engine.phase === 'playing') {
+    engine.phase = 'paused';
+  }
+  shopModal.open(selectState.userTeamIdx);
+});
+
 const muteBtn = document.getElementById('btn-mute') as HTMLButtonElement | null;
 muteBtn?.addEventListener('click', () => {
   const muted = audio.toggleMute();
@@ -55,6 +74,7 @@ pauseBtn?.addEventListener('click', () => {
 
 // Soporte de clic / toque directo sobre el canvas en menús
 canvas.addEventListener('pointerdown', (e) => {
+  if (shopModal.openState) return;
   audio.unlock();
   const rect = canvas.getBoundingClientRect();
   const cx = ((e.clientX - rect.left) / rect.width) * GAME_CONFIG.CANVAS_W;
@@ -67,7 +87,19 @@ canvas.addEventListener('pointerdown', (e) => {
   }
 
   if (screen === 'select') {
-    if (cy >= 26 && cy <= 142) {
+    // Selector de modo arriba
+    if (cy <= 22) {
+      if (cx >= 130 && cx <= 244) {
+        selectState.mode = 'quick';
+        audio.blip();
+      } else if (cx >= 246 && cx <= 360) {
+        selectState.mode = 'cup';
+        audio.blip();
+      }
+      return;
+    }
+
+    if (cy >= 25 && cy <= 138) {
       if (cx < GAME_CONFIG.CANVAS_W / 2) {
         selectState.cursorRow = 0;
         selectState.userTeamIdx = (selectState.userTeamIdx + 1) % TEAMS.length;
@@ -75,7 +107,7 @@ canvas.addEventListener('pointerdown', (e) => {
           selectState.cpuTeamIdx = (selectState.cpuTeamIdx + 1) % TEAMS.length;
         }
         audio.blip();
-      } else {
+      } else if (selectState.mode === 'quick') {
         selectState.cursorRow = 1;
         selectState.cpuTeamIdx = (selectState.cpuTeamIdx + 1) % TEAMS.length;
         if (selectState.cpuTeamIdx === selectState.userTeamIdx) {
@@ -83,12 +115,20 @@ canvas.addEventListener('pointerdown', (e) => {
         }
         audio.blip();
       }
-    } else if (cy >= 150 && cy <= 194) {
-      selectState.cursorRow = 2;
-      selectState.tacticIdx = (selectState.tacticIdx + 1) % TACTICS.length;
-      audio.blip();
-    } else if (cy >= 198) {
-      startMatch();
+    } else if (cy >= 142 && cy <= 190) {
+      if (cx < GAME_CONFIG.CANVAS_W / 2) {
+        if (selectState.mode === 'quick') {
+          selectState.cursorRow = 2;
+          selectState.pitchIdx = (selectState.pitchIdx + 1) % PITCHES.length;
+          audio.blip();
+        }
+      } else {
+        selectState.cursorRow = 3;
+        selectState.tacticIdx = (selectState.tacticIdx + 1) % TACTICS.length;
+        audio.blip();
+      }
+    } else if (cy >= 195) {
+      startSession();
     }
     return;
   }
@@ -97,24 +137,79 @@ canvas.addEventListener('pointerdown', (e) => {
     if (engine.phase === 'halftime') {
       engine.startSecondHalf();
     } else if (engine.phase === 'fulltime') {
-      startMatch();
+      handlePostMatchContinue();
     } else if (engine.phase === 'paused') {
       engine.phase = 'playing';
     }
   }
 });
 
-function startMatch(): void {
+function startSession(): void {
+  if (selectState.mode === 'cup') {
+    const others = TEAMS.map((_, i) => i).filter((i) => i !== selectState.userTeamIdx);
+    // Mezclar 3 rivales distintos para Cuartos -> Semifinal -> Final
+    for (let i = others.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [others[i], others[j]] = [others[j], others[i]];
+    }
+    cupProgress = {
+      round: 0,
+      opponents: others.slice(0, 3),
+      pitches: [0, Math.random() < 0.5 ? 1 : 2, 3], // Césped -> Piedras/Hielo -> Arena!
+    };
+    launchMatch(cupProgress.opponents[0], cupProgress.pitches[0], 1.0, CUP_ROUND_NAMES[0]);
+  } else {
+    cupProgress = null;
+    launchMatch(selectState.cpuTeamIdx, selectState.pitchIdx, 1.0);
+  }
+}
+
+function launchMatch(
+  cpuIdx: number,
+  pitchIdx: number,
+  difficulty: number,
+  cupLabel?: string
+): void {
   audio.confirm();
   const uTeam = TEAMS[selectState.userTeamIdx];
-  const cTeam = TEAMS[selectState.cpuTeamIdx];
+  const cTeam = TEAMS[cpuIdx];
   const tactic = TACTICS[selectState.tacticIdx].id;
-  engine = new GameEngine(uTeam, cTeam, tactic);
+  const pitch = PITCHES[pitchIdx] ?? PITCHES[0];
+  lastReward = null;
+  rewardGrantedForMatch = false;
+  engine = new GameEngine(uTeam, cTeam, tactic, pitch.id, difficulty);
+  if (cupLabel) {
+    engine.banner = {
+      text: `🏆 ${cupLabel}`,
+      subtext: `${uTeam.name} vs ${cTeam.name} · ${pitch.name}`,
+      timer: 1.8,
+      color: '#fde047',
+    };
+  }
   screen = 'match';
+}
+
+function handlePostMatchContinue(): void {
+  if (!engine) return;
+  const won = engine.score[0] > engine.score[1];
+  if (cupProgress && won && cupProgress.round < 2) {
+    cupProgress.round = (cupProgress.round + 1) as 0 | 1 | 2;
+    const diff = cupProgress.round === 1 ? 1.12 : 1.24;
+    launchMatch(
+      cupProgress.opponents[cupProgress.round],
+      cupProgress.pitches[cupProgress.round],
+      diff,
+      CUP_ROUND_NAMES[cupProgress.round]
+    );
+  } else {
+    startSession();
+  }
 }
 
 function update(dt: number): void {
   appTime += dt;
+  if (shopModal.openState) return;
+
   const inp = input.poll();
 
   if (inp.aJustPressed || inp.bJustPressed || inp.startJustPressed || inp.jumpJustPressed) {
@@ -131,10 +226,10 @@ function update(dt: number): void {
 
   if (screen === 'select') {
     if (inp.upJustPressed) {
-      selectState.cursorRow = ((selectState.cursorRow + 2) % 3) as 0 | 1 | 2;
+      selectState.cursorRow = ((selectState.cursorRow + 3) % 4) as 0 | 1 | 2 | 3;
       audio.blip();
     } else if (inp.downJustPressed) {
-      selectState.cursorRow = ((selectState.cursorRow + 1) % 3) as 0 | 1 | 2;
+      selectState.cursorRow = ((selectState.cursorRow + 1) % 4) as 0 | 1 | 2 | 3;
       audio.blip();
     }
 
@@ -146,10 +241,16 @@ function update(dt: number): void {
           selectState.userTeamIdx = (selectState.userTeamIdx + dir + TEAMS.length) % TEAMS.length;
         }
       } else if (selectState.cursorRow === 1) {
-        selectState.cpuTeamIdx = (selectState.cpuTeamIdx + dir + TEAMS.length) % TEAMS.length;
-        if (selectState.cpuTeamIdx === selectState.userTeamIdx) {
+        if (selectState.mode === 'quick') {
           selectState.cpuTeamIdx = (selectState.cpuTeamIdx + dir + TEAMS.length) % TEAMS.length;
+          if (selectState.cpuTeamIdx === selectState.userTeamIdx) {
+            selectState.cpuTeamIdx = (selectState.cpuTeamIdx + dir + TEAMS.length) % TEAMS.length;
+          }
+        } else {
+          selectState.mode = 'quick';
         }
+      } else if (selectState.cursorRow === 2) {
+        selectState.pitchIdx = (selectState.pitchIdx + dir + PITCHES.length) % PITCHES.length;
       } else {
         selectState.tacticIdx = (selectState.tacticIdx + dir + TACTICS.length) % TACTICS.length;
       }
@@ -157,7 +258,7 @@ function update(dt: number): void {
     }
 
     if (inp.startJustPressed || inp.bJustPressed || inp.aJustPressed) {
-      startMatch();
+      startSession();
     }
     return;
   }
@@ -188,8 +289,19 @@ function update(dt: number): void {
     }
 
     if (engine.phase === 'fulltime') {
+      if (!rewardGrantedForMatch) {
+        rewardGrantedForMatch = true;
+        const won = engine.score[0] > engine.score[1];
+        const wonCup = Boolean(cupProgress && won && cupProgress.round === 2);
+        lastReward = playerProfile.grantMatchRewards(
+          engine.score[0],
+          engine.koCount[0],
+          won,
+          wonCup
+        );
+      }
       if (inp.startJustPressed || inp.aJustPressed) {
-        startMatch();
+        handlePostMatchContinue();
       } else if (inp.bJustPressed) {
         audio.blip();
         screen = 'select';
@@ -228,14 +340,19 @@ function render(): void {
     const camY = activeEngine.camY + shakeY;
 
     ctx.save();
-    // Recortar área de cancha para no invadir el HUD inferior
     ctx.beginPath();
     ctx.rect(0, 0, GAME_CONFIG.CANVAS_W, GAME_CONFIG.VIEW_H);
     ctx.clip();
 
-    drawPitch(ctx, camX, camY, activeEngine.netRippleLeft, activeEngine.netRippleRight);
+    drawPitch(
+      ctx,
+      camX,
+      camY,
+      activeEngine.netRippleLeft,
+      activeEngine.netRippleRight,
+      activeEngine.pitch
+    );
 
-    // Ordenar entidades por Y (profundidad 2.5D)
     type DrawItem = { y: number; draw: () => void };
     const items: DrawItem[] = activeEngine.players.map((p) => ({
       y: p.y,
@@ -257,7 +374,7 @@ function render(): void {
       activeEngine.phase === 'halftime' ||
       activeEngine.phase === 'fulltime'
     ) {
-      drawOverlayModal(ctx, activeEngine, TACTICS[selectState.tacticIdx].id);
+      drawOverlayModal(ctx, activeEngine, TACTICS[selectState.tacticIdx].id, lastReward, cupProgress);
     }
   }
 

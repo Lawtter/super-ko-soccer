@@ -34,6 +34,7 @@ export interface RenderablePlayer {
   maxHp: number;
   koTimer: number;
   koMaxDuration: number;
+  frozenTimer?: number;
   cosmetics: PlayerCosmetics;
 }
 
@@ -68,6 +69,7 @@ export function drawLayeredPlayer(
     ctx.scale(-1, 1);
   }
 
+  const isHdSkin = p.cosmetics.skinStyle === 'hd' || p.cosmetics.skinStyle === 'hd_legend';
   if (p.state === 'ko' || p.state === 'thrown') {
     drawKoPose(ctx, p);
   } else if (p.state === 'hurt' || p.state === 'grabbed') {
@@ -80,11 +82,24 @@ export function drawLayeredPlayer(
     drawHeaderPose(ctx, p);
   } else if (p.state === 'hurricane') {
     drawHurricanePose(ctx, p);
+  } else if (isHdSkin) {
+    drawHdStandingPose(ctx, p, p.cosmetics.skinStyle === 'hd_legend');
   } else {
     drawStandingPose(ctx, p);
   }
 
   ctx.restore();
+
+  // Bloque de hielo translúcido si está congelado por el Tiro Congelador!
+  if ((p.frozenTimer ?? 0) > 0) {
+    ctx.fillStyle = 'rgba(103, 232, 249, 0.48)';
+    ctx.strokeStyle = '#e0f2fe';
+    ctx.lineWidth = 1.4;
+    ctx.fillRect(sx - 10, drawY - 30, 20, 31);
+    ctx.strokeRect(sx - 10, drawY - 30, 20, 31);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
+    ctx.fillRect(sx - 7, drawY - 27, 3, 12);
+  }
 
   // --- INDICADOR DE RESISTENCIA (3 segmentos) o RECUPERACIÓN KO ---
   if (p.state === 'ko' && p.koTimer > 0) {
@@ -595,4 +610,185 @@ function px(
   }
   ctx.fillStyle = color;
   ctx.fillRect(x, y, w, h);
+}
+
+/**
+ * Skin 2D HD comprable en la Tienda (con textura suave, sombreado, brazos animados y aura legendaria).
+ */
+function drawHdStandingPose(
+  ctx: CanvasRenderingContext2D,
+  p: RenderablePlayer,
+  legendaryAura: boolean
+): void {
+  const c = p.cosmetics;
+  const stride = p.state === 'run' ? Math.sin(p.animTime * 11) * 3 : 0;
+  const armSwing = p.state === 'run' ? Math.sin(p.animTime * 11) * 2.4 : 0;
+  const bounce = p.state === 'run' ? Math.abs(Math.sin(p.animTime * 11)) * 1.4 : 0;
+
+  // Aura dorada brillante para Skin 2D HD Legendario
+  if (legendaryAura) {
+    const grad = ctx.createRadialGradient(0, -14, 3, 0, -14, 18);
+    grad.addColorStop(0, 'rgba(250, 204, 21, 0.42)');
+    grad.addColorStop(1, 'rgba(250, 204, 21, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(0, -14, 18, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Piernas y guayos
+  hdRect(ctx, -4 - stride, -6, 3.5, 4.5, 1.4, c.socksColor, '#0f172a', 0.9);
+  hdRect(ctx, -4.5 - stride, -3, 5, 3, 1.4, c.bootsColor, '#0f172a', 0.9);
+  hdRect(ctx, 1 + stride, -6, 3.5, 4.5, 1.4, c.socksColor, '#0f172a', 0.9);
+  hdRect(ctx, 1 + stride, -3, 5, 3, 1.4, c.bootsColor, '#0f172a', 0.9);
+
+  // Brazo trasero
+  hdRect(ctx, -9 - armSwing * 0.6, -16.8 - bounce, 3.5, 3.8, 1.4, c.jerseyPrimary, '#0f172a', 1);
+  hdRect(ctx, -9.2 - armSwing, -13.6 - bounce, 3.2, 4, 1.4, c.skin, '#0f172a', 1);
+
+  // Pantaloneta
+  hdRect(ctx, -5.5, -11 - bounce, 11, 6, 2, c.shortsColor, '#0f172a', 1.1);
+
+  // Camiseta con brillo textil
+  const jGrad = ctx.createLinearGradient(-6, -18 - bounce, 6, -10 - bounce);
+  jGrad.addColorStop(0, '#ffffff');
+  jGrad.addColorStop(0.28, c.jerseyPrimary);
+  jGrad.addColorStop(1, c.jerseyPrimary);
+  hdRect(ctx, -6.5, -17.5 - bounce, 13, 8, 3, jGrad, '#0f172a', 1.2);
+  ctx.fillStyle = c.jerseyAccent;
+  ctx.fillRect(-5.5, -14 - bounce, 11, 2.2);
+
+  // Brazo delantero (o extendido en agarrón)
+  if (p.state === 'shoulder' || p.state === 'grabHold') {
+    hdRect(ctx, 5, -17 - bounce, 7, 3.2, 1.3, c.skin, '#0f172a', 1);
+    hdRect(ctx, 5.5, -13 - bounce, 7, 3.2, 1.3, c.skin, '#0f172a', 1);
+  } else {
+    hdRect(ctx, 5.5 + armSwing * 0.6, -16.8 - bounce, 3.5, 3.8, 1.4, c.jerseyPrimary, '#0f172a', 1);
+    hdRect(ctx, 6 + armSwing, -13.6 - bounce, 3.2, 4, 1.4, c.skin, '#0f172a', 1);
+  }
+
+  // Cabeza suave 2D HD
+  const headY = -22.5 - bounce;
+  const skinGrad = ctx.createRadialGradient(2, headY - 2, 1, 0, headY, 8);
+  skinGrad.addColorStop(0, '#fff7ed');
+  skinGrad.addColorStop(0.35, c.skin);
+  skinGrad.addColorStop(1, c.skin);
+  ctx.fillStyle = skinGrad;
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.arc(0, headY, 6.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Ojos expresivos
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.ellipse(1.5, headY - 0.5, 1.8, 2.1, 0, 0, Math.PI * 2);
+  ctx.ellipse(4.6, headY - 0.5, 1.4, 2.0, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#0f172a';
+  ctx.beginPath();
+  ctx.arc(2.0, headY - 0.3, 1.0, 0, Math.PI * 2);
+  ctx.arc(4.9, headY - 0.3, 0.9, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(1.5, headY - 1.2, 0.7, 0.7);
+
+  // Barba
+  if (c.beard !== 'none') {
+    ctx.fillStyle = c.hairColor;
+    if (c.beard === 'full') {
+      ctx.beginPath();
+      ctx.arc(0.5, headY + 1.4, 5.4, 0.15 * Math.PI, 0.9 * Math.PI);
+      ctx.fill();
+    } else if (c.beard === 'goatee') {
+      hdRect(ctx, 0.6, headY + 2.4, 4.2, 3.2, 1.2, c.hairColor, '#0f172a', 0.5);
+    } else if (c.beard === 'stubble') {
+      ctx.globalAlpha = 0.4;
+      ctx.beginPath();
+      ctx.arc(0.5, headY + 1.6, 5.2, 0.2 * Math.PI, 0.85 * Math.PI);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  ctx.fillStyle = '#451a03';
+  ctx.fillRect(1.8, headY + 2.8, 2.6, 1);
+
+  // Peinado 2D HD
+  if (c.hairStyle === 'bald') {
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    ctx.beginPath();
+    ctx.ellipse(-1.5, headY - 3.6, 2.2, 1.0, -0.3, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (c.hairStyle === 'receding') {
+    ctx.fillStyle = c.hairColor;
+    ctx.beginPath();
+    ctx.arc(-2.4, headY - 2.2, 4.5, Math.PI * 0.75, Math.PI * 1.72);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.55)';
+    ctx.fillRect(1.2, headY - 4.5, 2.2, 1.1);
+  } else {
+    ctx.fillStyle = c.hairColor;
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(-0.3, headY - 1.4, c.hairStyle === 'afro' ? 7.6 : 6.4, Math.PI * 0.92, Math.PI * 2.04);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    if (c.hairStyle === 'spiky' || c.hairStyle === 'mohawk') {
+      ctx.beginPath();
+      ctx.moveTo(-4, headY - 6.2);
+      ctx.lineTo(-1, headY - 9.8);
+      ctx.lineTo(1.5, headY - 6.5);
+      ctx.lineTo(4.2, headY - 8.6);
+      ctx.lineTo(5.2, headY - 5.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+
+  // Accesorio 2D HD
+  if (c.accessory === 'headband') {
+    hdRect(ctx, -6.2, headY - 3.6, 12.4, 2.3, 1, c.accessoryColor, '#0f172a', 0.8);
+    const wave = Math.sin(p.animTime * 14) * 1.5;
+    ctx.strokeStyle = c.accessoryColor;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-6, headY - 2.5);
+    ctx.quadraticCurveTo(-9, headY - 3 + wave, -12, headY - 1.5 + wave);
+    ctx.stroke();
+  } else if (c.accessory === 'cap') {
+    hdRect(ctx, -6.2, headY - 6.4, 12.4, 3.6, 1.6, c.accessoryColor, '#0f172a', 0.9);
+    hdRect(ctx, 2, headY - 4.2, 6.8, 2.0, 1, c.accessoryColor, '#0f172a', 0.8);
+  } else if (c.accessory === 'shades') {
+    hdRect(ctx, -0.5, headY - 2.2, 6.8, 3.2, 1, '#0f172a', '#0f172a', 0.5);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(0.6, headY - 1.4, 2.1, 1.3);
+    ctx.fillRect(3.6, headY - 1.4, 2.1, 1.3);
+  }
+}
+
+function hdRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+  fill: string | CanvasGradient,
+  stroke: string,
+  lineWidth: number
+): void {
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, r);
+  ctx.fillStyle = fill;
+  ctx.fill();
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = lineWidth;
+  ctx.stroke();
 }
