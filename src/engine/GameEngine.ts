@@ -276,11 +276,19 @@ export class GameEngine {
     this.half = 2;
     this.clockSec = GAME_CONFIG.HALF_DURATION_SEC;
     this.lastCountdownSec = 11;
+    // Al iniciar el 2do tiempo todo se reinicia (barras, estamina, estados) excepto el marcador!
+    this.superCharge = [0, 0];
+    this.superFlashTimer = [0, 0];
+    this.cutIn = null;
+    this.banner = null;
     // ¡Cambio de lado completo para el 2do tiempo!
     this.players.forEach((p) => {
       p.homeX = GAME_CONFIG.WORLD_W - p.homeX;
       p.hp = p.maxHp;
       p.koTimer = 0;
+      p.frozenTimer = 0;
+      p.flashTimer = 0;
+      p.rockCooldown = 0;
     });
     this.resetPositions(1);
     this.showBanner('2do TIEMPO · CAMBIO DE LADO', '¡AHORA ATACAS A LA IZQUIERDA!', 1.6, '#fde047');
@@ -321,8 +329,14 @@ export class GameEngine {
       p.facing = dir;
       p.state = 'idle';
       p.stateTimer = 0;
+      // Arqueros y cualquier jugador que estuviera exhausto/KO recuperan sus 3 rayas completas tras cada gol!
+      if (p.isKeeper || p.hp <= 0 || p.koTimer > 0) {
+        p.hp = p.maxHp;
+      }
       p.koTimer = 0;
-      if (p.isKeeper) p.hp = p.maxHp; // Después de cada gol los arqueros recuperan sus 3 rayas!
+      p.frozenTimer = 0;
+      p.flashTimer = 0;
+      p.rockCooldown = 0;
       p.hasBall = false;
       p.stepsRun = 0;
       p.stepDist = 0;
