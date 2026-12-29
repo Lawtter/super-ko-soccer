@@ -1074,10 +1074,19 @@ export class GameEngine {
     const vx = target.x - passer.x;
     const vy = target.y - passer.y;
     const dist = Math.hypot(vx, vy) || 1;
-    const speed = highCross
-      ? Math.min(145, Math.max(88, dist * 0.85))
-      : Math.min(185, Math.max(115, dist * 1.15));
-    const loft = highCross ? 205 : dist > 125 ? 72 : 28;
+    let speed: number;
+    let loft: number;
+    if (passer.isKeeper && highCross) {
+      // ¡Saque de meta MUY ALTO bombeado (~110px de altura) para cruzar líneas por arriba!
+      loft = 295;
+      const flightTime = (2 * loft) / GAME_CONFIG.GRAVITY; // ~1.48s
+      speed = clamp(dist / flightTime, 105, 220);
+    } else {
+      speed = highCross
+        ? Math.min(145, Math.max(88, dist * 0.85))
+        : Math.min(185, Math.max(115, dist * 1.15));
+      loft = highCross ? 205 : dist > 125 ? 72 : 28;
+    }
     this.releaseBall(passer, (vx / dist) * speed, (vy / dist) * speed, loft, null);
     passer.facing = vx >= 0 ? 1 : -1;
     passer.state = 'kick';
