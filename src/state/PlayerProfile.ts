@@ -122,6 +122,15 @@ class PlayerProfileStore {
     return this.data.equipped[item.category] === item.id;
   }
 
+  /** Modo pruebas: desbloquea todos los artículos, colores y suma monedas/diamantes para testear todo */
+  public unlockAllForTesting(): void {
+    this.data.coins = Math.max(this.data.coins, 999);
+    this.data.diamonds = Math.max(this.data.diamonds, 99);
+    this.data.ownedIds = SHOP_CATALOG.map((i) => i.id);
+    this.data.ownedHairColors = AVATAR_HAIR_COLORS.map((c) => c.id);
+    this.save();
+  }
+
   public setAvatarGender(gender: GenderDivision): void {
     this.data.avatar.gender = gender;
     if (gender === 'female') {

@@ -49,6 +49,7 @@ export class ShopModal {
         <div class="shop-header">
           <div class="shop-title">🎨 AVATAR MAKER &amp; TIENDA <span>· LAW GAMES</span></div>
           <div class="shop-header-right">
+            <button type="button" class="av-chip" id="shop-test-unlock" title="Desbloquear todo gratis para pruebas">🧪 Probar Todo</button>
             <span class="streak-pill" title="Gana 5 partidos seguidos para recibir +3 diamantes">🔥 <span id="shop-streak">0</span>/5</span>
             <span class="coin-pill">🪙 <span id="shop-coins">0</span></span>
             <span class="diamond-pill">💎 <span id="shop-diamonds">0</span></span>
@@ -85,6 +86,13 @@ export class ShopModal {
     this.feedbackEl = this.overlay.querySelector('#shop-feedback')!;
 
     this.overlay.querySelector('#shop-close-btn')!.addEventListener('click', () => this.close());
+    this.overlay.querySelector('#shop-test-unlock')!.addEventListener('click', () => {
+      playerProfile.unlockAllForTesting();
+      this.feedbackEl.textContent = '🧪 ¡Modo Pruebas activado! Todo desbloqueado gratis (999 🪙 y 99 💎).';
+      this.feedbackEl.className = 'shop-feedback ok';
+      audio.goal();
+      this.refresh();
+    });
     this.overlay.addEventListener('click', (e) => {
       if (e.target === this.overlay) this.close();
     });
