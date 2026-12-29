@@ -688,17 +688,28 @@ export class GameEngine {
     tor.x += tor.vx * dt;
     tor.y += tor.vy * dt;
 
-    // Levanta por los aires a cualquier jugador de campo que toque (¡a los arqueros NO les hace nada!)
+    // Levanta por los aires a cualquier jugador de campo que toque y le quita 1 punto (¡a los arqueros NO les hace nada!)
     for (const p of this.players) {
-      if (p.isKeeper || p.tornadoCooldown > 0) continue;
+      if (p.isKeeper || p.koTimer > 0 || p.tornadoCooldown > 0) continue;
       if (Math.hypot(p.x - tor.x, p.y - tor.y) < tor.radius) {
         p.tornadoCooldown = 1.6;
         p.vz = 230;
         const flingAngle = Math.random() * Math.PI * 2;
         p.vx = Math.cos(flingAngle) * 125;
         p.vy = Math.sin(flingAngle) * 115;
-        p.state = 'hurt';
-        p.stateTimer = 0.85;
+        p.flashTimer = 0.25;
+        // Quita 1 punto (1 raya); si pierde el 3er punto queda KO hasta recargar!
+        p.hp = Math.max(0, p.hp - Math.ceil(p.maxHp / 3));
+        if (p.hp <= 0) {
+          p.koTimer = GAME_CONFIG.KO_DURATION;
+          p.state = 'ko';
+          p.stateTimer = 0;
+          audio.ko();
+        } else {
+          p.state = 'hurt';
+          p.stateTimer = 1.0;
+          audio.jump();
+        }
         if (p.hasBall) {
           p.hasBall = false;
           this.ball.ownerId = null;
@@ -707,7 +718,6 @@ export class GameEngine {
           this.ball.vz = 150;
         }
         this.shakeTimer = Math.max(this.shakeTimer, 0.14);
-        audio.jump();
       }
     }
 
