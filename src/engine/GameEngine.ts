@@ -834,7 +834,9 @@ export class GameEngine {
                   ? '#3b82f6'
                   : superType === 'tornado'
                     ? '#2dd4bf'
-                    : '#ef4444';
+                    : superType === 'heart'
+                      ? '#ec4899'
+                      : '#ef4444';
       this.cutIn = {
         cosmetics: shooter.cosmetics,
         shotName,
@@ -1589,6 +1591,13 @@ export class GameEngine {
         const turbo = this.ball.superTimer > 0.32 ? 320 : 120;
         this.ball.vx = this.ball.superBaseDirX * turbo;
         this.ball.vy = this.ball.superBaseDirY * turbo;
+      } else if (this.ball.superType === 'heart') {
+        // Trayectoria suave ondulada en forma de corazón volando con estilo!
+        const perpX = -this.ball.superBaseDirY;
+        const perpY = this.ball.superBaseDirX;
+        const sway = Math.sin(this.ball.superTimer * 9) * 140;
+        this.ball.vx = this.ball.superBaseDirX * 235 + perpX * sway * 0.3;
+        this.ball.vy = this.ball.superBaseDirY * 235 + perpY * sway * 0.3;
       } else if (this.ball.superType === 'rubik') {
         const step = Math.floor(this.ball.superTimer * 6) % 4;
         const perpX = -this.ball.superBaseDirY;

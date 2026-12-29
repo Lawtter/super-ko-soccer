@@ -430,6 +430,33 @@ export function drawBall(
     return;
   }
 
+  // --- TIRO CORAZÓN (brillante y palpitante con lluvia de corazoncitos!) ---
+  if (ball.superType === 'heart') {
+    const now = performance.now() / 1000;
+    const pulse = 1 + Math.sin(now * 20) * 0.16;
+    // Estela de mini corazones rosados
+    for (let i = 0; i < ball.trail.length; i += 2) {
+      const pt = ball.trail[i];
+      const a = (i + 1) / (ball.trail.length + 1);
+      ctx.globalAlpha = a * 0.75;
+      drawHeartShape(ctx, Math.round(pt.x - camX), Math.round(pt.y - camY - pt.z), 3.5 * a, i % 4 === 0 ? '#f472b6' : '#fde047');
+    }
+    ctx.globalAlpha = 1;
+
+    // Aura rosada brillante
+    const hGrad = ctx.createRadialGradient(bx, by - bz, 2, bx, by - bz, 15);
+    hGrad.addColorStop(0, 'rgba(244, 114, 182, 0.7)');
+    hGrad.addColorStop(1, 'rgba(244, 114, 182, 0)');
+    ctx.fillStyle = hGrad;
+    ctx.beginPath();
+    ctx.arc(bx, by - bz, 15, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Corazón principal palpitando
+    drawHeartShape(ctx, bx, by - bz, 9.5 * pulse, '#ec4899', '#ffffff');
+    return;
+  }
+
   // --- TIRO TORNADO ---
   if (ball.superType === 'tornado') {
     const now = performance.now() / 1000;
@@ -620,5 +647,34 @@ export function drawSharkBall(
   ctx.fillRect(6, lowerY - 2, 2, 3);
   ctx.fillRect(10, lowerY - 2, 2, 3);
 
+  ctx.restore();
+}
+
+export function drawHeartShape(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  size: number,
+  fill: string,
+  highlight?: string
+): void {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.fillStyle = fill;
+  ctx.strokeStyle = '#831843';
+  ctx.lineWidth = Math.max(0.8, size * 0.14);
+  ctx.beginPath();
+  ctx.moveTo(0, size * 0.45);
+  ctx.bezierCurveTo(-size * 0.9, -size * 0.1, -size * 0.9, -size * 0.85, 0, -size * 0.35);
+  ctx.bezierCurveTo(size * 0.9, -size * 0.85, size * 0.9, -size * 0.1, 0, size * 0.45);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  if (highlight) {
+    ctx.fillStyle = highlight;
+    ctx.beginPath();
+    ctx.arc(-size * 0.32, -size * 0.32, size * 0.16, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.restore();
 }

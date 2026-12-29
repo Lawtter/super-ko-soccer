@@ -25,6 +25,7 @@ const SHOT_SHOUTS: Record<string, string> = {
   'TIRO CANGURO': '¡SALTO IMPARABLE!',
   'TIRO AGUJERO NEGRO': '¡GRAVEDAD CERO!',
   'TIRO TERREMOTO': '¡TIEMBLA EL PISO!',
+  'TIRO CORAZÓN': '¡FLECHAZO DE GOL!',
 };
 
 export function getShoutForShot(shotName: string): string {

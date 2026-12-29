@@ -408,6 +408,17 @@ export const SHOP_CATALOG: ShopItem[] = [
     superShot: 'shark',
   },
   {
+    id: 'shot_heart',
+    category: 'supershot',
+    name: 'Tiro Corazón',
+    desc: 'Corazón brillante con lluvia de corazoncitos',
+    price: 10,
+    currency: 'coins',
+    rarity: 'epico',
+    badge: '💖',
+    superShot: 'heart',
+  },
+  {
     id: 'shot_rubik',
     category: 'supershot',
     name: 'Tiro Cubo de Rubik',

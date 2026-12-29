@@ -8,7 +8,8 @@ export type SuperShotType =
   | 'bomb'
   | 'rocket'
   | 'rubik'
-  | 'tornado';
+  | 'tornado'
+  | 'heart';
 
 export type HeadAccessory = 'none' | 'headband' | 'cap' | 'shades' | 'crown' | 'bow';
 
@@ -93,6 +94,7 @@ export const SUPER_SHOT_NAMES: Record<SuperShotType, string> = {
   rocket: 'TIRO COHETE',
   rubik: 'TIRO CUBO DE RUBIK',
   tornado: 'TIRO TORNADO',
+  heart: 'TIRO CORAZÓN',
 };
 
 export const TEAMS: TeamDef[] = [

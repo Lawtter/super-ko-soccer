@@ -1,6 +1,6 @@
 import { TEAMS, buildPlayerCosmetics, type PlayerCosmetics } from './data/teams';
 import { drawLayeredPlayer, type RenderablePlayer } from './sprites/LayeredPlayer';
-import { drawSharkBall } from './sprites/PitchRenderer';
+import { drawHeartShape, drawSharkBall } from './sprites/PitchRenderer';
 import { drawSuperCutIn, getShoutForShot, type SuperCutInState } from './ui/SuperCutIn';
 import { audio } from './audio/RetroAudio';
 
@@ -18,7 +18,8 @@ type DemoShotId =
   | 'rubik'
   | 'kangaroo'
   | 'blackhole'
-  | 'quake';
+  | 'quake'
+  | 'heart';
 
 interface ShotSpec {
   id: DemoShotId;
@@ -141,6 +142,14 @@ const SHOTS: ShotSpec[] = [
     short: 'Golpea el suelo y hace temblar la cancha',
     detail: 'Da pisotones sísmicos al avanzar generando ondas en el césped que hacen tropezar y caer a los defensas cercanos.',
     color: '#84cc16',
+  },
+  {
+    id: 'heart',
+    emoji: '💖',
+    name: 'TIRO CORAZÓN',
+    short: 'Corazón brillante con lluvia de corazoncitos',
+    detail: 'Un corazón rosado palpitante vuela con destellos y lluvia de corazoncitos flechando y levantando a los defensas.',
+    color: '#ec4899',
   },
 ];
 
@@ -651,6 +660,24 @@ function update(dt: number): void {
             hitsTaken += 1;
           }
         }
+      }
+    } else if (currentShot === 'heart') {
+      ball.x += 205 * dt;
+      ball.y = 132 + Math.sin(shotTime * 9) * 14;
+      ball.z = 12 + Math.cos(shotTime * 9) * 3;
+      if (Math.random() < 0.8) {
+        particles.push({
+          x: ball.x - 6,
+          y: ball.y + (Math.random() - 0.5) * 12,
+          z: ball.z,
+          vx: -35,
+          vy: (Math.random() - 0.5) * 28,
+          vz: 35,
+          life: 0.35,
+          maxLife: 0.35,
+          color: Math.random() < 0.5 ? '#f472b6' : '#fde047',
+          size: 3,
+        });
       }
     }
 
@@ -1323,6 +1350,26 @@ function drawHdSuperBall(): void {
       }
     }
     ctx.restore();
+    return;
+  }
+
+  if (currentShot === 'heart') {
+    const pulse = 1 + Math.sin(t * 20) * 0.16;
+    for (let i = 0; i < ball.trail.length; i += 2) {
+      const pt = ball.trail[i];
+      const a = (i + 1) / (ball.trail.length + 1);
+      ctx.globalAlpha = a * 0.75;
+      drawHeartShape(ctx, pt.x, pt.y - pt.z, 4 * a, i % 4 === 0 ? '#f472b6' : '#fde047');
+    }
+    ctx.globalAlpha = 1;
+    const hGrad = ctx.createRadialGradient(bx, drawY, 3, bx, drawY, 20);
+    hGrad.addColorStop(0, 'rgba(244, 114, 182, 0.7)');
+    hGrad.addColorStop(1, 'rgba(244, 114, 182, 0)');
+    ctx.fillStyle = hGrad;
+    ctx.beginPath();
+    ctx.arc(bx, drawY, 20, 0, Math.PI * 2);
+    ctx.fill();
+    drawHeartShape(ctx, bx, drawY, 11 * pulse, '#ec4899', '#ffffff');
     return;
   }
 
