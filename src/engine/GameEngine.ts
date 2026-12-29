@@ -7,7 +7,7 @@ import {
   type SuperShotType,
   type TeamDef,
 } from '../data/teams';
-import { getPitchById, type PitchDef, type PitchId } from '../data/pitches';
+import { getPitchById, type PitchDef, type PitchId, type PitchRock } from '../data/pitches';
 import { playerProfile } from '../state/PlayerProfile';
 import type { RenderablePlayer } from '../sprites/LayeredPlayer';
 import type { BallRenderState } from '../sprites/PitchRenderer';
@@ -54,7 +54,17 @@ export interface PlayerEntity extends RenderablePlayer {
   wallSlammed: boolean;
   frozenTimer: number;
   rockCooldown: number;
+  hurricaneUsedInJump: boolean;
+  tornadoCooldown: number;
   cosmetics: PlayerCosmetics;
+}
+
+export interface FieldTornado {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  radius: number;
 }
 
 export interface BallEntity extends BallRenderState {
@@ -80,6 +90,9 @@ export interface MatchBanner {
 export class GameEngine {
   public teams: [TeamDef, TeamDef];
   public pitch: PitchDef;
+  public activeRocks: PitchRock[] = [];
+  public fieldTornado: FieldTornado | null = null;
+  private tornadoSpawnTimer = 18;
   public cpuDifficulty: number;
   public division: GenderDivision;
   public tacticId: TacticId = 'balanced';
@@ -120,6 +133,8 @@ export class GameEngine {
   ) {
     this.teams = [userTeam, cpuTeam];
     this.pitch = getPitchById(pitchId);
+    this.activeRocks = this.generateRandomRocks();
+    this.tornadoSpawnTimer = 16 + Math.random() * 10;
     this.cpuDifficulty = cpuDifficulty;
     this.division = division;
     this.tacticId = tactic;
@@ -134,6 +149,27 @@ export class GameEngine {
       '#fde047'
     );
     audio.whistle();
+  }
+
+  /** Genera ubicaciones aleatorias para las piedras en cada partido de Tierra y Piedras */
+  private generateRandomRocks(): PitchRock[] {
+    if (this.pitch.id !== 'rocks') return [];
+    const rocks: PitchRock[] = [];
+    const midX = GAME_CONFIG.WORLD_W / 2;
+    const midY = GAME_CONFIG.WORLD_H / 2;
+    const count = 6;
+    let attempts = 0;
+    while (rocks.length < count && attempts < 120) {
+      attempts++;
+      const x = GAME_CONFIG.FIELD_LEFT + 95 + Math.random() * (GAME_CONFIG.FIELD_RIGHT - GAME_CONFIG.FIELD_LEFT - 190);
+      const y = GAME_CONFIG.FIELD_TOP + 22 + Math.random() * (GAME_CONFIG.FIELD_BOTTOM - GAME_CONFIG.FIELD_TOP - 44);
+      // Evitar el punto exacto del saque inicial
+      if (Math.hypot(x - midX, y - midY) < 48) continue;
+      // Mantener separación limpia entre piedras
+      if (rocks.some((r) => Math.hypot(r.x - x, r.y - y) < 58)) continue;
+      rocks.push({ x: Math.round(x), y: Math.round(y), r: 6 + Math.round(Math.random() * 2) });
+    }
+    return rocks;
   }
 
   private createBall(): BallEntity {
@@ -228,6 +264,8 @@ export class GameEngine {
           wallSlammed: false,
           frozenTimer: 0,
           rockCooldown: 0,
+          hurricaneUsedInJump: false,
+          tornadoCooldown: 0,
           cosmetics,
         };
         this.players.push(p);
@@ -461,8 +499,91 @@ export class GameEngine {
     this.updateAI(dt);
     this.updatePlayers(dt);
     this.updateBall(dt);
+    this.updateFieldTornado(dt);
     this.checkGoalAndBounds();
     this.updateCamera(dt);
+  }
+
+  /** Tornado ambiental que cruza lentamente en horizontal o diagonal levantando a todos (excepto arqueros!) */
+  private updateFieldTornado(dt: number): void {
+    if (!this.fieldTornado) {
+      this.tornadoSpawnTimer -= dt;
+      if (this.tornadoSpawnTimer <= 0) {
+        const fromLeft = Math.random() < 0.5;
+        const diagonal = Math.random() < 0.55;
+        const startX = fromLeft ? GAME_CONFIG.FIELD_LEFT - 16 : GAME_CONFIG.FIELD_RIGHT + 16;
+        const startY = diagonal
+          ? Math.random() < 0.5
+            ? GAME_CONFIG.FIELD_TOP + 16
+            : GAME_CONFIG.FIELD_BOTTOM - 16
+          : GAME_CONFIG.FIELD_TOP + 26 + Math.random() * (GAME_CONFIG.FIELD_BOTTOM - GAME_CONFIG.FIELD_TOP - 52);
+
+        const targetX = fromLeft ? GAME_CONFIG.FIELD_RIGHT + 24 : GAME_CONFIG.FIELD_LEFT - 24;
+        const targetY = diagonal
+          ? startY < GAME_CONFIG.WORLD_H / 2
+            ? GAME_CONFIG.FIELD_BOTTOM - 14
+            : GAME_CONFIG.FIELD_TOP + 14
+          : startY;
+
+        const dx = targetX - startX;
+        const dy = targetY - startY;
+        const len = Math.hypot(dx, dy) || 1;
+        const speed = 46; // Velocidad moderada/lenta para poder verlo venir y esquivarlo!
+        this.fieldTornado = {
+          x: startX,
+          y: startY,
+          vx: (dx / len) * speed,
+          vy: (dy / len) * speed,
+          radius: 26,
+        };
+        this.showBanner('🌪️ ¡TORNADO EN CANCHA!', '¡ESQUÍVALO O SALDRÁS VOLANDO!', 1.25, '#38bdf8');
+        audio.hurricane();
+      }
+      return;
+    }
+
+    const tor = this.fieldTornado;
+    tor.x += tor.vx * dt;
+    tor.y += tor.vy * dt;
+
+    // Levanta por los aires a cualquier jugador de campo que toque (¡a los arqueros NO les hace nada!)
+    for (const p of this.players) {
+      if (p.isKeeper || p.tornadoCooldown > 0) continue;
+      if (Math.hypot(p.x - tor.x, p.y - tor.y) < tor.radius) {
+        p.tornadoCooldown = 1.6;
+        p.vz = 230;
+        const flingAngle = Math.random() * Math.PI * 2;
+        p.vx = Math.cos(flingAngle) * 125;
+        p.vy = Math.sin(flingAngle) * 115;
+        p.state = 'hurt';
+        p.stateTimer = 0.85;
+        if (p.hasBall) {
+          p.hasBall = false;
+          this.ball.ownerId = null;
+          this.ball.vx = Math.cos(flingAngle) * 90;
+          this.ball.vy = Math.sin(flingAngle) * 90;
+          this.ball.vz = 150;
+        }
+        this.shakeTimer = Math.max(this.shakeTimer, 0.14);
+        audio.jump();
+      }
+    }
+
+    // También eleva el balón si está suelto dentro del tornado
+    if (this.ball.ownerId === null && Math.hypot(this.ball.x - tor.x, this.ball.y - tor.y) < tor.radius) {
+      this.ball.vz = Math.max(this.ball.vz, 130);
+    }
+
+    // Desaparece al salir de la cancha y programa el siguiente
+    if (
+      tor.x < GAME_CONFIG.FIELD_LEFT - 45 ||
+      tor.x > GAME_CONFIG.FIELD_RIGHT + 45 ||
+      tor.y < GAME_CONFIG.FIELD_TOP - 45 ||
+      tor.y > GAME_CONFIG.FIELD_BOTTOM + 45
+    ) {
+      this.fieldTornado = null;
+      this.tornadoSpawnTimer = 24 + Math.random() * 14;
+    }
   }
 
   private handleUserInput(dt: number, input: InputSnapshot): void {
@@ -571,8 +692,8 @@ export class GameEngine {
           return;
         }
 
-        // Sin balón en el aire + B (golpear) -> ¡BATIDORA estilo Double Dragon!
-        if (input.bJustPressed) {
+        // Sin balón en el aire + B (golpear) -> ¡BATIDORA estilo Double Dragon (SOLO 1 VEZ POR SALTO)!
+        if (input.bJustPressed && !cap.hurricaneUsedInJump) {
           this.startHurricaneKick(cap, input.dx, input.dy);
           return;
         }
@@ -623,7 +744,37 @@ export class GameEngine {
       return;
     }
 
-    // --- SIN BALÓN: BARRIDA (A) / EMBESTIDA (B) + ORDEN DE PRESIÓN A COMPAÑEROS ---
+    // --- REMATE DE PRIMERA / VOLEA sin dejarla caer cuando viene un pase hacia ti! ---
+    if (
+      !cap.hasBall &&
+      ballOwner === null &&
+      cap.koTimer <= 0 &&
+      cap.z <= 0.5 &&
+      cap.state !== 'slide' &&
+      (input.bJustPressed || input.aJustPressed)
+    ) {
+      const distBall = Math.hypot(this.ball.x - cap.x, this.ball.y - cap.y);
+      if (distBall < 46 && this.ball.z < 36) {
+        if (input.bJustPressed) {
+          const useSuper = this.canUseSuperShot(cap);
+          this.shootBall(cap, input.dx, input.dy, useSuper, this.ball.z > 6);
+          cap.state = 'volley';
+          cap.stateTimer = 0.36;
+          if (!useSuper) {
+            this.showBanner('¡REMATE DE VOLEA!', '', 0.7, '#fde047');
+          }
+          return;
+        }
+        if (input.aJustPressed) {
+          this.passBall(cap, input.dx, input.dy, false);
+          cap.state = 'volley';
+          cap.stateTimer = 0.28;
+          return;
+        }
+      }
+    }
+
+    // --- SIN BALÓN: BARRIDA (A) / AGARRÓN (B) + ORDEN DE PRESIÓN A COMPAÑEROS ---
     if (cap.koTimer <= 0 && cap.z <= 0.5 && cap.state !== 'slide') {
       if (input.aJustPressed) {
         this.startSlideTackle(cap, input.dx, input.dy);
@@ -718,6 +869,7 @@ export class GameEngine {
     const len = Math.hypot(dirX, dirY) || 1;
     p.state = 'hurricane';
     p.stateTimer = 0.58;
+    p.hurricaneUsedInJump = true; // Solo 1 batidora por salto hasta volver a pisar el suelo!
     // Congelar altura vertical exacta donde se pulsó el botón (vuelo horizontal sostenido!)
     p.z = Math.max(4, p.z);
     p.vz = 0;
@@ -1167,6 +1319,7 @@ export class GameEngine {
       if (p.flashTimer > 0) p.flashTimer = Math.max(0, p.flashTimer - dt);
       if (p.stealCooldown > 0) p.stealCooldown = Math.max(0, p.stealCooldown - dt);
       if (p.rockCooldown > 0) p.rockCooldown = Math.max(0, p.rockCooldown - dt);
+      if (p.tornadoCooldown > 0) p.tornadoCooldown = Math.max(0, p.tornadoCooldown - dt);
 
       // Congelado por Tiro Congelador -> quieto en cubo de hielo!
       if (p.frozenTimer > 0) {
@@ -1344,6 +1497,7 @@ export class GameEngine {
         if (p.z <= 0) {
           p.z = 0;
           p.vz = 0;
+          p.hurricaneUsedInJump = false; // Al pisar el suelo ya puede hacer batidora en el próximo salto
           if (p.state === 'jump') {
             p.state = 'idle';
             p.stateTimer = 0;
@@ -1359,9 +1513,9 @@ export class GameEngine {
       p.x = clamp(p.x, GAME_CONFIG.FIELD_LEFT + 5, GAME_CONFIG.FIELD_RIGHT - 5);
       p.y = clamp(p.y, GAME_CONFIG.FIELD_TOP + 5, GAME_CONFIG.FIELD_BOTTOM - 5);
 
-      // Piedras en la cancha de Tierra y Piedras -> ¡tropiezo cómico al chocarlas!
-      if (this.pitch.rocks.length > 0 && p.z <= 2 && p.rockCooldown <= 0 && !p.isKeeper) {
-        for (const rock of this.pitch.rocks) {
+      // Piedras aleatorias en la cancha de Tierra y Piedras -> ¡tropiezo cómico al chocarlas!
+      if (this.activeRocks.length > 0 && p.z <= 2 && p.rockCooldown <= 0 && !p.isKeeper) {
+        for (const rock of this.activeRocks) {
           if (Math.hypot(p.x - rock.x, p.y - rock.y) < rock.r + 5 && Math.hypot(p.vx, p.vy) > 35) {
             p.rockCooldown = 1.4;
             p.state = 'hurt';
@@ -1684,9 +1838,9 @@ export class GameEngine {
       }
     }
 
-    // Rebote del balón en piedras de la cancha
-    if (this.pitch.rocks.length > 0 && this.ball.z < 9) {
-      for (const rock of this.pitch.rocks) {
+    // Rebote del balón en piedras aleatorias de la cancha
+    if (this.activeRocks.length > 0 && this.ball.z < 9) {
+      for (const rock of this.activeRocks) {
         const dx = this.ball.x - rock.x;
         const dy = this.ball.y - rock.y;
         const dist = Math.hypot(dx, dy);

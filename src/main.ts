@@ -5,7 +5,7 @@ import { TEAMS } from './data/teams';
 import { audio } from './audio/RetroAudio';
 import { InputManager } from './engine/InputManager';
 import { GameEngine } from './engine/GameEngine';
-import { drawPitch, drawBall } from './sprites/PitchRenderer';
+import { drawPitch, drawBall, drawFieldTornado } from './sprites/PitchRenderer';
 import { drawLayeredPlayer } from './sprites/LayeredPlayer';
 import { drawHud } from './ui/HudRenderer';
 import { ShopModal } from './ui/ShopModal';
@@ -355,7 +355,8 @@ function render(): void {
       camY,
       activeEngine.netRippleLeft,
       activeEngine.netRippleRight,
-      activeEngine.pitch
+      activeEngine.pitch,
+      activeEngine.activeRocks
     );
 
     type DrawItem = { y: number; draw: () => void };
@@ -367,6 +368,13 @@ function render(): void {
       y: activeEngine.ball.y + 0.5,
       draw: () => drawBall(ctx, activeEngine.ball, camX, camY),
     });
+    if (activeEngine.fieldTornado) {
+      const tor = activeEngine.fieldTornado;
+      items.push({
+        y: tor.y + 1,
+        draw: () => drawFieldTornado(ctx, tor, camX, camY),
+      });
+    }
     items.sort((a, b) => a.y - b.y);
     for (const item of items) item.draw();
 

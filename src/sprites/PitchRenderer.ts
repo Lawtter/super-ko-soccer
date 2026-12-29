@@ -1,6 +1,12 @@
 import { GAME_CONFIG } from '../config/gameConfig';
 import type { SuperShotType } from '../data/teams';
-import { PITCHES, type PitchDef } from '../data/pitches';
+import { PITCHES, type PitchDef, type PitchRock } from '../data/pitches';
+
+export interface TornadoRenderState {
+  x: number;
+  y: number;
+  radius: number;
+}
 
 export interface BallRenderState {
   x: number;
@@ -18,7 +24,8 @@ export function drawPitch(
   camY: number,
   netRippleLeft: number,
   netRippleRight: number,
-  pitch: PitchDef = PITCHES[0]
+  pitch: PitchDef = PITCHES[0],
+  activeRocks?: PitchRock[]
 ): void {
   const {
     FIELD_LEFT,
@@ -103,8 +110,9 @@ export function drawPitch(
   ctx.arc(R - boxW + 14, midY, 26, Math.PI - Math.PI * 0.36, Math.PI + Math.PI * 0.36);
   ctx.stroke();
 
-  // Piedras físicas en cancha de Tierra y Piedras
-  for (const rock of pitch.rocks) {
+  // Piedras físicas en cancha de Tierra y Piedras (ubicadas aleatoriamente cada partido!)
+  const rocksToDraw = activeRocks ?? pitch.rocks;
+  for (const rock of rocksToDraw) {
     const rx = Math.round(rock.x - camX);
     const ry = Math.round(rock.y - camY);
     ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
@@ -677,4 +685,46 @@ export function drawHeartShape(
     ctx.fill();
   }
   ctx.restore();
+}
+
+/**
+ * Tornado ambiental que cruza lentamente la cancha levantando a todos (menos a los arqueros).
+ */
+export function drawFieldTornado(
+  ctx: CanvasRenderingContext2D,
+  tornado: TornadoRenderState,
+  camX: number,
+  camY: number
+): void {
+  const tx = tornado.x - camX;
+  const ty = tornado.y - camY;
+  const now = performance.now() / 1000;
+
+  // Sombra de polvo en el piso
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
+  ctx.beginPath();
+  ctx.ellipse(tx, ty + 2, 16, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Embudo giratorio de anillos crecientes hacia arriba
+  for (let i = 0; i < 9; i++) {
+    const rw = 5 + i * 2.4;
+    const sway = Math.sin(now * 16 + i * 0.85) * (2 + i * 0.35);
+    const ry = ty - i * 4.5;
+    ctx.strokeStyle =
+      i % 2 === 0 ? 'rgba(226, 232, 240, 0.85)' : 'rgba(125, 211, 252, 0.78)';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.ellipse(tx + sway, ry, rw, 3, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // Piedritas / hojas girando alrededor del tornado
+  for (let k = 0; k < 4; k++) {
+    const a = now * 11 + (k * Math.PI) / 2;
+    const px = tx + Math.cos(a) * (10 + k * 3);
+    const py = ty - 8 - k * 8 + Math.sin(a) * 3;
+    ctx.fillStyle = k % 2 === 0 ? '#fde047' : '#cbd5e1';
+    ctx.fillRect(px, py, 2.5, 2.5);
+  }
 }

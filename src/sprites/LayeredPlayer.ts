@@ -4,6 +4,7 @@ export type PlayerAnimState =
   | 'idle'
   | 'run'
   | 'kick'
+  | 'volley'
   | 'jump'
   | 'bicycle'
   | 'header'
@@ -78,6 +79,8 @@ export function drawLayeredPlayer(
     drawSlidePose(ctx, p);
   } else if (p.state === 'bicycle') {
     drawBicyclePose(ctx, p);
+  } else if (p.state === 'volley') {
+    drawVolleyPose(ctx, p);
   } else if (p.state === 'header') {
     drawHeaderPose(ctx, p);
   } else if (p.state === 'hurricane') {
@@ -283,6 +286,47 @@ function drawBicyclePose(ctx: CanvasRenderingContext2D, p: RenderablePlayer): vo
   px(ctx, 4, -28, 5, 4, c.bootsColor, true);
   // Otra pierna recogida
   px(ctx, -2, -20, 4, 4, c.bootsColor);
+}
+
+function drawVolleyPose(ctx: CanvasRenderingContext2D, p: RenderablePlayer): void {
+  const c = p.cosmetics;
+  // ¡Remate de volea / de primera sin dejarla caer! Arco amarillo + pierna alta pateando
+  ctx.strokeStyle = 'rgba(250, 204, 21, 0.85)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(4, -12, 11, -Math.PI * 0.45, Math.PI * 0.25);
+  ctx.stroke();
+
+  // Pierna de apoyo firme
+  px(ctx, -6, -6, 3, 4, c.socksColor);
+  px(ctx, -7, -3, 4, 3, c.bootsColor);
+
+  // Pantaloneta y torso inclinado atrás para dar potencia al voleón
+  px(ctx, -7, -11, 10, 5, c.shortsColor, true);
+  px(ctx, -9, -17, 12, 7, c.jerseyPrimary, true);
+  px(ctx, -8, -14, 10, 2, c.jerseyAccent);
+  // Brazos abiertos en equilibrio
+  px(ctx, -12, -16, 4, 3, c.skin, true);
+  px(ctx, 2, -18, 4, 3, c.skin, true);
+
+  // Pierna pateando alta al frente sin dejar caer el balón!
+  px(ctx, 2, -12, 7, 3, c.socksColor);
+  px(ctx, 8, -14, 5, 4, c.bootsColor, true);
+
+  // Cabeza concentrada mirando el remate
+  const headY = -25;
+  px(ctx, -8, headY, 12, 10, c.skin, true);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(-2, headY + 3, 3, 3);
+  ctx.fillRect(2, headY + 3, 2, 3);
+  ctx.fillStyle = '#111111';
+  ctx.fillRect(-1, headY + 4, 2, 2);
+  ctx.fillRect(3, headY + 4, 1, 2);
+  ctx.fillStyle = '#991b1b';
+  ctx.fillRect(-1, headY + 7, 4, 2);
+  drawHair(ctx, c, headY);
+  drawBeard(ctx, c, headY);
+  drawAccessory(ctx, c, headY);
 }
 
 function drawHeaderPose(ctx: CanvasRenderingContext2D, p: RenderablePlayer): void {
