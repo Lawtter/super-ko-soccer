@@ -1723,6 +1723,43 @@ export class GameEngine {
       }
 
       // Límites cerrados de la cancha indoor (nadie sale de los muros)
+      const hitLeft = p.x < GAME_CONFIG.FIELD_LEFT + 5;
+      const hitRight = p.x > GAME_CONFIG.FIELD_RIGHT - 5;
+      const hitTop = p.y < GAME_CONFIG.FIELD_TOP + 5;
+      const hitBottom = p.y > GAME_CONFIG.FIELD_BOTTOM - 5;
+
+      // ¡En la Pista de Hielo: si resbalas rápido y chocas contra un muro, rebotas y quedas aturdido 1 segundo!
+      if (
+        this.pitch.id === 'ice' &&
+        !p.isKeeper &&
+        p.z <= 3 &&
+        p.rockCooldown <= 0 &&
+        (hitLeft || hitRight || hitTop || hitBottom)
+      ) {
+        const impactSpd =
+          hitLeft
+            ? -p.vx
+            : hitRight
+              ? p.vx
+              : hitTop
+                ? -p.vy
+                : p.vy;
+        if (impactSpd > 62) {
+          p.rockCooldown = 1.4;
+          p.state = 'hurt';
+          p.stateTimer = 1.0;
+          if (hitLeft) p.vx = Math.abs(p.vx) * 0.55;
+          if (hitRight) p.vx = -Math.abs(p.vx) * 0.55;
+          if (hitTop) p.vy = Math.abs(p.vy) * 0.55;
+          if (hitBottom) p.vy = -Math.abs(p.vy) * 0.55;
+          this.shakeTimer = Math.max(this.shakeTimer, 0.14);
+          audio.wallBounce();
+          if (p.isCaptain && p.isUserTeam) {
+            this.showBanner('❄️ ¡PATINAZO AL MURO!', 'STUN 1 SEGUNDO', 0.85, '#38bdf8');
+          }
+        }
+      }
+
       p.x = clamp(p.x, GAME_CONFIG.FIELD_LEFT + 5, GAME_CONFIG.FIELD_RIGHT - 5);
       p.y = clamp(p.y, GAME_CONFIG.FIELD_TOP + 5, GAME_CONFIG.FIELD_BOTTOM - 5);
 
