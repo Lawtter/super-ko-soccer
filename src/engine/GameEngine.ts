@@ -223,23 +223,43 @@ export class GameEngine {
     return null;
   }
 
-  /** Genera charcos grandes aleatorios en el escenario de Tormenta Eléctrica */
+  /** Genera charcos grandes interconectados que cubren ~70% de la cancha en Tormenta Eléctrica */
   private generateRandomPuddles(): RainPuddle[] {
     if (this.pitch.id !== 'storm') return [];
     const puddles: RainPuddle[] = [];
-    const midX = GAME_CONFIG.WORLD_W / 2;
-    const midY = GAME_CONFIG.WORLD_H / 2;
-    const count = 4;
-    let attempts = 0;
-    while (puddles.length < count && attempts < 120) {
-      attempts++;
-      const x = GAME_CONFIG.FIELD_LEFT + 105 + Math.random() * (GAME_CONFIG.FIELD_RIGHT - GAME_CONFIG.FIELD_LEFT - 210);
-      const y = GAME_CONFIG.FIELD_TOP + 30 + Math.random() * (GAME_CONFIG.FIELD_BOTTOM - GAME_CONFIG.FIELD_TOP - 60);
-      if (Math.hypot(x - midX, y - midY) < 46) continue;
-      if (puddles.some((p) => Math.hypot(p.x - x, p.y - y) < 92)) continue;
-      puddles.push({ x: Math.round(x), y: Math.round(y), r: 24 + Math.round(Math.random() * 5) });
+    // Distribuimos 11 charcos grandes en una cuadrícula orgánica para cubrir ~70% del campo
+    // dejando ~30% de "islas secas" donde los jugadores pueden correr a refugiarse!
+    const cols = 4;
+    const rows = 3;
+    const fieldW = GAME_CONFIG.FIELD_RIGHT - GAME_CONFIG.FIELD_LEFT;
+    const fieldH = GAME_CONFIG.FIELD_BOTTOM - GAME_CONFIG.FIELD_TOP;
+    // Dejamos 1 celda al azar más seca para variar dónde quedan las islas secas cada partido
+    const skipCell = Math.floor(Math.random() * (cols * rows));
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        if (r * cols + c === skipCell) continue;
+        const baseX = GAME_CONFIG.FIELD_LEFT + ((c + 0.5) / cols) * fieldW;
+        const baseY = GAME_CONFIG.FIELD_TOP + ((r + 0.5) / rows) * fieldH;
+        const jitterX = (Math.random() - 0.5) * 44;
+        const jitterY = (Math.random() - 0.5) * 26;
+        const x = clamp(Math.round(baseX + jitterX), GAME_CONFIG.FIELD_LEFT + 34, GAME_CONFIG.FIELD_RIGHT - 34);
+        const y = clamp(Math.round(baseY + jitterY), GAME_CONFIG.FIELD_TOP + 22, GAME_CONFIG.FIELD_BOTTOM - 22);
+        const radius = 56 + Math.round(Math.random() * 18); // r ~56..74 -> cubre ~70% de la cancha!
+        puddles.push({ x, y, r: radius });
+      }
     }
     return puddles;
+  }
+
+  private isOnWetPuddle(x: number, y: number): boolean {
+    for (const puddle of this.activePuddles) {
+      const dx = x - puddle.x;
+      const dy = (y - puddle.y) / 0.66;
+      if (Math.hypot(dx, dy) <= puddle.r + 3) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private createBall(): BallEntity {
@@ -593,7 +613,7 @@ export class GameEngine {
     this.updateCamera(dt);
   }
 
-  /** Rayos periódicos en charcos de Tormenta Eléctrica -> inmovilizan 3 segundos a quien esté en el charco! */
+  /** Rayos periódicos en Tormenta Eléctrica -> al caer, el agua conduce y electrocuta TODAS las zonas mojadas! */
   private updateStormLightning(dt: number): void {
     if (this.pitch.id !== 'storm' || this.activePuddles.length === 0) return;
 
@@ -601,47 +621,44 @@ export class GameEngine {
       this.lightningCooldown -= dt;
       if (this.lightningCooldown <= 0) {
         const idx = Math.floor(Math.random() * this.activePuddles.length);
-        this.stormLightning = { puddleIndex: idx, phase: 'warn', timer: 1.2 };
+        this.stormLightning = { puddleIndex: idx, phase: 'warn', timer: 1.45 };
+        this.showBanner('⛈️ ¡VIENE UN RAYO!', '¡SAL DEL AGUA O SALTA!', 1.15, '#38bdf8');
       }
       return;
     }
 
     this.stormLightning.timer -= dt;
     if (this.stormLightning.phase === 'warn' && this.stormLightning.timer <= 0) {
-      // ¡CAE EL RAYO SOBRE EL CHARCO!
+      // ¡CAE EL RAYO! Sonido de relámpago + conducción eléctrica por TODOS los charcos de la cancha!
       this.stormLightning.phase = 'strike';
-      this.stormLightning.timer = 0.55;
-      this.shakeTimer = Math.max(this.shakeTimer, 0.28);
-      audio.superShot();
+      this.stormLightning.timer = 0.65;
+      this.shakeTimer = Math.max(this.shakeTimer, 0.32);
+      audio.thunder();
 
-      const puddle = this.activePuddles[this.stormLightning.puddleIndex];
-      if (puddle) {
-        let hitSomeone = false;
-        for (const p of this.players) {
-          if (p.isKeeper || p.z > 6) continue;
-          const dx = p.x - puddle.x;
-          const dy = (p.y - puddle.y) / 0.66;
-          if (Math.hypot(dx, dy) <= puddle.r + 4) {
-            p.shockTimer = 3.0; // ¡Inmovilizado por el rayo durante 3 segundos!
-            p.state = 'hurt';
-            p.stateTimer = 3.0;
-            p.vx = 0;
-            p.vy = 0;
-            if (p.hasBall) {
-              p.hasBall = false;
-              this.ball.ownerId = null;
-              this.ball.vz = 75;
-            }
-            hitSomeone = true;
+      let hitSomeone = false;
+      for (const p of this.players) {
+        // Los arqueros están aislados; los jugadores que saltaron al aire (z > 4) se salvan!
+        if (p.isKeeper || p.z > 4) continue;
+        if (this.isOnWetPuddle(p.x, p.y)) {
+          p.shockTimer = 3.0; // ¡Electrocutado e inmovilizado 3 segundos por pisar agua mojada!
+          p.state = 'hurt';
+          p.stateTimer = 3.0;
+          p.vx = 0;
+          p.vy = 0;
+          if (p.hasBall) {
+            p.hasBall = false;
+            this.ball.ownerId = null;
+            this.ball.vz = 75;
           }
+          hitSomeone = true;
         }
-        if (hitSomeone) {
-          this.showBanner('⚡ ¡ELECTROCUTADO!', 'INMOVILIZADO 3 SEGUNDOS', 1.1, '#fde047');
-        }
+      }
+      if (hitSomeone) {
+        this.showBanner('⚡ ¡ELECTROCUTADOS!', 'EL AGUA CONDUJO EL RAYO (3s)', 1.2, '#fde047');
       }
     } else if (this.stormLightning.phase === 'strike' && this.stormLightning.timer <= 0) {
       this.stormLightning = null;
-      this.lightningCooldown = 8 + Math.random() * 5;
+      this.lightningCooldown = 8.5 + Math.random() * 5;
     }
   }
 

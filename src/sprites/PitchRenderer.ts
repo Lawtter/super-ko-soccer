@@ -119,40 +119,61 @@ export function drawPitch(
   ctx.arc(R - boxW + 14, midY, 26, Math.PI - Math.PI * 0.36, Math.PI + Math.PI * 0.36);
   ctx.stroke();
 
-  // Charcos grandes de lluvia en Tormenta Eléctrica (con aviso eléctrico y rayo!)
+  // Charcos grandes de lluvia (~70% de la cancha) en Tormenta Eléctrica — ¡TODO lo mojado conduce electricidad!
   if (activePuddles && activePuddles.length > 0) {
     const now = performance.now() / 1000;
+    const anyStriking = lightning?.phase === 'strike';
+    const anyWarning = lightning?.phase === 'warn';
+    const blinkOn = Math.floor(now * 16) % 2 === 0;
+
     activePuddles.forEach((puddle, idx) => {
       const px = Math.round(puddle.x - camX);
       const py = Math.round(puddle.y - camY);
       const isTargeted = lightning && lightning.puddleIndex === idx;
-      const isStriking = isTargeted && lightning.phase === 'strike';
-      const isWarning = isTargeted && lightning.phase === 'warn';
 
-      ctx.fillStyle = isStriking
-        ? 'rgba(250, 204, 21, 0.78)'
-        : isWarning && Math.floor(now * 16) % 2 === 0
-          ? 'rgba(56, 189, 248, 0.78)'
-          : 'rgba(14, 116, 144, 0.58)';
+      ctx.fillStyle = anyStriking
+        ? blinkOn
+          ? 'rgba(250, 204, 21, 0.72)'
+          : 'rgba(56, 189, 248, 0.76)'
+        : anyWarning && blinkOn
+          ? isTargeted
+            ? 'rgba(250, 204, 21, 0.55)'
+            : 'rgba(56, 189, 248, 0.58)'
+          : 'rgba(14, 116, 144, 0.48)';
       ctx.beginPath();
       ctx.ellipse(px, py, puddle.r, puddle.r * 0.66, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.strokeStyle = isStriking
+      ctx.strokeStyle = anyStriking
         ? '#ffffff'
-        : isWarning
-          ? '#fde047'
-          : 'rgba(186, 230, 253, 0.55)';
-      ctx.lineWidth = isTargeted ? 1.8 : 1;
+        : anyWarning
+          ? isTargeted
+            ? '#fde047'
+            : 'rgba(125, 211, 252, 0.75)'
+          : 'rgba(186, 230, 253, 0.42)';
+      ctx.lineWidth = anyStriking ? 1.8 : isTargeted && anyWarning ? 1.6 : 0.9;
       ctx.stroke();
 
-      // Ondas de lluvia en el agua
-      const rippleR = ((now * 14 + idx * 7) % (puddle.r * 0.75)) + 3;
-      ctx.strokeStyle = 'rgba(224, 242, 254, 0.4)';
-      ctx.lineWidth = 0.8;
-      ctx.beginPath();
-      ctx.ellipse(px, py, rippleR, rippleR * 0.6, 0, 0, Math.PI * 2);
-      ctx.stroke();
+      // Chisporroteo eléctrico corriendo por TODOS los charcos al caer el rayo!
+      if (anyStriking) {
+        ctx.strokeStyle = blinkOn ? '#fef08a' : '#e0f2fe';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        const a1 = now * 14 + idx * 2.1;
+        ctx.moveTo(px - puddle.r * 0.6, py + Math.sin(a1) * puddle.r * 0.25);
+        ctx.lineTo(px - puddle.r * 0.15, py - Math.cos(a1 * 1.4) * puddle.r * 0.3);
+        ctx.lineTo(px + puddle.r * 0.2, py + Math.sin(a1 * 1.7) * puddle.r * 0.28);
+        ctx.lineTo(px + puddle.r * 0.6, py - Math.cos(a1) * puddle.r * 0.2);
+        ctx.stroke();
+      } else {
+        // Ondas suaves de lluvia en el agua
+        const rippleR = ((now * 16 + idx * 9) % (puddle.r * 0.65)) + 4;
+        ctx.strokeStyle = 'rgba(224, 242, 254, 0.32)';
+        ctx.lineWidth = 0.8;
+        ctx.beginPath();
+        ctx.ellipse(px, py, rippleR, rippleR * 0.6, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
     });
   }
 
@@ -822,33 +843,81 @@ export function drawStormWeather(
   }
   ctx.stroke();
 
-  // Impacto de RAYO directo desde el cielo sobre el charco objetivo!
+  // Impacto animado de RAYO cayendo desde el cielo y electrocutando toda el agua!
   if (lightning && lightning.phase === 'strike') {
     const puddle = puddles[lightning.puddleIndex];
     if (puddle) {
       const tx = puddle.x - camX;
       const ty = puddle.y - camY;
-      // Destello breve en pantalla
-      ctx.fillStyle = 'rgba(254, 249, 195, 0.24)';
+      const elapsed = Math.max(0, 0.65 - lightning.timer);
+      // Descenso rápido del rayo en los primeros 0.11s y luego destello vibrante
+      const descent = Math.min(1, elapsed / 0.11);
+      const fade = Math.min(1, lightning.timer / 0.25);
+
+      // Destello atmosférico blanco-amarillo en toda la pantalla
+      ctx.fillStyle = `rgba(254, 249, 195, ${(0.34 * fade).toFixed(3)})`;
       ctx.fillRect(0, 0, GAME_CONFIG.CANVAS_W, GAME_CONFIG.VIEW_H);
 
-      // Rayo principal quebrado en zig-zag desde arriba hasta el charco
+      // Rayo principal cayendo en zig-zag con ramificaciones!
+      const jitter = Math.sin(now * 65) * 4;
+      const pts: Array<[number, number]> = [
+        [tx + 14 + jitter * 0.4, 0],
+        [tx - 10 - jitter, ty * 0.26],
+        [tx + 11 + jitter, ty * 0.52],
+        [tx - 7 - jitter * 0.6, ty * 0.76],
+        [tx, ty],
+      ];
+
       ctx.save();
+      ctx.globalAlpha = fade;
       ctx.shadowColor = '#38bdf8';
-      ctx.shadowBlur = 10;
+      ctx.shadowBlur = 12;
       ctx.strokeStyle = '#fef08a';
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 3.5;
       ctx.beginPath();
-      ctx.moveTo(tx + 12, 0);
-      ctx.lineTo(tx - 8, ty * 0.3);
-      ctx.lineTo(tx + 9, ty * 0.58);
-      ctx.lineTo(tx - 6, ty * 0.8);
-      ctx.lineTo(tx, ty);
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) {
+        const segEnd = i / (pts.length - 1);
+        const segStart = (i - 1) / (pts.length - 1);
+        if (descent >= segEnd) {
+          ctx.lineTo(pts[i][0], pts[i][1]);
+        } else if (descent > segStart) {
+          const t = (descent - segStart) / (segEnd - segStart);
+          ctx.lineTo(
+            pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * t,
+            pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * t
+          );
+          break;
+        }
+      }
       ctx.stroke();
 
+      // Núcleo blanco brillante del rayo
       ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 1.4;
+      ctx.lineWidth = 1.5;
       ctx.stroke();
+
+      // Ramificaciones secundarias al impactar
+      if (descent >= 0.7) {
+        ctx.strokeStyle = '#7dd3fc';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(pts[2][0], pts[2][1]);
+        ctx.lineTo(pts[2][0] + 18, pts[2][1] + 18);
+        ctx.moveTo(pts[1][0], pts[1][1]);
+        ctx.lineTo(pts[1][0] - 16, pts[1][1] + 16);
+        ctx.stroke();
+      }
+
+      // Onda expansiva eléctrica donde golpeó el agua
+      if (descent >= 0.95) {
+        const ringR = 10 + elapsed * 75;
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(tx, ty, ringR, ringR * 0.62, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
       ctx.restore();
     }
   }

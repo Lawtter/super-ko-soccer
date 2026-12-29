@@ -103,6 +103,44 @@ class RetroAudio {
     this.tone(urgent ? 880 : 620, urgent ? 920 : 620, 0.08, 'square', urgent ? 0.11 : 0.07);
   }
 
+  /** Sonido de relámpago + trueno retumbante para el escenario de Tormenta Eléctrica */
+  public thunder(): void {
+    const ctx = this.ensure();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // 1. Chispa / descarga eléctrica aguda inicial
+    this.tone(1450, 120, 0.16, 'sawtooth', 0.14, 0);
+    this.tone(920, 80, 0.2, 'square', 0.1, 0.05);
+
+    // 2. Trueno real con ruido blanco filtrado que retumba y se apaga
+    const dur = 0.95;
+    const bufSize = Math.floor(ctx.sampleRate * dur);
+    const buf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < bufSize; i++) {
+      data[i] = Math.random() * 2 - 1;
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = buf;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(1200, now);
+    filter.frequency.exponentialRampToValueAtTime(110, now + dur);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.28, now);
+    gain.gain.exponentialRampToValueAtTime(0.14, now + 0.18);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    noise.start(now);
+    noise.stop(now + dur + 0.02);
+  }
+
   public goal(): void {
     const notes = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5];
     const times = [0, 0.1, 0.2, 0.3, 0.45, 0.58];
