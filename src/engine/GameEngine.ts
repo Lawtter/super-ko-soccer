@@ -818,7 +818,11 @@ export class GameEngine {
       if (input.bJustPressed || input.aJustPressed) {
         const distToBall = Math.hypot(this.ball.x - cap.x, this.ball.y - cap.y);
         const canAerialShot =
-          cap.hasBall || (distToBall < 44 && Math.abs(this.ball.z - cap.z) < 42);
+          cap.hasBall ||
+          (!this.ball.superType &&
+            this.ball.pickupCooldown <= 0 &&
+            distToBall < 44 &&
+            Math.abs(this.ball.z - cap.z) < 42);
 
         if (canAerialShot) {
           const useSuper = this.canUseSuperShot(cap);
@@ -906,6 +910,8 @@ export class GameEngine {
     if (
       !cap.hasBall &&
       ballOwner === null &&
+      !this.ball.superType &&
+      this.ball.pickupCooldown <= 0 &&
       cap.koTimer <= 0 &&
       cap.z <= 0.5 &&
       cap.state !== 'slide' &&
@@ -2303,6 +2309,11 @@ export class GameEngine {
             this.showBanner('¡ATAJADA!', '', 0.55, '#38bdf8');
             audio.pass();
             break;
+          }
+
+          // Un Súper Tiro en vuelo NUNCA puede ser alterado ni detenido por el mismo equipo que lo pateó!
+          if (this.ball.superType && p.teamIndex === this.ball.lastTouchTeam) {
+            continue;
           }
 
           // Si es Súper Tiro de rival contra jugador de campo: ¡LOS LEVANTA (o CONGELA)! 3 jugadores lo detienen.
