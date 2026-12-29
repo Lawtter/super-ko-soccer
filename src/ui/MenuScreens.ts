@@ -1,4 +1,4 @@
-import { GAME_CONFIG, TACTICS, type TacticId } from '../config/gameConfig';
+import { DIFFICULTIES, GAME_CONFIG, TACTICS, type TacticId } from '../config/gameConfig';
 import { PITCHES } from '../data/pitches';
 import {
   buildPlayerCosmetics,
@@ -153,6 +153,7 @@ export function drawTitleScreen(ctx: CanvasRenderingContext2D, time: number): vo
 export interface SelectScreenState {
   mode: GameMode;
   division: GenderDivision;
+  difficultyIdx: number;
   userTeamIdx: number;
   cpuTeamIdx: number;
   pitchIdx: number;
@@ -177,19 +178,30 @@ export function drawSelectScreen(
   ctx.font = 'bold 8px monospace';
   ctx.fillText(`🪙${playerProfile.data.coins} 💎${playerProfile.data.diamonds}`, 14, 15);
 
-  // Botones de modo + División Masculino / Femenino
+  // Botones de modo + División Masculino / Femenino + Dificultad CPU
   const quickActive = sel.mode === 'quick';
-  drawPillBtn(ctx, 88, 4, 86, 16, '⚽ RÁPIDO', quickActive, '#2563eb');
-  drawPillBtn(ctx, 178, 4, 78, 16, '🏆 COPA', !quickActive, '#d97706');
+  const diff = DIFFICULTIES[sel.difficultyIdx] ?? DIFFICULTIES[1];
+  drawPillBtn(ctx, 82, 4, 68, 16, '⚽ RÁPIDO', quickActive, '#2563eb');
+  drawPillBtn(ctx, 154, 4, 62, 16, '🏆 COPA', !quickActive, '#d97706');
   drawPillBtn(
     ctx,
-    262,
+    220,
     4,
-    84,
+    64,
     16,
-    sel.division === 'female' ? '♀ FEMENINO' : '♂ MASCULINO',
+    sel.division === 'female' ? '♀ FEM' : '♂ MASC',
     true,
     sel.division === 'female' ? '#db2777' : '#0284c7'
+  );
+  drawPillBtn(
+    ctx,
+    288,
+    4,
+    78,
+    16,
+    sel.mode === 'cup' ? '📈 PROGRES.' : diff.label,
+    true,
+    sel.mode === 'cup' ? '#475569' : diff.color
   );
 
   const uTeam = TEAMS[sel.userTeamIdx];

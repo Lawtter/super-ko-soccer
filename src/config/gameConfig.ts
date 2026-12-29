@@ -81,3 +81,73 @@ export const TACTICS: TacticDef[] = [
     passRate: 0.78,
   },
 ];
+
+export type DifficultyId = 'easy' | 'normal' | 'hard' | 'legend';
+
+export interface DifficultyDef {
+  id: DifficultyId;
+  label: string;
+  color: string;
+  speedScale: number;
+  chasers: number;
+  thinkMin: number;
+  thinkRand: number;
+  pressAggression: number;
+  skillRate: number;
+  interceptSuper: boolean;
+}
+
+export const DIFFICULTIES: DifficultyDef[] = [
+  {
+    id: 'easy',
+    label: '🟢 FÁCIL',
+    color: '#22c55e',
+    speedScale: 0.84,
+    chasers: 1,
+    thinkMin: 0.72,
+    thinkRand: 0.45,
+    pressAggression: 0.35,
+    skillRate: 0.1,
+    interceptSuper: false,
+  },
+  {
+    id: 'normal',
+    label: '🟡 NORMAL',
+    color: '#eab308',
+    speedScale: 1.0,
+    chasers: 1,
+    thinkMin: 0.48,
+    thinkRand: 0.35,
+    pressAggression: 0.55,
+    skillRate: 0.28,
+    interceptSuper: false,
+  },
+  {
+    id: 'hard',
+    label: '🔴 DIFÍCIL',
+    color: '#ef4444',
+    speedScale: 1.12,
+    chasers: 2,
+    thinkMin: 0.3,
+    thinkRand: 0.22,
+    pressAggression: 0.76,
+    skillRate: 0.5,
+    interceptSuper: true,
+  },
+  {
+    id: 'legend',
+    label: '💀 LEYENDA',
+    color: '#a855f7',
+    speedScale: 1.22,
+    chasers: 2,
+    thinkMin: 0.2,
+    thinkRand: 0.16,
+    pressAggression: 0.9,
+    skillRate: 0.7,
+    interceptSuper: true,
+  },
+];
+
+export function getDifficultyById(id: DifficultyId): DifficultyDef {
+  return DIFFICULTIES.find((d) => d.id === id) ?? DIFFICULTIES[1];
+}

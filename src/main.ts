@@ -1,5 +1,5 @@
 import './styles.css';
-import { GAME_CONFIG, TACTICS } from './config/gameConfig';
+import { DIFFICULTIES, GAME_CONFIG, TACTICS, type DifficultyId } from './config/gameConfig';
 import { PITCHES } from './data/pitches';
 import { TEAMS } from './data/teams';
 import { audio } from './audio/RetroAudio';
@@ -38,6 +38,7 @@ let rewardGrantedForMatch = false;
 const selectState: SelectScreenState = {
   mode: 'quick',
   division: playerProfile.data.avatar.gender,
+  difficultyIdx: 1, // Normal por defecto
   userTeamIdx: 0,
   cpuTeamIdx: 3,
   pitchIdx: 0,
@@ -101,17 +102,20 @@ canvas.addEventListener('pointerdown', (e) => {
   }
 
   if (screen === 'select') {
-    // Selector de modo y División Masculino / Femenino arriba
+    // Selector de modo, División Masculino/Femenino y Dificultad CPU arriba
     if (cy <= 22) {
-      if (cx >= 86 && cx <= 174) {
+      if (cx >= 80 && cx <= 152) {
         selectState.mode = 'quick';
         audio.blip();
-      } else if (cx >= 176 && cx <= 256) {
+      } else if (cx >= 153 && cx <= 218) {
         selectState.mode = 'cup';
         audio.blip();
-      } else if (cx >= 260 && cx <= 348) {
+      } else if (cx >= 219 && cx <= 286) {
         selectState.division = selectState.division === 'male' ? 'female' : 'male';
         playerProfile.setAvatarGender(selectState.division);
+        audio.blip();
+      } else if (cx >= 287 && cx <= 370 && selectState.mode === 'quick') {
+        selectState.difficultyIdx = (selectState.difficultyIdx + 1) % DIFFICULTIES.length;
         audio.blip();
       }
       return;
@@ -175,17 +179,18 @@ function startSession(): void {
       opponents: others.slice(0, 3),
       pitches: [0, Math.random() < 0.5 ? 1 : 2, 3], // Césped -> Piedras/Hielo -> Arena!
     };
-    launchMatch(cupProgress.opponents[0], cupProgress.pitches[0], 1.0, CUP_ROUND_NAMES[0]);
+    launchMatch(cupProgress.opponents[0], cupProgress.pitches[0], 'normal', CUP_ROUND_NAMES[0]);
   } else {
     cupProgress = null;
-    launchMatch(selectState.cpuTeamIdx, selectState.pitchIdx, 1.0);
+    const diffId = (DIFFICULTIES[selectState.difficultyIdx] ?? DIFFICULTIES[1]).id;
+    launchMatch(selectState.cpuTeamIdx, selectState.pitchIdx, diffId);
   }
 }
 
 function launchMatch(
   cpuIdx: number,
   pitchIdx: number,
-  difficulty: number,
+  difficultyId: DifficultyId,
   cupLabel?: string
 ): void {
   audio.confirm();
@@ -195,7 +200,7 @@ function launchMatch(
   const pitch = PITCHES[pitchIdx] ?? PITCHES[0];
   lastReward = null;
   rewardGrantedForMatch = false;
-  engine = new GameEngine(uTeam, cTeam, tactic, pitch.id, difficulty, selectState.division);
+  engine = new GameEngine(uTeam, cTeam, tactic, pitch.id, difficultyId, selectState.division);
   if (cupLabel) {
     engine.banner = {
       text: `🏆 ${cupLabel}`,
@@ -212,11 +217,11 @@ function handlePostMatchContinue(): void {
   const won = engine.score[0] > engine.score[1];
   if (cupProgress && won && cupProgress.round < 2) {
     cupProgress.round = (cupProgress.round + 1) as 0 | 1 | 2;
-    const diff = cupProgress.round === 1 ? 1.12 : 1.24;
+    const diffId: DifficultyId = cupProgress.round === 1 ? 'hard' : 'legend';
     launchMatch(
       cupProgress.opponents[cupProgress.round],
       cupProgress.pitches[cupProgress.round],
-      diff,
+      diffId,
       CUP_ROUND_NAMES[cupProgress.round]
     );
   } else {

@@ -1,4 +1,11 @@
-import { GAME_CONFIG, TACTICS, type TacticId } from '../config/gameConfig';
+import {
+  GAME_CONFIG,
+  getDifficultyById,
+  TACTICS,
+  type DifficultyDef,
+  type DifficultyId,
+  type TacticId,
+} from '../config/gameConfig';
 import {
   buildPlayerCosmetics,
   SUPER_SHOT_NAMES,
@@ -106,7 +113,7 @@ export class GameEngine {
   private lightningCooldown = 8;
   public fieldTornado: FieldTornado | null = null;
   private tornadoSpawnTimer = 18;
-  public cpuDifficulty: number;
+  public difficulty: DifficultyDef;
   public division: GenderDivision;
   public tacticId: TacticId = 'balanced';
   public players: PlayerEntity[] = [];
@@ -141,7 +148,7 @@ export class GameEngine {
     cpuTeam: TeamDef,
     tactic: TacticId,
     pitchId: PitchId = 'grass',
-    cpuDifficulty = 1.0,
+    difficultyId: DifficultyId = 'normal',
     division: GenderDivision = 'male'
   ) {
     this.teams = [userTeam, cpuTeam];
@@ -151,7 +158,7 @@ export class GameEngine {
     this.activePuddles = this.generateRandomPuddles();
     this.lightningCooldown = 7 + Math.random() * 4;
     this.tornadoSpawnTimer = 16 + Math.random() * 10;
-    this.cpuDifficulty = cpuDifficulty;
+    this.difficulty = getDifficultyById(difficultyId);
     this.division = division;
     this.tacticId = tactic;
     this.ball = this.createBall();
@@ -272,9 +279,9 @@ export class GameEngine {
 
     ([0, 1] as const).forEach((teamIndex) => {
       const team = this.teams[teamIndex];
-      const diffBoost = teamIndex === 1 ? this.cpuDifficulty : 1.0;
-      const baseSpeed = (52 + team.stats.speed * 5) * this.pitch.speedScale * (teamIndex === 1 ? 0.92 + 0.08 * diffBoost : 1);
-      const basePower = (148 + team.stats.power * 12) * (teamIndex === 1 ? 0.95 + 0.05 * diffBoost : 1);
+      const diffBoost = teamIndex === 1 ? this.difficulty.speedScale : 1.0;
+      const baseSpeed = (52 + team.stats.speed * 5) * this.pitch.speedScale * diffBoost;
+      const basePower = (148 + team.stats.power * 12) * (teamIndex === 1 ? 0.92 + 0.08 * diffBoost : 1);
       const baseHp = 84 + team.stats.toughness * 8;
 
       formation.forEach((slot, idx) => {
@@ -1229,21 +1236,24 @@ export class GameEngine {
     const tactic = TACTICS.find((t) => t.id === this.tacticId) ?? TACTICS[1];
     const owner = this.getBallOwner();
 
-    // Elegir qué jugador de cada equipo persigue la pelota
+    // Elegir qué jugador(es) de cada equipo persiguen la pelota (en Difícil/Leyenda la CPU hace DOBLE MARCA!)
     const chaserIds = new Set<number>();
     ([0, 1] as const).forEach((teamIdx) => {
-      let best: PlayerEntity | null = null;
-      let bestD = Infinity;
-      for (const p of this.players) {
-        if (p.teamIndex !== teamIdx || p.isKeeper || p.koTimer > 0) continue;
-        if (teamIdx === 0 && p.isCaptain) continue;
-        const d = Math.hypot(p.x - this.ball.x, p.y - this.ball.y);
-        if (d < bestD) {
-          bestD = d;
-          best = p;
-        }
+      const maxChasers = teamIdx === 1 ? this.difficulty.chasers : 1;
+      const candidates = this.players
+        .filter((p) => {
+          if (p.teamIndex !== teamIdx || p.isKeeper || this.isIncapacitated(p)) return false;
+          if (teamIdx === 0 && p.isCaptain) return false;
+          return true;
+        })
+        .sort(
+          (a, b) =>
+            Math.hypot(a.x - this.ball.x, a.y - this.ball.y) -
+            Math.hypot(b.x - this.ball.x, b.y - this.ball.y)
+        );
+      for (let i = 0; i < Math.min(maxChasers, candidates.length); i++) {
+        chaserIds.add(candidates[i].id);
       }
-      if (best) chaserIds.add(best.id);
     });
 
     for (const p of this.players) {
@@ -1273,7 +1283,10 @@ export class GameEngine {
         this.steerTowards(p, targetX, targetY, p.speed * 0.78);
 
         if (p.aiThinkTimer <= 0) {
-          p.aiThinkTimer = 0.68 + Math.random() * 0.45;
+          p.aiThinkTimer =
+            p.teamIndex === 1
+              ? this.difficulty.thinkMin + Math.random() * this.difficulty.thinkRand
+              : 0.65 + Math.random() * 0.4;
           const distGoal = Math.abs(goalX - p.x);
 
           if (p.teamIndex === 0) {
@@ -1283,30 +1296,35 @@ export class GameEngine {
               this.shootBall(p, attackDir, 0, useSuper, false);
             } else if (Math.random() < tactic.passRate) {
               const cap = this.getUserCaptain();
-              if (cap.koTimer <= 0 && Math.hypot(cap.x - p.x, cap.y - p.y) < 195) {
+              if (!this.isIncapacitated(cap) && Math.hypot(cap.x - p.x, cap.y - p.y) < 195) {
                 const capInAttackBox = Math.abs(goalX - cap.x) < 250;
                 const wantHigh = capInAttackBox && Math.random() < 0.45;
                 this.passBallToTarget(p, cap, wantHigh);
               }
             }
           } else {
-            // CPU con balón: si tiene el Súper Tiro cargado y está en rango de ataque, ¡lo dispara DIRECTO AL ARCO!
-            if (this.canUseSuperShot(p) && distGoal < 245) {
-              const goalAim = (Math.random() - 0.5) * 0.4;
+            // CPU con balón: ¡Súper Tiro directo al arco, centros altos para cabezazo y tiki-taka rápido!
+            if (this.canUseSuperShot(p) && distGoal < 250) {
+              const goalAim = (Math.random() - 0.5) * 0.36;
               this.shootBall(p, attackDir, goalAim, true, false);
-            } else if (distGoal < 165) {
-              this.shootBall(p, attackDir, (Math.random() - 0.5) * 0.55, false, false);
-            } else if (Math.random() < 0.32) {
+            } else if (distGoal < 175) {
+              this.shootBall(p, attackDir, (Math.random() - 0.5) * 0.5, false, false);
+            } else {
               const mates = this.players.filter(
                 (m) =>
                   m.teamIndex === 1 &&
                   m.id !== p.id &&
                   !m.isKeeper &&
-                  m.koTimer <= 0 &&
-                  (attackDir === 1 ? m.x > p.x : m.x < p.x)
+                  !this.isIncapacitated(m) &&
+                  (attackDir === 1 ? m.x > p.x - 10 : m.x < p.x + 10)
               );
-              if (mates.length > 0) {
-                this.passBallToTarget(p, mates[Math.floor(Math.random() * mates.length)], false);
+              const dangerNearby = this.players.some(
+                (u) => u.teamIndex === 0 && !this.isIncapacitated(u) && Math.hypot(u.x - p.x, u.y - p.y) < 42
+              );
+              if (mates.length > 0 && (dangerNearby || Math.random() < 0.4 + this.difficulty.skillRate * 0.3)) {
+                const target = mates[Math.floor(Math.random() * mates.length)];
+                const isCross = Math.abs(goalX - target.x) < 185 && Math.random() < this.difficulty.skillRate;
+                this.passBallToTarget(p, target, isCross);
               }
             }
           }
@@ -1314,18 +1332,54 @@ export class GameEngine {
         continue;
       }
 
+      // ¡Defensa heroica contra tu Súper Tiro en Difícil/Leyenda: los defensas CPU se cruzan en la trayectoria!
+      if (
+        p.teamIndex === 1 &&
+        this.difficulty.interceptSuper &&
+        this.ball.superType &&
+        this.ball.lastTouchTeam === 0
+      ) {
+        const cpuGoalX = this.getDefendGoalX(1);
+        const betweenBallAndGoal =
+          (this.ball.x < p.x && p.x < cpuGoalX) || (cpuGoalX < p.x && p.x < this.ball.x);
+        if (betweenBallAndGoal && Math.abs(p.x - this.ball.x) < 180) {
+          this.steerTowards(p, p.x, this.ball.y, p.speed * 1.12);
+          continue;
+        }
+      }
+
+      // Si viene un balón alto cerca de un atacante CPU -> ¡salta a conectar CABEZAZO!
+      if (
+        p.teamIndex === 1 &&
+        this.ball.ownerId === null &&
+        this.ball.z > 12 &&
+        p.z <= 0.5 &&
+        Math.hypot(p.x - this.ball.x, p.y - this.ball.y) < 34 &&
+        Math.random() < this.difficulty.skillRate
+      ) {
+        p.vz = 195;
+        p.state = 'jump';
+        audio.jump();
+        continue;
+      }
+
       // Sin balón: presionar si es el perseguidor más cercano o recibió orden
       const isChaser = chaserIds.has(p.id) || p.orderType === 'press';
       if (isChaser && (!owner || owner.teamIndex !== p.teamIndex)) {
-        this.steerTowards(p, this.ball.x, this.ball.y, p.speed * 0.85);
+        this.steerTowards(p, this.ball.x, this.ball.y, p.speed * (p.teamIndex === 1 ? 0.96 : 0.88));
 
-        // Intentar barrida / embestida si está cerca del rival con balón
+        // Intentar barrida / agarrón / batidora si está cerca del rival con balón
         if (owner && owner.teamIndex !== p.teamIndex && p.aiThinkTimer <= 0) {
           const dOwner = Math.hypot(owner.x - p.x, owner.y - p.y);
-          const aggr = p.teamIndex === 0 ? tactic.pressAggression : 0.48;
-          if (dOwner < 32 && Math.random() < aggr) {
-            p.aiThinkTimer = 1.05;
-            if (dOwner > 18) {
+          const aggr = p.teamIndex === 0 ? tactic.pressAggression : this.difficulty.pressAggression;
+          if (dOwner < 36 && Math.random() < aggr) {
+            p.aiThinkTimer = p.teamIndex === 1 ? this.difficulty.thinkMin + 0.35 : 0.95;
+            if (p.teamIndex === 1 && dOwner < 28 && p.z <= 0.5 && Math.random() < this.difficulty.skillRate * 0.45) {
+              // ¡La CPU también salta y suelta Patada Batidora en Difícil/Leyenda!
+              p.vz = 165;
+              p.z = 8;
+              this.startHurricaneKick(p, owner.x - p.x, owner.y - p.y);
+            } else if (dOwner > 18) {
               this.startSlideTackle(p, owner.x - p.x, owner.y - p.y);
             } else {
               this.startShoulderTackle(p, owner.x - p.x, owner.y - p.y);
