@@ -638,8 +638,9 @@ export class GameEngine {
     }
   }
 
-  /** Tornado ambiental que cruza lentamente en horizontal o diagonal levantando a todos (excepto arqueros!) */
+  /** Tornado ambiental exclusivo de Tierra y Piedras: cruza lentamente levantando a todos (excepto arqueros!) */
   private updateFieldTornado(dt: number): void {
+    if (this.pitch.id !== 'rocks') return;
     if (!this.fieldTornado) {
       this.tornadoSpawnTimer -= dt;
       if (this.tornadoSpawnTimer <= 0) {
