@@ -1372,16 +1372,22 @@ export class GameEngine {
         }
       }
 
-      // Colisión de barrida / embestida / BATIDORA contra rivales (¡SIN FALTAS, pero AL ARQUERO NO SE LE TOCA!)
+      // Colisión de barrida / agarrón / BATIDORA contra jugadores (¡la batidora también le pega a aliados!)
       if (p.state === 'slide' || p.state === 'shoulder' || p.state === 'hurricane') {
-        const hitRadius = p.state === 'hurricane' ? 24 : 15;
-        const zTolerance = p.state === 'hurricane' ? 42 : 12;
+        const isHurricane = p.state === 'hurricane';
+        const hitRadius = isHurricane ? 24 : 15;
+        const zTolerance = isHurricane ? 42 : 12;
         for (const other of this.players) {
-          if (other.teamIndex === p.teamIndex || other.koTimer > 0 || other.flashTimer > 0) continue;
+          if (other.id === p.id || other.koTimer > 0 || other.flashTimer > 0) continue;
+          const isAlly = other.teamIndex === p.teamIndex;
+          // Solo la batidora tiene fuego amigo contra aliados
+          if (isAlly && !isHurricane) continue;
+
           const dist = Math.hypot(other.x - p.x, other.y - p.y);
           if (dist < hitRadius && Math.abs(other.z - p.z) < zTolerance) {
-            // ¡Protección del arquero: nadie le puede hacer falta -> quien lo toque SALE VOLANDO!
+            // ¡Protección del arquero rival: nadie le puede hacer falta -> quien lo toque SALE VOLANDO!
             if (other.isKeeper) {
+              if (isAlly) continue; // no golpear a tu propio arquero
               const repelX = p.x - other.x || this.getAttackDir(other.teamIndex);
               const repelY = p.y - other.y;
               p.vz = 185;
@@ -1391,11 +1397,15 @@ export class GameEngine {
               break;
             }
 
-            const dmg = p.state === 'hurricane' ? 48 : p.state === 'slide' ? 38 : 34;
+            // La batidora quita exactamente 1 raya (1/3 de la resistencia); barrida y agarrón mantienen su daño
+            const dmg = isHurricane
+              ? Math.ceil(other.maxHp / 3)
+              : p.state === 'slide'
+                ? 38
+                : 34;
             const knockX = other.x - p.x || p.facing;
             const knockY = other.y - p.y;
             p.tackleConnected = true;
-            // Guardar si tenía el balón ANTES de damagePlayer (porque si cae KO, damagePlayer lo soltaba)
             const victimHadBall = other.hasBall || this.ball.ownerId === other.id;
 
             // --- ¡AGARRÓN (shoulder): sujeta al rival para tirarlo hacia donde apuntes con las flechas! ---
@@ -1412,7 +1422,6 @@ export class GameEngine {
                 this.addSuperCharge(p.teamIndex, GAME_CONFIG.SUPER_GAIN_STEAL);
               }
               if (p.teamIndex === 0 && p.isCaptain) {
-                // El usuario tiene ~0.85s para apuntar con flechas y lanzarlo (o presionar B/A para lanzar ya!)
                 p.state = 'grabHold';
                 p.stateTimer = 0.85;
                 p.grabTargetId = other.id;
@@ -1425,7 +1434,6 @@ export class GameEngine {
                 audio.tackle();
                 break;
               } else {
-                // La IA lo lanza de inmediato hacia otro jugador rival si hay uno cerca
                 const targetAlly = this.players.find(
                   (a) => a.teamIndex === other.teamIndex && a.id !== other.id && !a.isKeeper && a.koTimer <= 0
                 );
@@ -1434,6 +1442,34 @@ export class GameEngine {
                 this.throwGrabbedPlayer(p, other, tx, ty);
                 break;
               }
+            }
+
+            if (isAlly) {
+              // Fuego amigo con la batidora: quita 1 raya y aturde/KO al aliado sin sumar SUPER ni KO a favor
+              other.hp -= dmg;
+              const len = Math.hypot(knockX, knockY) || 1;
+              other.flashTimer = 0.45;
+              this.shakeTimer = Math.max(this.shakeTimer, 0.12);
+              if (other.hp <= 0) {
+                other.hp = 0;
+                other.koTimer = GAME_CONFIG.KO_DURATION;
+                other.state = 'ko';
+                other.vz = 155;
+                other.vx = (knockX / len) * 120;
+                other.vy = (knockY / len) * 120;
+                audio.ko();
+              } else {
+                other.state = 'hurt';
+                other.stateTimer = 1.0;
+                other.vx = (knockX / len) * 85;
+                other.vy = (knockY / len) * 85;
+                audio.tackle();
+              }
+              if (victimHadBall) {
+                this.giveBallTo(p);
+              }
+              this.showBanner('¡CUIDADO CON TU ALIADO!', '', 0.65, '#fb923c');
+              continue;
             }
 
             this.damagePlayer(other, dmg, knockX, knockY, p.teamIndex);
