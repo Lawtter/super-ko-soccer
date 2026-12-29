@@ -1717,9 +1717,28 @@ export class GameEngine {
         continue;
       }
 
-      // Si está siendo agarrado, su posición la controla el que lo sujeta
+      // Si el jugador tenía a alguien agarrado pero ya no está en grabHold (por rayo, KO, golpe, etc.), soltar referencia
+      if (p.grabTargetId !== null && p.state !== 'grabHold') {
+        p.grabTargetId = null;
+      }
+
+      // Si está siendo agarrado, comprobar que quien lo sujeta siga activo en grabHold; si fue interrumpido, liberar!
       if (p.state === 'grabbed') {
-        continue;
+        const holder = this.players.find(
+          (h) => h.state === 'grabHold' && h.grabTargetId === p.id && !this.isIncapacitated(h)
+        );
+        if (holder) {
+          continue;
+        }
+        p.stateTimer = 0;
+        p.z = 0;
+        p.vz = 0;
+        if (p.hp <= 0) {
+          p.koTimer = GAME_CONFIG.KO_DURATION;
+          p.state = 'ko';
+        } else {
+          p.state = 'idle';
+        }
       }
 
       // Si está volando LANZADO por un agarrón -> ¡puede chocar con sus propios compañeros (BOLICHE)!
