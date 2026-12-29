@@ -758,7 +758,7 @@ export class GameEngine {
       const capInPit = cap.z <= 2 && this.getSandPitAt(cap.x, cap.y) !== null;
       if (input.aJustPressed) {
         if (capInPit) {
-          this.showBanner('🏜️ ¡ATASCADO EN BACHE!', 'USA PASE ALTO (C) O SALTA', 0.9, '#facc15');
+          this.showBanner('🏜️ ¡ATASCADO EN BACHE!', 'PASE ALTO (C), PATEA (B) O SALTA', 0.9, '#facc15');
           audio.wallBounce();
         } else {
           this.passBall(cap, input.dx, input.dy, false);
@@ -769,7 +769,8 @@ export class GameEngine {
         this.showBanner(capInPit ? '¡PASE ALTO DEL BACHE!' : '¡CENTRO ALTO!', '', 0.65, '#facc15');
       } else if (input.bJustPressed) {
         const useSuper = this.canUseSuperShot(cap);
-        this.shootBall(cap, input.dx, input.dy, useSuper, false);
+        // Patear con B desde un bache también eleva el balón para sacarlo limpio!
+        this.shootBall(cap, input.dx, input.dy, useSuper, capInPit);
       }
       return;
     }
