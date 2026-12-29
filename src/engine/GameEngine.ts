@@ -7,7 +7,7 @@ import {
   type SuperShotType,
   type TeamDef,
 } from '../data/teams';
-import { getPitchById, type PitchDef, type PitchId, type PitchRock } from '../data/pitches';
+import { getPitchById, type PitchDef, type PitchId, type PitchRock, type SandPit } from '../data/pitches';
 import { playerProfile } from '../state/PlayerProfile';
 import type { RenderablePlayer } from '../sprites/LayeredPlayer';
 import type { BallRenderState } from '../sprites/PitchRenderer';
@@ -91,6 +91,7 @@ export class GameEngine {
   public teams: [TeamDef, TeamDef];
   public pitch: PitchDef;
   public activeRocks: PitchRock[] = [];
+  public activeSandPits: SandPit[] = [];
   public fieldTornado: FieldTornado | null = null;
   private tornadoSpawnTimer = 18;
   public cpuDifficulty: number;
@@ -134,6 +135,7 @@ export class GameEngine {
     this.teams = [userTeam, cpuTeam];
     this.pitch = getPitchById(pitchId);
     this.activeRocks = this.generateRandomRocks();
+    this.activeSandPits = this.generateRandomSandPits();
     this.tornadoSpawnTimer = 16 + Math.random() * 10;
     this.cpuDifficulty = cpuDifficulty;
     this.division = division;
@@ -170,6 +172,34 @@ export class GameEngine {
       rocks.push({ x: Math.round(x), y: Math.round(y), r: 6 + Math.round(Math.random() * 2) });
     }
     return rocks;
+  }
+
+  /** Genera baches de arena profunda aleatorios en la pista de Arena Playa */
+  private generateRandomSandPits(): SandPit[] {
+    if (this.pitch.id !== 'sand') return [];
+    const pits: SandPit[] = [];
+    const midX = GAME_CONFIG.WORLD_W / 2;
+    const midY = GAME_CONFIG.WORLD_H / 2;
+    const count = 4;
+    let attempts = 0;
+    while (pits.length < count && attempts < 120) {
+      attempts++;
+      const x = GAME_CONFIG.FIELD_LEFT + 110 + Math.random() * (GAME_CONFIG.FIELD_RIGHT - GAME_CONFIG.FIELD_LEFT - 220);
+      const y = GAME_CONFIG.FIELD_TOP + 30 + Math.random() * (GAME_CONFIG.FIELD_BOTTOM - GAME_CONFIG.FIELD_TOP - 60);
+      if (Math.hypot(x - midX, y - midY) < 55) continue;
+      if (pits.some((p) => Math.hypot(p.x - x, p.y - y) < 88)) continue;
+      pits.push({ x: Math.round(x), y: Math.round(y), r: 20 + Math.round(Math.random() * 4) });
+    }
+    return pits;
+  }
+
+  private getSandPitAt(x: number, y: number): SandPit | null {
+    for (const pit of this.activeSandPits) {
+      const dx = x - pit.x;
+      const dy = (y - pit.y) / 0.68;
+      if (Math.hypot(dx, dy) < pit.r) return pit;
+    }
+    return null;
   }
 
   private createBall(): BallEntity {
@@ -640,14 +670,26 @@ export class GameEngine {
     }
 
     if (cap.koTimer <= 0 && cap.frozenTimer <= 0 && cap.state !== 'slide' && cap.state !== 'shoulder' && cap.state !== 'hurricane') {
-      // El jugador con el balón corre más lento (0.78x) que los jugadores sin balón!
-      const moveSpeed = cap.hasBall ? cap.speed * 0.78 : cap.speed;
+      const inSandPit = cap.z <= 2 && this.getSandPitAt(cap.x, cap.y) !== null;
+      // El jugador con el balón corre más lento (0.78x); dentro de un bache de arena casi no puede caminar (¡debe saltar!)
+      const moveSpeed = inSandPit
+        ? cap.speed * 0.14
+        : cap.hasBall
+          ? cap.speed * 0.78
+          : cap.speed;
       const targetVx = input.dx * moveSpeed;
       const targetVy = input.dy * moveSpeed;
-      // Física de tracción de la cancha (en Hielo patina suavemente!)
-      const tr = this.pitch.traction;
-      cap.vx += (targetVx - cap.vx) * tr;
-      cap.vy += (targetVy - cap.vy) * tr;
+      // Física de tracción: en Hielo (traction = 0.045) patina y derrapa suavemente!
+      const isIce = this.pitch.id === 'ice';
+      const hasStickInput = Math.hypot(input.dx, input.dy) > 0.1;
+      if (isIce && !hasStickInput) {
+        cap.vx *= 0.968;
+        cap.vy *= 0.968;
+      } else {
+        const tr = isIce ? Math.min(1, dt * 3.2) : this.pitch.traction;
+        cap.vx += (targetVx - cap.vx) * tr;
+        cap.vy += (targetVy - cap.vy) * tr;
+      }
       if (Math.abs(input.dx) > 0.1) {
         cap.facing = input.dx > 0 ? 1 : -1;
       }
@@ -713,12 +755,18 @@ export class GameEngine {
 
     // --- SI EL CAPITÁN TIENE EL BALÓN ---
     if (cap.hasBall && cap.koTimer <= 0) {
+      const capInPit = cap.z <= 2 && this.getSandPitAt(cap.x, cap.y) !== null;
       if (input.aJustPressed) {
-        this.passBall(cap, input.dx, input.dy, false);
+        if (capInPit) {
+          this.showBanner('🏜️ ¡ATASCADO EN BACHE!', 'USA PASE ALTO (C) O SALTA', 0.9, '#facc15');
+          audio.wallBounce();
+        } else {
+          this.passBall(cap, input.dx, input.dy, false);
+        }
       } else if (input.jumpJustPressed) {
-        // Botón C con balón -> PASE ALTO / CENTRO BOMBEADO para chilena!
+        // Botón C con balón -> PASE ALTO / CENTRO BOMBEADO (¡también saca el balón de un bache de arena!)
         this.passBall(cap, input.dx, input.dy, true);
-        this.showBanner('¡CENTRO ALTO!', '', 0.65, '#facc15');
+        this.showBanner(capInPit ? '¡PASE ALTO DEL BACHE!' : '¡CENTRO ALTO!', '', 0.65, '#facc15');
       } else if (input.bJustPressed) {
         const useSuper = this.canUseSuperShot(cap);
         this.shootBall(cap, input.dx, input.dy, useSuper, false);
@@ -1305,13 +1353,49 @@ export class GameEngine {
     const dx = tx - p.x;
     const dy = ty - p.y;
     const dist = Math.hypot(dx, dy);
-    if (dist < 4) {
-      p.vx = 0;
-      p.vy = 0;
+    const inPit = p.z <= 2 && !p.isKeeper && this.getSandPitAt(p.x, p.y) !== null;
+    if (inPit) {
+      // IA atascada en bache de arena: salta automáticamente para salir (o hace pase alto si tiene balón!)
+      p.vx *= 0.6;
+      p.vy *= 0.6;
+      if (p.hasBall && p.aiThinkTimer <= 0) {
+        p.aiThinkTimer = 0.6;
+        const mates = this.players.filter(
+          (m) => m.teamIndex === p.teamIndex && m.id !== p.id && !m.isKeeper && !this.isIncapacitated(m)
+        );
+        if (mates.length > 0) {
+          this.passBallToTarget(p, mates[0], true);
+        }
+      } else if (p.z <= 0.5 && Math.random() < 0.04) {
+        p.vz = 195;
+        p.state = 'jump';
+        const len = Math.max(1, dist);
+        p.vx = (dx / len) * speed;
+        p.vy = (dy / len) * speed;
+      }
       return;
     }
-    p.vx = (dx / dist) * speed;
-    p.vy = (dy / dist) * speed;
+
+    if (dist < 4) {
+      if (this.pitch.id === 'ice') {
+        p.vx *= 0.965;
+        p.vy *= 0.965;
+      } else {
+        p.vx = 0;
+        p.vy = 0;
+      }
+      return;
+    }
+    const desiredVx = (dx / dist) * speed;
+    const desiredVy = (dy / dist) * speed;
+    if (this.pitch.id === 'ice') {
+      // También la IA patina y derrapa en la Pista de Hielo!
+      p.vx += (desiredVx - p.vx) * 0.055;
+      p.vy += (desiredVy - p.vy) * 0.055;
+    } else {
+      p.vx = desiredVx;
+      p.vy = desiredVy;
+    }
     if (Math.abs(dx) > 2) p.facing = dx > 0 ? 1 : -1;
   }
 
@@ -1515,9 +1599,23 @@ export class GameEngine {
         }
       }
 
-      // Integrar posición
+      // Integrar posición (si está en el suelo dentro de un bache de arena, NO puede salir caminando -> solo saltando!)
+      const prevPit = p.z <= 2 && !p.isKeeper ? this.getSandPitAt(p.x, p.y) : null;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
+      if (prevPit && p.z <= 2) {
+        const dx = p.x - prevPit.x;
+        const dy = (p.y - prevPit.y) / 0.68;
+        const d = Math.hypot(dx, dy);
+        if (d > prevPit.r - 3) {
+          const clampR = prevPit.r - 3;
+          p.x = prevPit.x + (dx / d) * clampR;
+          p.y = prevPit.y + (dy / d) * clampR * 0.68;
+          if (p.isCaptain && p.isUserTeam && !this.banner) {
+            this.showBanner('🏜️ ¡BACHE DE ARENA!', 'SALTA (C / A+B) PARA SALIR', 0.85, '#facc15');
+          }
+        }
+      }
 
       // Límites cerrados de la cancha indoor (nadie sale de los muros)
       p.x = clamp(p.x, GAME_CONFIG.FIELD_LEFT + 5, GAME_CONFIG.FIELD_RIGHT - 5);
@@ -1842,6 +1940,11 @@ export class GameEngine {
       }
       this.ball.vx *= this.pitch.ballFriction;
       this.ball.vy *= this.pitch.ballFriction;
+      // Si el balón rueda a ras de piso dentro de un bache de arena, se frena fuerte (solo sale con pase alto!)
+      if (this.ball.z <= 3 && !this.ball.superType && this.getSandPitAt(this.ball.x, this.ball.y)) {
+        this.ball.vx *= 0.82;
+        this.ball.vy *= 0.82;
+      }
       if (Math.hypot(this.ball.vx, this.ball.vy) < 40) {
         this.ball.superType = null;
         this.ball.trail = [];

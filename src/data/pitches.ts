@@ -6,6 +6,12 @@ export interface PitchRock {
   r: number;
 }
 
+export interface SandPit {
+  x: number;
+  y: number;
+  r: number;
+}
+
 export interface PitchDef {
   id: PitchId;
   name: string;
@@ -64,28 +70,28 @@ export const PITCHES: PitchDef[] = [
     id: 'ice',
     name: 'PISTA DE HIELO',
     emoji: '❄️',
-    desc: 'Los jugadores patinan y el balón resbala rápido',
+    desc: 'Resbalas al frenar y girar; el balón patina rápido',
     stripeLight: '#bae6fd',
     stripeDark: '#93c5fd',
     lineColor: '#ffffff',
     wallTrim: '#38bdf8',
-    speedScale: 1.04,
-    traction: 0.14,
-    ballFriction: 0.992,
+    speedScale: 1.05,
+    traction: 0.045,
+    ballFriction: 0.994,
     rocks: [],
   },
   {
     id: 'sand',
     name: 'ARENA PLAYA',
     emoji: '🏜️',
-    desc: 'Terreno pesado: corres más lento y el balón frena rápido',
+    desc: 'Corres más lento y hay baches de arena (sal saltando)',
     stripeLight: '#f3d08b',
     stripeDark: '#e4be73',
     lineColor: '#fffbeb',
     wallTrim: '#ef4444',
-    speedScale: 0.84,
-    traction: 0.9,
-    ballFriction: 0.945,
+    speedScale: 0.72,
+    traction: 0.85,
+    ballFriction: 0.935,
     rocks: [],
   },
 ];

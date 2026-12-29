@@ -369,7 +369,8 @@ function render(): void {
       activeEngine.netRippleLeft,
       activeEngine.netRippleRight,
       activeEngine.pitch,
-      activeEngine.activeRocks
+      activeEngine.activeRocks,
+      activeEngine.activeSandPits
     );
 
     type DrawItem = { y: number; draw: () => void };

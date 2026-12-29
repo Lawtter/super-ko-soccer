@@ -1,6 +1,6 @@
 import { GAME_CONFIG } from '../config/gameConfig';
 import type { SuperShotType } from '../data/teams';
-import { PITCHES, type PitchDef, type PitchRock } from '../data/pitches';
+import { PITCHES, type PitchDef, type PitchRock, type SandPit } from '../data/pitches';
 
 export interface TornadoRenderState {
   x: number;
@@ -25,7 +25,8 @@ export function drawPitch(
   netRippleLeft: number,
   netRippleRight: number,
   pitch: PitchDef = PITCHES[0],
-  activeRocks?: PitchRock[]
+  activeRocks?: PitchRock[],
+  activeSandPits?: SandPit[]
 ): void {
   const {
     FIELD_LEFT,
@@ -109,6 +110,30 @@ export function drawPitch(
   ctx.beginPath();
   ctx.arc(R - boxW + 14, midY, 26, Math.PI - Math.PI * 0.36, Math.PI + Math.PI * 0.36);
   ctx.stroke();
+
+  // Baches de arena profunda en la pista de Arena Playa (solo se sale saltando o con pase alto!)
+  if (activeSandPits && activeSandPits.length > 0) {
+    for (const pit of activeSandPits) {
+      const px = Math.round(pit.x - camX);
+      const py = Math.round(pit.y - camY);
+      // Borde exterior hundido
+      ctx.fillStyle = '#c9974c';
+      ctx.beginPath();
+      ctx.ellipse(px, py, pit.r, pit.r * 0.68, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Centro más oscuro (arena blanda / bache)
+      ctx.fillStyle = '#a87632';
+      ctx.beginPath();
+      ctx.ellipse(px, py + 1, pit.r * 0.72, pit.r * 0.48, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Anillo concéntrico sutil
+      ctx.strokeStyle = 'rgba(255, 247, 214, 0.45)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.ellipse(px, py, pit.r * 0.88, pit.r * 0.58, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
 
   // Piedras físicas en cancha de Tierra y Piedras (ubicadas aleatoriamente cada partido!)
   const rocksToDraw = activeRocks ?? pitch.rocks;
