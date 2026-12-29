@@ -801,7 +801,7 @@ export class GameEngine {
 
     // --- SALTO CON 2 BOTONES (A + B juntos): ¡Salta incluso CON el balón para hacer Chilena / Súper Tiro! ---
     if (input.abJustPressed && cap.koTimer <= 0 && cap.z <= 0.5 && cap.state !== 'slide') {
-      cap.vz = 205;
+      cap.vz = GAME_CONFIG.PLAYER_JUMP_BALL_VEL;
       cap.state = 'jump';
       audio.jump();
       return;
@@ -896,7 +896,7 @@ export class GameEngine {
 
     // --- SALTO (Botón C / Espacio) cuando NO tienes balón -> para conectar chilenas y cabezazos ---
     if (input.jumpJustPressed && cap.koTimer <= 0 && cap.z <= 0.5 && cap.state !== 'slide') {
-      cap.vz = 195;
+      cap.vz = GAME_CONFIG.PLAYER_JUMP_VEL;
       cap.state = 'jump';
       audio.jump();
       return;
@@ -1357,7 +1357,7 @@ export class GameEngine {
         Math.hypot(p.x - this.ball.x, p.y - this.ball.y) < 34 &&
         Math.random() < this.difficulty.skillRate
       ) {
-        p.vz = 195;
+        p.vz = GAME_CONFIG.PLAYER_JUMP_VEL;
         p.state = 'jump';
         audio.jump();
         continue;
@@ -1376,8 +1376,8 @@ export class GameEngine {
             p.aiThinkTimer = p.teamIndex === 1 ? this.difficulty.thinkMin + 0.35 : 0.95;
             if (p.teamIndex === 1 && dOwner < 28 && p.z <= 0.5 && Math.random() < this.difficulty.skillRate * 0.45) {
               // ¡La CPU también salta y suelta Patada Batidora en Difícil/Leyenda!
-              p.vz = 165;
-              p.z = 8;
+              p.vz = GAME_CONFIG.PLAYER_JUMP_VEL;
+              p.z = 10;
               this.startHurricaneKick(p, owner.x - p.x, owner.y - p.y);
             } else if (dOwner > 18) {
               this.startSlideTackle(p, owner.x - p.x, owner.y - p.y);
@@ -1517,7 +1517,7 @@ export class GameEngine {
           this.passBallToTarget(p, mates[0], true);
         }
       } else if (p.z <= 0.5 && Math.random() < 0.04) {
-        p.vz = 195;
+        p.vz = GAME_CONFIG.PLAYER_JUMP_VEL;
         p.state = 'jump';
         const len = Math.max(1, dist);
         p.vx = (dx / len) * speed;
@@ -1745,12 +1745,22 @@ export class GameEngine {
         }
       }
 
-      // Física vertical (salto — durante la batidora se sostiene en el aire a la altura exacta!)
+      // Física vertical (salto realista a media altura + sostenido en la cima; batidora se mantiene fija!)
       if (p.state === 'hurricane' && p.stateTimer > 0) {
         p.vz = 0;
       } else if (p.z > 0 || p.vz > 0) {
+        const isActiveJump =
+          p.state === 'jump' ||
+          p.state === 'bicycle' ||
+          p.state === 'header' ||
+          p.state === 'volley' ||
+          p.state === 'hurricane';
+        let g = isActiveJump ? GAME_CONFIG.PLAYER_JUMP_GRAVITY : GAME_CONFIG.GRAVITY;
+        if (isActiveJump && Math.abs(p.vz) < GAME_CONFIG.PLAYER_JUMP_APEX_THRESHOLD) {
+          g *= GAME_CONFIG.PLAYER_JUMP_APEX_MULT;
+        }
         p.z += p.vz * dt;
-        p.vz -= GAME_CONFIG.GRAVITY * dt;
+        p.vz -= g * dt;
         if (p.z <= 0) {
           p.z = 0;
           p.vz = 0;
