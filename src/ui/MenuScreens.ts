@@ -1,6 +1,12 @@
 import { GAME_CONFIG, TACTICS, type TacticId } from '../config/gameConfig';
 import { PITCHES } from '../data/pitches';
-import { buildPlayerCosmetics, SUPER_SHOT_NAMES, TEAMS, type TeamDef } from '../data/teams';
+import {
+  buildPlayerCosmetics,
+  SUPER_SHOT_NAMES,
+  TEAMS,
+  type GenderDivision,
+  type TeamDef,
+} from '../data/teams';
 import { drawLayeredPlayer } from '../sprites/LayeredPlayer';
 import { playerProfile, type MatchRewardBreakdown } from '../state/PlayerProfile';
 import { drawMiniFlag } from './HudRenderer';
@@ -37,12 +43,12 @@ export function drawTitleScreen(ctx: CanvasRenderingContext2D, time: number): vo
     ctx.fillRect(sx, sy, 2, 2);
   }
 
-  // Monedas y Copas ganadas arriba izquierda
+  // Monedas, Diamantes y Copas ganadas arriba izquierda
   ctx.textAlign = 'left';
   ctx.fillStyle = '#fde047';
   ctx.font = 'bold 8px monospace';
   ctx.fillText(
-    `🪙 ${playerProfile.data.coins}   🏆 COPAS: ${playerProfile.data.stats.cupsWon}`,
+    `🪙 ${playerProfile.data.coins}   💎 ${playerProfile.data.diamonds}   🔥 ${playerProfile.data.winStreak % 5}/5   🏆 ${playerProfile.data.stats.cupsWon}`,
     10,
     14
   );
@@ -146,6 +152,7 @@ export function drawTitleScreen(ctx: CanvasRenderingContext2D, time: number): vo
 
 export interface SelectScreenState {
   mode: GameMode;
+  division: GenderDivision;
   userTeamIdx: number;
   cpuTeamIdx: number;
   pitchIdx: number;
@@ -164,16 +171,26 @@ export function drawSelectScreen(
   ctx.fillStyle = '#0b1320';
   ctx.fillRect(0, 0, W, H);
 
-  // Encabezado con monedas y selector de Modo
+  // Encabezado con monedas, diamantes, modo y división Masculino/Femenino!
   ctx.textAlign = 'left';
   ctx.fillStyle = '#fde047';
-  ctx.font = 'bold 8.5px monospace';
-  ctx.fillText(`🪙 ${playerProfile.data.coins}  🏆 ${playerProfile.data.stats.cupsWon}`, 16, 15);
+  ctx.font = 'bold 8px monospace';
+  ctx.fillText(`🪙${playerProfile.data.coins} 💎${playerProfile.data.diamonds}`, 14, 15);
 
-  // Botones de modo (Partido Rápido vs Modo Copa)
+  // Botones de modo + División Masculino / Femenino
   const quickActive = sel.mode === 'quick';
-  drawPillBtn(ctx, 134, 4, 108, 16, '⚽ PARTIDO RÁPIDO', quickActive, '#2563eb');
-  drawPillBtn(ctx, 248, 4, 106, 16, '🏆 MODO COPA', !quickActive, '#d97706');
+  drawPillBtn(ctx, 88, 4, 86, 16, '⚽ RÁPIDO', quickActive, '#2563eb');
+  drawPillBtn(ctx, 178, 4, 78, 16, '🏆 COPA', !quickActive, '#d97706');
+  drawPillBtn(
+    ctx,
+    262,
+    4,
+    84,
+    16,
+    sel.division === 'female' ? '♀ FEMENINO' : '♂ MASCULINO',
+    true,
+    sel.division === 'female' ? '#db2777' : '#0284c7'
+  );
 
   const uTeam = TEAMS[sel.userTeamIdx];
   const cTeam = TEAMS[sel.cpuTeamIdx];
@@ -181,9 +198,9 @@ export function drawSelectScreen(
   const tactic = TACTICS[sel.tacticIdx];
 
   const cardW = 188;
-  drawTeamCard(ctx, 18, 25, cardW, 112, 'TU EQUIPO (TOCA)', uTeam, sel.cursorRow === 0, time, true);
+  drawTeamCard(ctx, 18, 25, cardW, 112, 'TU EQUIPO (TOCA)', uTeam, sel.cursorRow === 0, time, true, sel.division);
   if (sel.mode === 'quick') {
-    drawTeamCard(ctx, W - 18 - cardW, 25, cardW, 112, 'RIVAL CPU (TOCA)', cTeam, sel.cursorRow === 1, time, false);
+    drawTeamCard(ctx, W - 18 - cardW, 25, cardW, 112, 'RIVAL CPU (TOCA)', cTeam, sel.cursorRow === 1, time, false, sel.division);
   } else {
     drawCupInfoCard(ctx, W - 18 - cardW, 25, cardW, 112);
   }
@@ -306,9 +323,9 @@ function drawCupInfoCard(
   ctx.fillStyle = '#1e293b';
   ctx.fillRect(x + 10, y + 82, w - 20, 22);
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#4ade80';
+  ctx.fillStyle = '#38bdf8';
   ctx.font = 'bold 8.5px monospace';
-  ctx.fillText('PREMIO CAMPEÓN: +250 🪙', x + w / 2, y + 96);
+  ctx.fillText('PREMIO CAMPEÓN: +5 💎', x + w / 2, y + 96);
 }
 
 function drawTeamCard(
@@ -321,7 +338,8 @@ function drawTeamCard(
   team: TeamDef,
   selected: boolean,
   time: number,
-  isUser: boolean
+  isUser: boolean,
+  division: GenderDivision
 ): void {
   ctx.fillStyle = '#111827';
   ctx.fillRect(x, y, w, h);
@@ -340,7 +358,7 @@ function drawTeamCard(
   ctx.font = 'bold 11px monospace';
   ctx.fillText(`◀ ${team.name} ▶`, x + 30, y + 26);
 
-  const baseCosmetics = buildPlayerCosmetics(team, 5, false, true);
+  const baseCosmetics = buildPlayerCosmetics(team, 5, false, true, division);
   const previewCosmetics = isUser
     ? playerProfile.applyToCaptainCosmetics(baseCosmetics)
     : baseCosmetics;
@@ -503,13 +521,17 @@ export function drawOverlayModal(
 
     if (reward) {
       ctx.fillStyle = '#1e293b';
-      ctx.fillRect(x + 18, y + 79, bw - 36, 36);
+      ctx.fillRect(x + 16, y + 79, bw - 32, 38);
       ctx.fillStyle = '#fde047';
       ctx.font = 'bold 10px monospace';
-      ctx.fillText(`+🪙 ${reward.total} MONEDAS GANADAS`, W / 2, y + 95);
-      ctx.fillStyle = '#94a3b8';
+      const diamondText = reward.totalDiamonds > 0 ? `   +💎 ${reward.totalDiamonds}` : '';
+      ctx.fillText(`+🪙 ${reward.totalCoins} MONEDAS${diamondText}`, W / 2, y + 95);
+      ctx.fillStyle = reward.streakDiamonds > 0 ? '#38bdf8' : '#94a3b8';
       ctx.font = '7.5px monospace';
-      const detail = `Goles:+${reward.goalsCoins}  KOs:+${reward.koCoins}  Partido:+${reward.winCoins}${reward.cupBonus ? `  Copa:+${reward.cupBonus}` : ''}`;
+      const detail =
+        reward.streakDiamonds > 0
+          ? `🔥 ¡5 VICTORIAS SEGUIDAS! (+3 💎 DIAMANTES)`
+          : `Partido:+${reward.matchCoins}🪙  Bono:+${reward.bonusCoins}🪙  Racha: ${reward.winStreak % 5}/5`;
       ctx.fillText(detail, W / 2, y + 109);
     }
 

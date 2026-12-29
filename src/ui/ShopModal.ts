@@ -1,12 +1,19 @@
-import { SHOP_CATALOG, type ShopCategory, type ShopItem } from '../data/shopCatalog';
+import {
+  AVATAR_HAIR_COLORS,
+  AVATAR_SKIN_TONES,
+  SHOP_CATALOG,
+  type ShopCategory,
+  type ShopItem,
+} from '../data/shopCatalog';
 import { buildPlayerCosmetics, TEAMS, type PlayerCosmetics } from '../data/teams';
 import { drawLayeredPlayer } from '../sprites/LayeredPlayer';
 import { playerProfile } from '../state/PlayerProfile';
 import { audio } from '../audio/RetroAudio';
 
 const CATEGORY_TABS: Array<{ id: ShopCategory; label: string }> = [
-  { id: 'skin', label: '✨ Skins' },
-  { id: 'hair', label: '💇 Cortes' },
+  { id: 'skin', label: '✨ Tamaño/HD' },
+  { id: 'hair', label: '💇 Peinados' },
+  { id: 'beard', label: '🧔 Barbas' },
   { id: 'accessory', label: '🎩 Accesorios' },
   { id: 'kit', label: '👕 Uniformes' },
   { id: 'supershot', label: '⚡ Súper Tiros' },
@@ -15,8 +22,11 @@ const CATEGORY_TABS: Array<{ id: ShopCategory; label: string }> = [
 export class ShopModal {
   private overlay: HTMLDivElement;
   private coinsEl: HTMLSpanElement;
+  private diamondsEl: HTMLSpanElement;
+  private streakEl: HTMLSpanElement;
   private tabsEl: HTMLDivElement;
   private gridEl: HTMLDivElement;
+  private avatarControlsEl: HTMLDivElement;
   private previewCanvas: HTMLCanvasElement;
   private previewCtx: CanvasRenderingContext2D;
   private previewNameEl: HTMLDivElement;
@@ -37,20 +47,23 @@ export class ShopModal {
     this.overlay.innerHTML = `
       <div class="shop-panel">
         <div class="shop-header">
-          <div class="shop-title">🛒 TIENDA &amp; VESTUARIO <span>· LAW GAMES</span></div>
+          <div class="shop-title">🎨 AVATAR MAKER &amp; TIENDA <span>· LAW GAMES</span></div>
           <div class="shop-header-right">
+            <span class="streak-pill" title="Gana 5 partidos seguidos para recibir +3 diamantes">🔥 <span id="shop-streak">0</span>/5</span>
             <span class="coin-pill">🪙 <span id="shop-coins">0</span></span>
+            <span class="diamond-pill">💎 <span id="shop-diamonds">0</span></span>
             <button type="button" class="shop-close" id="shop-close-btn">✕ Cerrar</button>
           </div>
         </div>
         <div class="shop-tabs" id="shop-tabs"></div>
         <div class="shop-body">
           <div class="shop-preview-col">
-            <canvas id="shop-preview-canvas" width="240" height="240"></canvas>
+            <canvas id="shop-preview-canvas" width="220" height="220"></canvas>
             <div class="preview-info">
-              <div class="preview-name" id="shop-preview-name">Tu Capitán</div>
-              <div class="preview-desc" id="shop-preview-desc">Selecciona una prenda para previsualizar</div>
+              <div class="preview-name" id="shop-preview-name">Tu Avatar</div>
+              <div class="preview-desc" id="shop-preview-desc">Personaliza piel, pelo, accesorios y súper tiro</div>
             </div>
+            <div class="avatar-quick-controls" id="avatar-quick-controls"></div>
             <div class="shop-feedback" id="shop-feedback"></div>
           </div>
           <div class="shop-grid" id="shop-grid"></div>
@@ -60,8 +73,11 @@ export class ShopModal {
     document.body.appendChild(this.overlay);
 
     this.coinsEl = this.overlay.querySelector('#shop-coins')!;
+    this.diamondsEl = this.overlay.querySelector('#shop-diamonds')!;
+    this.streakEl = this.overlay.querySelector('#shop-streak')!;
     this.tabsEl = this.overlay.querySelector('#shop-tabs')!;
     this.gridEl = this.overlay.querySelector('#shop-grid')!;
+    this.avatarControlsEl = this.overlay.querySelector('#avatar-quick-controls')!;
     this.previewCanvas = this.overlay.querySelector('#shop-preview-canvas')!;
     this.previewCtx = this.previewCanvas.getContext('2d')!;
     this.previewNameEl = this.overlay.querySelector('#shop-preview-name')!;
@@ -120,14 +136,94 @@ export class ShopModal {
     });
   }
 
+  private renderAvatarQuickControls(): void {
+    const av = playerProfile.data.avatar;
+    this.avatarControlsEl.innerHTML = '';
+
+    // 1) Género del avatar
+    const gRow = document.createElement('div');
+    gRow.className = 'av-row';
+    gRow.innerHTML = `<span class="av-label">Estilo:</span>`;
+    (['male', 'female'] as const).forEach((g) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = `av-chip${av.gender === g ? ' active' : ''}`;
+      b.textContent = g === 'male' ? '♂ Masc' : '♀ Fem';
+      b.addEventListener('click', () => {
+        playerProfile.setAvatarGender(g);
+        audio.blip();
+        this.refresh();
+      });
+      gRow.appendChild(b);
+    });
+    this.avatarControlsEl.appendChild(gRow);
+
+    // 2) Tonos de piel (gratis)
+    const sRow = document.createElement('div');
+    sRow.className = 'av-row';
+    sRow.innerHTML = `<span class="av-label">Piel:</span>`;
+    AVATAR_SKIN_TONES.forEach((st) => {
+      const sw = document.createElement('button');
+      sw.type = 'button';
+      sw.title = st.name;
+      sw.className = `swatch${av.skinColor === st.color ? ' active' : ''}`;
+      sw.style.background = st.color;
+      sw.addEventListener('click', () => {
+        playerProfile.setAvatarSkinColor(st.color);
+        audio.blip();
+        this.refresh();
+      });
+      sRow.appendChild(sw);
+    });
+    this.avatarControlsEl.appendChild(sRow);
+
+    // 3) Color de pelo (naturales gratis, fantasía con monedas o diamantes)
+    const hRow = document.createElement('div');
+    hRow.className = 'av-row';
+    hRow.innerHTML = `<span class="av-label">Pelo:</span>`;
+    AVATAR_HAIR_COLORS.forEach((hc) => {
+      const owned = playerProfile.data.ownedHairColors.includes(hc.id) || hc.price === 0;
+      const sw = document.createElement('button');
+      sw.type = 'button';
+      const priceHint = owned ? 'Gratis / Tuyo' : `${hc.price} ${hc.currency === 'diamonds' ? '💎' : '🪙'}`;
+      sw.title = `${hc.name} (${priceHint})`;
+      sw.className = `swatch${av.hairColorId === hc.id ? ' active' : ''}${!owned ? ' locked' : ''}`;
+      sw.style.background = hc.color;
+      if (!owned) sw.textContent = hc.currency === 'diamonds' ? '💎' : '🪙';
+      sw.addEventListener('click', () => {
+        const res = playerProfile.buyOrEquipHairColor(hc.id);
+        if (res === 'bought') {
+          this.feedbackEl.textContent = `¡Color ${hc.name} desbloqueado!`;
+          this.feedbackEl.className = 'shop-feedback ok';
+          audio.goal();
+        } else if (res === 'equipped') {
+          audio.blip();
+        } else {
+          const unit = hc.currency === 'diamonds' ? '💎 diamantes' : '🪙 monedas';
+          this.feedbackEl.textContent = `Necesitas ${hc.price} ${unit} para ${hc.name}.`;
+          this.feedbackEl.className = 'shop-feedback warn';
+          audio.tackle();
+        }
+        this.refresh();
+      });
+      hRow.appendChild(sw);
+    });
+    this.avatarControlsEl.appendChild(hRow);
+  }
+
   private refresh(): void {
     this.coinsEl.textContent = String(playerProfile.data.coins);
+    this.diamondsEl.textContent = String(playerProfile.data.diamonds);
+    this.streakEl.textContent = String(playerProfile.data.winStreak % 5);
+    this.renderAvatarQuickControls();
+
     const items = SHOP_CATALOG.filter((i) => i.category === this.activeCategory);
 
     this.gridEl.innerHTML = '';
     items.forEach((item) => {
       const owned = playerProfile.isOwned(item.id);
       const equipped = playerProfile.isEquipped(item);
+      const isDiamond = item.currency === 'diamonds';
 
       const card = document.createElement('button');
       card.type = 'button';
@@ -137,7 +233,17 @@ export class ShopModal {
         ? '✓ EQUIPADO'
         : owned
           ? 'EQUIPAR'
-          : `🪙 ${item.price}`;
+          : isDiamond
+            ? `💎 ${item.price}`
+            : `🪙 ${item.price}`;
+
+      const actionCls = equipped
+        ? 'is-equipped'
+        : owned
+          ? 'is-owned'
+          : isDiamond
+            ? 'is-diamond'
+            : 'is-buy';
 
       card.innerHTML = `
         <div class="item-top">
@@ -146,7 +252,7 @@ export class ShopModal {
         </div>
         <div class="item-name">${item.name}</div>
         <div class="item-desc">${item.desc}</div>
-        <div class="item-action ${equipped ? 'is-equipped' : owned ? 'is-owned' : 'is-buy'}">${actionLabel}</div>
+        <div class="item-action ${actionCls}">${actionLabel}</div>
       `;
 
       card.addEventListener('mouseenter', () => {
@@ -169,7 +275,11 @@ export class ShopModal {
           this.feedbackEl.className = 'shop-feedback ok';
           audio.confirm();
         } else {
-          this.feedbackEl.textContent = `Te faltan ${item.price - playerProfile.data.coins} monedas. ¡Juega partidos para ganar más!`;
+          if (isDiamond) {
+            this.feedbackEl.textContent = `Te faltan ${item.price - playerProfile.data.diamonds} 💎. ¡Gana 5 partidos seguidos (+3 💎) o la Copa (+5 💎)!`;
+          } else {
+            this.feedbackEl.textContent = `Te faltan ${item.price - playerProfile.data.coins} 🪙. ¡Juega partidos (+5 🪙 c/u)!`;
+          }
           this.feedbackEl.className = 'shop-feedback warn';
           audio.tackle();
         }
@@ -182,14 +292,14 @@ export class ShopModal {
 
   private getPreviewCosmetics(): PlayerCosmetics {
     const team = TEAMS[this.currentTeamIdx] ?? TEAMS[0];
-    const base = buildPlayerCosmetics(team, 5, false, true);
+    const base = buildPlayerCosmetics(team, 5, false, true, playerProfile.data.avatar.gender);
     const applied = playerProfile.applyToCaptainCosmetics(base);
 
     const h = this.hoveredItem;
     if (h) {
       if (h.skinStyle) applied.skinStyle = h.skinStyle;
       if (h.hairStyle) applied.hairStyle = h.hairStyle;
-      if (h.beard) applied.beard = h.beard;
+      if (h.beard !== undefined) applied.beard = h.beard;
       if (h.accessory) {
         applied.accessory = h.accessory;
         if (h.accessoryColor) applied.accessoryColor = h.accessoryColor;
@@ -220,25 +330,24 @@ export class ShopModal {
 
   private renderPreview(): void {
     const ctx = this.previewCtx;
-    ctx.clearRect(0, 0, 240, 240);
+    ctx.clearRect(0, 0, 220, 220);
 
-    // Fondo estadio/vestuario con piso verde
     ctx.fillStyle = '#0b1320';
-    ctx.fillRect(0, 0, 240, 240);
+    ctx.fillRect(0, 0, 220, 220);
     ctx.fillStyle = '#1ca62c';
-    ctx.fillRect(0, 165, 240, 75);
+    ctx.fillRect(0, 150, 220, 70);
     ctx.fillStyle = '#24c436';
-    ctx.fillRect(0, 185, 240, 28);
+    ctx.fillRect(0, 168, 220, 24);
 
     const cosmetics = this.getPreviewCosmetics();
     ctx.save();
-    ctx.scale(4.5, 4.5);
+    ctx.scale(4.2, 4.2);
     ctx.imageSmoothingEnabled = cosmetics.skinStyle === 'hd' || cosmetics.skinStyle === 'hd_legend';
     drawLayeredPlayer(
       ctx,
       {
-        x: 27,
-        y: 44,
+        x: 26,
+        y: 42,
         z: 0,
         facing: 1,
         state: 'run',

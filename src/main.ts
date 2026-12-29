@@ -37,6 +37,7 @@ let rewardGrantedForMatch = false;
 
 const selectState: SelectScreenState = {
   mode: 'quick',
+  division: playerProfile.data.avatar.gender,
   userTeamIdx: 0,
   cpuTeamIdx: 3,
   pitchIdx: 0,
@@ -87,13 +88,17 @@ canvas.addEventListener('pointerdown', (e) => {
   }
 
   if (screen === 'select') {
-    // Selector de modo arriba
+    // Selector de modo y División Masculino / Femenino arriba
     if (cy <= 22) {
-      if (cx >= 130 && cx <= 244) {
+      if (cx >= 86 && cx <= 174) {
         selectState.mode = 'quick';
         audio.blip();
-      } else if (cx >= 246 && cx <= 360) {
+      } else if (cx >= 176 && cx <= 256) {
         selectState.mode = 'cup';
+        audio.blip();
+      } else if (cx >= 260 && cx <= 348) {
+        selectState.division = selectState.division === 'male' ? 'female' : 'male';
+        playerProfile.setAvatarGender(selectState.division);
         audio.blip();
       }
       return;
@@ -177,7 +182,7 @@ function launchMatch(
   const pitch = PITCHES[pitchIdx] ?? PITCHES[0];
   lastReward = null;
   rewardGrantedForMatch = false;
-  engine = new GameEngine(uTeam, cTeam, tactic, pitch.id, difficulty);
+  engine = new GameEngine(uTeam, cTeam, tactic, pitch.id, difficulty, selectState.division);
   if (cupLabel) {
     engine.banner = {
       text: `🏆 ${cupLabel}`,

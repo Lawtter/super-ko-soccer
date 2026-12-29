@@ -1,12 +1,26 @@
-import { SHOP_CATALOG, type ShopCategory, type ShopItem } from '../data/shopCatalog';
-import type { PlayerCosmetics, SuperShotType } from '../data/teams';
+import {
+  AVATAR_HAIR_COLORS,
+  AVATAR_SKIN_TONES,
+  SHOP_CATALOG,
+  type ShopCategory,
+  type ShopItem,
+} from '../data/shopCatalog';
+import type { GenderDivision, PlayerCosmetics, SuperShotType } from '../data/teams';
 
-const STORAGE_KEY = 'super_ko_soccer_profile_v1';
+const STORAGE_KEY = 'super_ko_soccer_profile_v2';
 
 export interface PlayerProfileData {
   coins: number;
+  diamonds: number;
+  winStreak: number; // Cada 5 victorias seguidas -> +3 diamantes!
   ownedIds: string[];
+  ownedHairColors: string[];
   equipped: Record<ShopCategory, string>;
+  avatar: {
+    gender: GenderDivision;
+    skinColor: string;
+    hairColorId: string;
+  };
   stats: {
     matchesPlayed: number;
     matchesWon: number;
@@ -17,22 +31,40 @@ export interface PlayerProfileData {
 }
 
 export interface MatchRewardBreakdown {
-  goalsCoins: number;
-  koCoins: number;
-  winCoins: number;
-  cupBonus: number;
-  total: number;
+  matchCoins: number;
+  bonusCoins: number;
+  totalCoins: number;
+  streakDiamonds: number;
+  cupDiamonds: number;
+  totalDiamonds: number;
+  winStreak: number;
 }
 
 const DEFAULT_PROFILE: PlayerProfileData = {
-  coins: 180, // Monedas de bienvenida para probar la Tienda desde el primer minuto!
-  ownedIds: ['skin_8bit', 'hair_default', 'acc_default', 'kit_default', 'shot_default'],
+  coins: 20, // Monedas de bienvenida (ej. alcanza para Tiro Tiburón = 10 🪙 + peinado/accesorio!)
+  diamonds: 4, // 4 diamantes de bienvenida para probar artículos VIP
+  winStreak: 0,
+  ownedIds: [
+    'skin_8bit',
+    'hair_default',
+    'beard_none',
+    'acc_default',
+    'kit_default',
+    'shot_default',
+  ],
+  ownedHairColors: ['hc_black', 'hc_brown', 'hc_blonde'],
   equipped: {
     skin: 'skin_8bit',
     hair: 'hair_default',
+    beard: 'beard_none',
     accessory: 'acc_default',
     kit: 'kit_default',
     supershot: 'shot_default',
+  },
+  avatar: {
+    gender: 'male',
+    skinColor: AVATAR_SKIN_TONES[2].color,
+    hairColorId: 'hc_black',
   },
   stats: {
     matchesPlayed: 0,
@@ -57,10 +89,16 @@ class PlayerProfileStore {
       const parsed = JSON.parse(raw) as Partial<PlayerProfileData>;
       return {
         coins: typeof parsed.coins === 'number' ? parsed.coins : DEFAULT_PROFILE.coins,
+        diamonds: typeof parsed.diamonds === 'number' ? parsed.diamonds : DEFAULT_PROFILE.diamonds,
+        winStreak: typeof parsed.winStreak === 'number' ? parsed.winStreak : 0,
         ownedIds: Array.isArray(parsed.ownedIds)
           ? Array.from(new Set([...DEFAULT_PROFILE.ownedIds, ...parsed.ownedIds]))
           : [...DEFAULT_PROFILE.ownedIds],
+        ownedHairColors: Array.isArray(parsed.ownedHairColors)
+          ? Array.from(new Set([...DEFAULT_PROFILE.ownedHairColors, ...parsed.ownedHairColors]))
+          : [...DEFAULT_PROFILE.ownedHairColors],
         equipped: { ...DEFAULT_PROFILE.equipped, ...(parsed.equipped ?? {}) },
+        avatar: { ...DEFAULT_PROFILE.avatar, ...(parsed.avatar ?? {}) },
         stats: { ...DEFAULT_PROFILE.stats, ...(parsed.stats ?? {}) },
       };
     } catch {
@@ -72,7 +110,7 @@ class PlayerProfileStore {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(this.data));
     } catch {
-      // Ignore storage quota errors
+      // ignore storage errors
     }
   }
 
@@ -84,16 +122,53 @@ class PlayerProfileStore {
     return this.data.equipped[item.category] === item.id;
   }
 
+  public setAvatarGender(gender: GenderDivision): void {
+    this.data.avatar.gender = gender;
+    if (gender === 'female') {
+      this.data.equipped.beard = 'beard_none';
+    }
+    this.save();
+  }
+
+  public setAvatarSkinColor(color: string): void {
+    this.data.avatar.skinColor = color;
+    this.save();
+  }
+
+  public buyOrEquipHairColor(colorId: string): 'equipped' | 'bought' | 'insufficient' {
+    const def = AVATAR_HAIR_COLORS.find((c) => c.id === colorId);
+    if (!def) return 'insufficient';
+    if (this.data.ownedHairColors.includes(colorId) || def.price === 0) {
+      this.data.avatar.hairColorId = colorId;
+      this.save();
+      return 'equipped';
+    }
+    if (def.currency === 'diamonds') {
+      if (this.data.diamonds < def.price) return 'insufficient';
+      this.data.diamonds -= def.price;
+    } else {
+      if (this.data.coins < def.price) return 'insufficient';
+      this.data.coins -= def.price;
+    }
+    this.data.ownedHairColors.push(colorId);
+    this.data.avatar.hairColorId = colorId;
+    this.save();
+    return 'bought';
+  }
+
   public buyOrEquip(item: ShopItem): 'equipped' | 'bought' | 'insufficient' {
     if (this.isOwned(item.id)) {
       this.data.equipped[item.category] = item.id;
       this.save();
       return 'equipped';
     }
-    if (this.data.coins < item.price) {
-      return 'insufficient';
+    if (item.currency === 'diamonds') {
+      if (this.data.diamonds < item.price) return 'insufficient';
+      this.data.diamonds -= item.price;
+    } else {
+      if (this.data.coins < item.price) return 'insufficient';
+      this.data.coins -= item.price;
     }
-    this.data.coins -= item.price;
     this.data.ownedIds.push(item.id);
     this.data.equipped[item.category] = item.id;
     this.save();
@@ -105,16 +180,25 @@ class PlayerProfileStore {
     return SHOP_CATALOG.find((i) => i.id === id);
   }
 
-  /** Aplica todas las prendas y el Skin 2D HD comprados al Capitán del usuario */
+  /** Aplica todas las opciones del Avatar Maker y prendas compradas al Capitán del usuario */
   public applyToCaptainCosmetics(base: PlayerCosmetics): PlayerCosmetics {
     const out: PlayerCosmetics = { ...base };
+    out.gender = this.data.avatar.gender;
+    out.skin = this.data.avatar.skinColor;
+
+    const hairColorDef = AVATAR_HAIR_COLORS.find((c) => c.id === this.data.avatar.hairColorId);
+    if (hairColorDef) out.hairColor = hairColorDef.color;
 
     const skinItem = this.getEquippedItem('skin');
     if (skinItem?.skinStyle) out.skinStyle = skinItem.skinStyle;
 
     const hairItem = this.getEquippedItem('hair');
     if (hairItem?.hairStyle) out.hairStyle = hairItem.hairStyle;
-    if (hairItem?.beard) out.beard = hairItem.beard;
+
+    const beardItem = this.getEquippedItem('beard');
+    if (beardItem?.beard !== undefined) {
+      out.beard = out.gender === 'female' ? 'none' : beardItem.beard;
+    }
 
     const accItem = this.getEquippedItem('accessory');
     if (accItem?.accessory) {
@@ -139,19 +223,37 @@ class PlayerProfileStore {
     return shotItem?.superShot ?? null;
   }
 
+  /**
+   * Economía estilo Valery:
+   * - +5 monedas base por partido + bono por victoria/goles
+   * - Racha de 5 victorias seguidas = +3 diamantes!
+   * - Campeón de la Copa = +5 diamantes!
+   */
   public grantMatchRewards(
     goals: number,
     kos: number,
     won: boolean,
     wonCup: boolean
   ): MatchRewardBreakdown {
-    const goalsCoins = goals * 15;
-    const koCoins = Math.min(20, kos) * 4;
-    const winCoins = won ? 60 : 20; // incluso perdiendo ganas 20 monedas por jugar!
-    const cupBonus = wonCup ? 250 : 0;
-    const total = goalsCoins + koCoins + winCoins + cupBonus;
+    const matchCoins = 5;
+    const bonusCoins = (won ? 3 : 0) + Math.min(5, goals);
+    const totalCoins = matchCoins + bonusCoins;
 
-    this.data.coins += total;
+    let streakDiamonds = 0;
+    if (won) {
+      this.data.winStreak += 1;
+      if (this.data.winStreak % 5 === 0) {
+        streakDiamonds = 3;
+      }
+    } else {
+      this.data.winStreak = 0;
+    }
+
+    const cupDiamonds = wonCup ? 5 : 0;
+    const totalDiamonds = streakDiamonds + cupDiamonds;
+
+    this.data.coins += totalCoins;
+    this.data.diamonds += totalDiamonds;
     this.data.stats.matchesPlayed += 1;
     if (won) this.data.stats.matchesWon += 1;
     if (wonCup) this.data.stats.cupsWon += 1;
@@ -159,7 +261,15 @@ class PlayerProfileStore {
     this.data.stats.totalKOs += kos;
     this.save();
 
-    return { goalsCoins, koCoins, winCoins, cupBonus, total };
+    return {
+      matchCoins,
+      bonusCoins,
+      totalCoins,
+      streakDiamonds,
+      cupDiamonds,
+      totalDiamonds,
+      winStreak: this.data.winStreak,
+    };
   }
 }
 

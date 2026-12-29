@@ -187,6 +187,13 @@ function drawCloseUpPortrait(
     } else if (c.hairStyle === 'quiff') {
       ctx.fillRect(-13, -25, 26, 7);
       ctx.fillRect(-4, -30, 15, 6);
+    } else if (c.hairStyle === 'long' || c.hairStyle === 'braids' || c.hairStyle === 'pigtails') {
+      ctx.fillRect(-15, -26, 30, 9);
+      ctx.fillRect(-18, -18, 6, 22);
+      ctx.fillRect(12, -18, 6, 22);
+    } else if (c.hairStyle === 'bun') {
+      ctx.fillRect(-14, -26, 28, 8);
+      ctx.fillRect(-8, -33, 16, 8);
     } else if (c.hairStyle === 'mullet' || c.hairStyle === 'ponytail') {
       ctx.fillRect(-14, -26, 28, 8);
       ctx.fillRect(-17, -18, 5, 18);
@@ -202,7 +209,7 @@ function drawCloseUpPortrait(
     }
   }
 
-  // Accesorio real del jugador (banda, gorra o gafas!)
+  // Accesorio real del jugador (banda, gorra, corona, moño o gafas!)
   if (c.accessory === 'headband') {
     ctx.fillStyle = c.accessoryColor;
     ctx.fillRect(-13, -19, 26, 4);
@@ -210,6 +217,18 @@ function drawCloseUpPortrait(
     ctx.fillStyle = c.accessoryColor;
     ctx.fillRect(-14, -25, 28, 6);
     ctx.fillRect(4, -21, 14, 3);
+  } else if (c.accessory === 'crown') {
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(-10, -29, 20, 6);
+    ctx.fillRect(-10, -33, 4, 4);
+    ctx.fillRect(-2, -34, 4, 5);
+    ctx.fillRect(6, -33, 4, 4);
+  } else if (c.accessory === 'bow') {
+    ctx.fillStyle = c.accessoryColor || '#f472b6';
+    ctx.fillRect(-10, -29, 8, 5);
+    ctx.fillRect(2, -29, 8, 5);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(-2, -28, 4, 3);
   }
 
   // Ojos intensos estilo anime/arcade

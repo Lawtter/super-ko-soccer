@@ -10,7 +10,9 @@ export type SuperShotType =
   | 'rubik'
   | 'tornado';
 
-export type HeadAccessory = 'none' | 'headband' | 'cap' | 'shades';
+export type HeadAccessory = 'none' | 'headband' | 'cap' | 'shades' | 'crown' | 'bow';
+
+export type GenderDivision = 'male' | 'female';
 
 export type HairStyle =
   | 'spiky'
@@ -23,7 +25,11 @@ export type HairStyle =
   | 'receding'
   | 'dreads'
   | 'quiff'
-  | 'sidepart';
+  | 'sidepart'
+  | 'long'
+  | 'bun'
+  | 'pigtails'
+  | 'braids';
 
 export type BeardStyle = 'none' | 'stubble' | 'goatee' | 'full';
 
@@ -31,9 +37,10 @@ export type SkinStyle = '8bit' | 'hd' | 'hd_legend';
 
 /**
  * Capas cosméticas de un jugador.
- * Base directa de la Tienda de Prendas (Fase 2/3).
+ * Base directa del Avatar Maker y la Tienda de Prendas.
  */
 export interface PlayerCosmetics {
+  gender: GenderDivision;
   skin: string;
   hairColor: string;
   hairStyle: HairStyle;
@@ -289,13 +296,16 @@ const TEAM_BEARDS: Record<string, BeardStyle[]> = {
   italia: ['stubble', 'none', 'goatee', 'full', 'stubble', 'stubble'],
 };
 
+const FEMALE_HAIRSTYLES: HairStyle[] = ['ponytail', 'long', 'bun', 'pigtails', 'braids', 'ponytail'];
+
 export function buildPlayerCosmetics(
   team: TeamDef,
   slotIndex: number,
   isKeeper: boolean,
-  isCaptain: boolean
+  isCaptain: boolean,
+  division: GenderDivision = 'male'
 ): PlayerCosmetics {
-  const teamStyles = TEAM_HAIRSTYLES[team.id] ?? [
+  const maleStyles = TEAM_HAIRSTYLES[team.id] ?? [
     'bald',
     'afro',
     'receding',
@@ -304,17 +314,21 @@ export function buildPlayerCosmetics(
     'spiky',
   ];
   const teamBeards = TEAM_BEARDS[team.id] ?? ['full', 'none', 'goatee', 'stubble', 'none', 'none'];
+  const isFemale = division === 'female';
   return {
+    gender: division,
     skin: team.kit.skins[slotIndex % team.kit.skins.length],
     hairColor: team.kit.hairColors[slotIndex % team.kit.hairColors.length],
-    hairStyle: teamStyles[slotIndex % teamStyles.length],
-    beard: teamBeards[slotIndex % teamBeards.length],
+    hairStyle: isFemale
+      ? FEMALE_HAIRSTYLES[slotIndex % FEMALE_HAIRSTYLES.length]
+      : maleStyles[slotIndex % maleStyles.length],
+    beard: isFemale ? 'none' : teamBeards[slotIndex % teamBeards.length],
     jerseyPrimary: isKeeper ? team.kit.gkJersey : team.kit.jerseyPrimary,
     jerseyAccent: team.kit.jerseyAccent,
     shortsColor: isKeeper ? team.kit.gkShorts : team.kit.shortsColor,
     socksColor: team.kit.socksColor,
     bootsColor: team.kit.bootsColor,
-    accessory: isCaptain ? team.kit.captainAccessory : 'none',
+    accessory: isCaptain ? (isFemale ? 'bow' : team.kit.captainAccessory) : 'none',
     accessoryColor: team.kit.captainAccessoryColor,
     skinStyle: '8bit',
   };

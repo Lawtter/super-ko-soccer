@@ -2,6 +2,7 @@ import { GAME_CONFIG, TACTICS, type TacticId } from '../config/gameConfig';
 import {
   buildPlayerCosmetics,
   SUPER_SHOT_NAMES,
+  type GenderDivision,
   type PlayerCosmetics,
   type SuperShotType,
   type TeamDef,
@@ -80,6 +81,7 @@ export class GameEngine {
   public teams: [TeamDef, TeamDef];
   public pitch: PitchDef;
   public cpuDifficulty: number;
+  public division: GenderDivision;
   public tacticId: TacticId = 'balanced';
   public players: PlayerEntity[] = [];
   public ball: BallEntity;
@@ -113,16 +115,24 @@ export class GameEngine {
     cpuTeam: TeamDef,
     tactic: TacticId,
     pitchId: PitchId = 'grass',
-    cpuDifficulty = 1.0
+    cpuDifficulty = 1.0,
+    division: GenderDivision = 'male'
   ) {
     this.teams = [userTeam, cpuTeam];
     this.pitch = getPitchById(pitchId);
     this.cpuDifficulty = cpuDifficulty;
+    this.division = division;
     this.tacticId = tactic;
     this.ball = this.createBall();
     this.spawnTeams();
     this.resetPositions(0);
-    this.showBanner('1er TIEMPO', `${userTeam.name} vs ${cpuTeam.name} · ${this.pitch.name}`, 1.5, '#fde047');
+    const divTag = division === 'female' ? ' ♀' : '';
+    this.showBanner(
+      '1er TIEMPO',
+      `${userTeam.name}${divTag} vs ${cpuTeam.name}${divTag} · ${this.pitch.name}`,
+      1.5,
+      '#fde047'
+    );
     audio.whistle();
   }
 
@@ -172,7 +182,7 @@ export class GameEngine {
         const isKeeper = slot.role === 'gk';
         const hx = teamIndex === 0 ? slot.x : GAME_CONFIG.WORLD_W - slot.x;
         const hy = slot.y;
-        const baseCosmetics = buildPlayerCosmetics(team, idx, isKeeper, slot.isCaptain);
+        const baseCosmetics = buildPlayerCosmetics(team, idx, isKeeper, slot.isCaptain, this.division);
         const cosmetics =
           teamIndex === 0 && slot.isCaptain
             ? playerProfile.applyToCaptainCosmetics(baseCosmetics)

@@ -200,17 +200,19 @@ function drawStandingPose(ctx: CanvasRenderingContext2D, p: RenderablePlayer): v
   const headY = -25 - bounce;
   px(ctx, -6, headY, 12, 10, c.skin, true);
 
-  // Ojos grandes y expresivos (hacia adelante)
+  // Ojos grandes y expresivos (hacia adelante; con pestañas si es femenina!)
   const angry = p.state === 'shoulder' || p.state === 'kick' || p.hasBall;
-  // Blanco del ojo
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, headY + 3, 3, 3);
   ctx.fillRect(4, headY + 3, 2, 3);
-  // Pupilas
   ctx.fillStyle = '#111111';
   ctx.fillRect(1, headY + 4, 2, 2);
   ctx.fillRect(5, headY + 4, 1, 2);
-  // Cejas expresivas
+  if (c.gender === 'female') {
+    ctx.fillStyle = '#111111';
+    ctx.fillRect(-1, headY + 3, 1, 1);
+    ctx.fillRect(3, headY + 2, 1, 1);
+  }
   if (angry) {
     ctx.fillStyle = '#111111';
     ctx.fillRect(0, headY + 2, 3, 1);
@@ -542,6 +544,35 @@ function drawHair(ctx: CanvasRenderingContext2D, c: PlayerCosmetics, headY: numb
       ctx.fillRect(3, headY - 5, 4, 2);
       ctx.fillRect(-6, headY + 1, 2, 3);
       break;
+    case 'long':
+      // Pelo largo suelto femenino cayendo hasta los hombros
+      ctx.fillRect(-7, headY - 2, 14, 4);
+      ctx.fillRect(-8, headY + 1, 4, 11);
+      ctx.fillRect(-5, headY + 6, 3, 6);
+      break;
+    case 'bun':
+      // Moño / chongo deportivo alto
+      ctx.fillRect(-6, headY - 2, 12, 3);
+      ctx.fillRect(-5, headY - 6, 6, 4);
+      ctx.fillRect(-4, headY - 7, 4, 2);
+      ctx.fillRect(-6, headY + 1, 3, 4);
+      break;
+    case 'pigtails':
+      // Dos colitas divertidas a los lados
+      ctx.fillRect(-6, headY - 2, 12, 3);
+      ctx.fillRect(-10, headY, 4, 7);
+      ctx.fillRect(-11, headY + 5, 3, 4);
+      ctx.fillRect(4, headY - 1, 3, 3);
+      break;
+    case 'braids':
+      // Trenzas largas detalladas
+      ctx.fillRect(-7, headY - 2, 13, 4);
+      ctx.fillRect(-8, headY + 2, 2, 10);
+      ctx.fillRect(-5, headY + 2, 2, 9);
+      ctx.fillStyle = '#fde047';
+      ctx.fillRect(-8, headY + 10, 2, 1);
+      ctx.fillRect(-5, headY + 9, 2, 1);
+      break;
     case 'sidepart':
     default:
       ctx.fillRect(-6, headY - 2, 12, 3);
@@ -592,6 +623,26 @@ function drawAccessory(ctx: CanvasRenderingContext2D, c: PlayerCosmetics, headY:
     ctx.fillStyle = '#38bdf8';
     ctx.fillRect(0, headY + 4, 2, 1);
     ctx.fillRect(4, headY + 4, 2, 1);
+  } else if (c.accessory === 'crown') {
+    // Corona Real VIP dorada!
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(-5, headY - 7, 10, 6);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(-4, headY - 4, 8, 3);
+    ctx.fillRect(-4, headY - 6, 2, 2);
+    ctx.fillRect(-1, headY - 7, 2, 3);
+    ctx.fillRect(2, headY - 6, 2, 2);
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(-1, headY - 3, 2, 1);
+  } else if (c.accessory === 'bow') {
+    // Moño / lazo deportivo arriba de la cabeza
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(-6, headY - 5, 11, 4);
+    ctx.fillStyle = c.accessoryColor || '#f472b6';
+    ctx.fillRect(-5, headY - 4, 4, 2);
+    ctx.fillRect(0, headY - 4, 4, 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(-1, headY - 4, 1, 2);
   }
 }
 
@@ -621,6 +672,9 @@ function drawHdStandingPose(
   legendaryAura: boolean
 ): void {
   const c = p.cosmetics;
+  // Avatar 2D HD es ligeramente más grandecito (1.12x) para destacar en la cancha!
+  ctx.save();
+  ctx.scale(1.12, 1.12);
   const stride = p.state === 'run' ? Math.sin(p.animTime * 11) * 3 : 0;
   const armSwing = p.state === 'run' ? Math.sin(p.animTime * 11) * 2.4 : 0;
   const bounce = p.state === 'run' ? Math.abs(Math.sin(p.animTime * 11)) * 1.4 : 0;
@@ -716,7 +770,7 @@ function drawHdStandingPose(
   ctx.fillStyle = '#451a03';
   ctx.fillRect(1.8, headY + 2.8, 2.6, 1);
 
-  // Peinado 2D HD
+  // Peinado 2D HD (incluye peinados femeninos!)
   if (c.hairStyle === 'bald') {
     ctx.fillStyle = 'rgba(255,255,255,0.75)';
     ctx.beginPath();
@@ -734,6 +788,17 @@ function drawHdStandingPose(
     ctx.fillStyle = c.hairColor;
     ctx.strokeStyle = '#0f172a';
     ctx.lineWidth = 1;
+    // Pelo largo / trenzas / colitas cayendo atrás
+    if (c.hairStyle === 'long' || c.hairStyle === 'braids') {
+      hdRect(ctx, -7.8, headY - 1, 5.2, 12.5, 2, c.hairColor, '#0f172a', 0.9);
+    } else if (c.hairStyle === 'ponytail' || c.hairStyle === 'pigtails') {
+      hdRect(ctx, -10.5, headY - 2, 5.0, 8.5, 2.2, c.hairColor, '#0f172a', 0.9);
+    } else if (c.hairStyle === 'bun') {
+      ctx.beginPath();
+      ctx.arc(-2.2, headY - 8.2, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
     ctx.beginPath();
     ctx.arc(-0.3, headY - 1.4, c.hairStyle === 'afro' ? 7.6 : 6.4, Math.PI * 0.92, Math.PI * 2.04);
     ctx.closePath();
@@ -770,7 +835,29 @@ function drawHdStandingPose(
     ctx.fillStyle = '#38bdf8';
     ctx.fillRect(0.6, headY - 1.4, 2.1, 1.3);
     ctx.fillRect(3.6, headY - 1.4, 2.1, 1.3);
+  } else if (c.accessory === 'crown') {
+    ctx.fillStyle = '#facc15';
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.moveTo(-4.5, headY - 6.2);
+    ctx.lineTo(-4.5, headY - 10.5);
+    ctx.lineTo(-1.8, headY - 8.2);
+    ctx.lineTo(0, headY - 11.2);
+    ctx.lineTo(1.8, headY - 8.2);
+    ctx.lineTo(4.5, headY - 10.5);
+    ctx.lineTo(4.5, headY - 6.2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  } else if (c.accessory === 'bow') {
+    const col = c.accessoryColor || '#f472b6';
+    hdRect(ctx, -5.5, headY - 8.8, 4.5, 3, 1.2, col, '#0f172a', 0.8);
+    hdRect(ctx, 0.5, headY - 8.8, 4.5, 3, 1.2, col, '#0f172a', 0.8);
+    hdRect(ctx, -1.5, headY - 8.4, 2.5, 2.2, 1, '#ffffff', '#0f172a', 0.6);
   }
+
+  ctx.restore();
 }
 
 function hdRect(
