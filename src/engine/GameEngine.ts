@@ -1095,6 +1095,21 @@ export class GameEngine {
     audio.pass();
   }
 
+  /** ¡Despeje largo y alto de emergencia cuando el arquero propio está inhabilitado! */
+  private clearBallFar(p: PlayerEntity): void {
+    const attackDir = this.getAttackDir(p.teamIndex);
+    const sideBias = p.y < GAME_CONFIG.WORLD_H / 2 ? -0.22 : 0.22;
+    const vx = attackDir * 245;
+    const vy = (sideBias + (Math.random() - 0.5) * 0.2) * 140;
+    const loft = 250; // ~78px de altura, despeja ~300px lejos del arco propio
+    this.releaseBall(p, vx, vy, loft, null);
+    p.facing = attackDir;
+    p.state = 'kick';
+    p.stateTimer = 0.28;
+    audio.kick();
+    this.showBanner('🛡️ ¡DESPEJE LARGO!', 'ARQUERO INHABILITADO', 0.75, '#38bdf8');
+  }
+
   private shootBall(
     shooter: PlayerEntity,
     dx: number,
@@ -1265,6 +1280,13 @@ export class GameEngine {
       }
     });
 
+    const keeperDownByTeam: [boolean, boolean] = [false, false];
+    for (const k of this.players) {
+      if (k.isKeeper && this.isIncapacitated(k)) {
+        keeperDownByTeam[k.teamIndex] = true;
+      }
+    }
+
     for (const p of this.players) {
       if (p.teamIndex === 0 && p.isCaptain) continue;
       if (this.isIncapacitated(p) || p.state === 'slide' || p.state === 'shoulder' || p.state === 'grabHold') {
@@ -1284,8 +1306,26 @@ export class GameEngine {
 
       const attackDir = this.getAttackDir(p.teamIndex);
       const goalX = this.getTargetGoalX(p.teamIndex);
+      const ownGoalX = this.getDefendGoalX(p.teamIndex);
+      const ownKeeperDown = keeperDownByTeam[p.teamIndex];
 
       if (p.hasBall) {
+        // ¡Si el arquero está inhabilitado y el defensa recupera en zona propia -> DESPEJA LEJOS!
+        const distOwnGoal = Math.abs(ownGoalX - p.x);
+        if (ownKeeperDown && distOwnGoal < 215 && (p.role === 'def' || distOwnGoal < 150)) {
+          const rivalClose = this.players.some(
+            (opp) =>
+              opp.teamIndex !== p.teamIndex &&
+              !this.isIncapacitated(opp) &&
+              Math.hypot(opp.x - p.x, opp.y - p.y) < 110
+          );
+          if (rivalClose || distOwnGoal < 145 || p.aiThinkTimer <= 0.15) {
+            this.clearBallFar(p);
+            p.aiThinkTimer = 0.45;
+            continue;
+          }
+        }
+
         // El que lleva el balón corre más lento (0.78x) que los jugadores sin balón
         const targetX = goalX - attackDir * 40;
         const targetY = (GAME_CONFIG.GOAL_TOP + GAME_CONFIG.GOAL_BOTTOM) / 2;
@@ -1338,6 +1378,12 @@ export class GameEngine {
             }
           }
         }
+        continue;
+      }
+
+      // ¡Emergencia: si el arquero propio está caído y el balón anda suelto cerca del área, el defensa corre a despejarlo!
+      if (ownKeeperDown && p.role === 'def' && owner === null && Math.abs(ownGoalX - this.ball.x) < 190) {
+        this.steerTowards(p, this.ball.x, this.ball.y, p.speed * 1.12);
         continue;
       }
 
