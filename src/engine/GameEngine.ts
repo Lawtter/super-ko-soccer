@@ -1870,13 +1870,16 @@ export class GameEngine {
       // Colisión de barrida / agarrón / BATIDORA contra jugadores (¡la batidora también le pega a aliados!)
       if (p.state === 'slide' || p.state === 'shoulder' || p.state === 'hurricane') {
         const isHurricane = p.state === 'hurricane';
+        const isSlide = p.state === 'slide';
         const hitRadius = isHurricane ? 24 : 15;
-        const zTolerance = isHurricane ? 42 : 12;
+        const zTolerance = isHurricane ? 42 : isSlide ? 2 : 10;
         for (const other of this.players) {
           if (other.id === p.id || other.koTimer > 0 || other.flashTimer > 0) continue;
           const isAlly = other.teamIndex === p.teamIndex;
           // Solo la batidora tiene fuego amigo contra aliados
           if (isAlly && !isHurricane) continue;
+          // ¡Si la víctima está en el aire o acaba de arrancar a saltar, la barrida pasa por debajo sin tocarla!
+          if (isSlide && (other.z > 2 || other.vz > 0)) continue;
 
           const dist = Math.hypot(other.x - p.x, other.y - p.y);
           if (dist < hitRadius && Math.abs(other.z - p.z) < zTolerance) {
