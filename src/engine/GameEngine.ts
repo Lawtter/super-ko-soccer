@@ -306,6 +306,20 @@ export class GameEngine {
     return this.superCharge[p.teamIndex] >= GAME_CONFIG.SUPER_MAX && this.isInAttackingHalf(p);
   }
 
+  /** Jugador incapacitado (KO, sin rayas, aturdido, congelado, agarrado, lanzado o recuperándose) -> NO puede hacer nada */
+  private isIncapacitated(p: PlayerEntity): boolean {
+    return (
+      p.hp <= 0 ||
+      p.koTimer > 0 ||
+      p.frozenTimer > 0 ||
+      p.state === 'ko' ||
+      p.state === 'hurt' ||
+      p.state === 'recover' ||
+      p.state === 'grabbed' ||
+      p.state === 'thrown'
+    );
+  }
+
   public setTactic(tactic: TacticId): void {
     this.tacticId = tactic;
   }
@@ -590,11 +604,8 @@ export class GameEngine {
     const cap = this.getUserCaptain();
     const ballOwner = this.getBallOwner();
 
-    // Movimiento directo del capitán (si no está en KO, golpeado 1s, agarrado, lanzado o recuperándose)
-    if (
-      cap.koTimer <= 0 &&
-      (cap.state === 'hurt' || cap.state === 'recover' || cap.state === 'grabbed' || cap.state === 'thrown')
-    ) {
+    // Si el capitán está incapacitado (KO, sin rayas, aturdido, congelado, agarrado, lanzado o recuperándose) NO puede hacer nada!
+    if (this.isIncapacitated(cap)) {
       return;
     }
 
@@ -1093,16 +1104,7 @@ export class GameEngine {
 
     for (const p of this.players) {
       if (p.teamIndex === 0 && p.isCaptain) continue;
-      if (
-        p.koTimer > 0 ||
-        p.state === 'slide' ||
-        p.state === 'shoulder' ||
-        p.state === 'grabHold' ||
-        p.state === 'grabbed' ||
-        p.state === 'thrown' ||
-        p.state === 'hurt' ||
-        p.state === 'recover'
-      ) {
+      if (this.isIncapacitated(p) || p.state === 'slide' || p.state === 'shoulder' || p.state === 'grabHold') {
         continue;
       }
 
@@ -1328,6 +1330,14 @@ export class GameEngine {
         p.vy = 0;
         p.state = 'idle';
         continue;
+      }
+
+      // Seguro anti-bug: ningún jugador puede quedarse jugando con 0 rayas (sin estar lanzado o KO)
+      if (p.hp <= 0 && p.koTimer <= 0 && p.state !== 'thrown' && p.state !== 'grabbed') {
+        p.koTimer = GAME_CONFIG.KO_DURATION;
+        p.state = 'ko';
+        p.hasBall = false;
+        if (this.ball.ownerId === p.id) this.ball.ownerId = null;
       }
 
       // Estado KO (sale volando por los aires con ojos brotados y rebota en el piso y muros!)
@@ -1861,7 +1871,8 @@ export class GameEngine {
     if (this.ball.pickupCooldown <= 0 && this.phase === 'playing') {
       const ballSpeed = Math.hypot(this.ball.vx, this.ball.vy);
       for (const p of this.players) {
-        if (p.koTimer > 0 || p.stealCooldown > 0) continue;
+        // Un jugador aturdido, KO, sin rayas, congelado, agarrado o lanzado NO puede cabecear ni tocar el balón!
+        if (this.isIncapacitated(p) || p.stealCooldown > 0) continue;
         const dist = Math.hypot(p.x - this.ball.x, p.y - this.ball.y);
         const reach = p.state === 'hurricane' ? 22 : p.isKeeper ? 19 : 11;
         const zReach = p.state === 'hurricane' ? 30 : p.isKeeper ? 30 : 16;
