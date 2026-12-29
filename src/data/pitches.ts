@@ -1,4 +1,4 @@
-export type PitchId = 'grass' | 'rocks' | 'ice' | 'sand';
+export type PitchId = 'grass' | 'rocks' | 'ice' | 'sand' | 'storm';
 
 export interface PitchRock {
   x: number;
@@ -7,6 +7,12 @@ export interface PitchRock {
 }
 
 export interface SandPit {
+  x: number;
+  y: number;
+  r: number;
+}
+
+export interface RainPuddle {
   x: number;
   y: number;
   r: number;
@@ -92,6 +98,20 @@ export const PITCHES: PitchDef[] = [
     speedScale: 0.72,
     traction: 0.85,
     ballFriction: 0.935,
+    rocks: [],
+  },
+  {
+    id: 'storm',
+    name: 'TORMENTA ELÉCTRICA',
+    emoji: '⛈️',
+    desc: 'Lluvia, charcos y rayos que inmovilizan 3 segundos',
+    stripeLight: '#16803c',
+    stripeDark: '#126b32',
+    lineColor: '#e0f2fe',
+    wallTrim: '#38bdf8',
+    speedScale: 0.96,
+    traction: 0.75,
+    ballFriction: 0.985,
     rocks: [],
   },
 ];

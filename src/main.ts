@@ -5,7 +5,7 @@ import { TEAMS } from './data/teams';
 import { audio } from './audio/RetroAudio';
 import { InputManager } from './engine/InputManager';
 import { GameEngine } from './engine/GameEngine';
-import { drawPitch, drawBall, drawFieldTornado } from './sprites/PitchRenderer';
+import { drawPitch, drawBall, drawFieldTornado, drawStormWeather } from './sprites/PitchRenderer';
 import { drawLayeredPlayer } from './sprites/LayeredPlayer';
 import { drawHud } from './ui/HudRenderer';
 import { ShopModal } from './ui/ShopModal';
@@ -370,7 +370,9 @@ function render(): void {
       activeEngine.netRippleRight,
       activeEngine.pitch,
       activeEngine.activeRocks,
-      activeEngine.activeSandPits
+      activeEngine.activeSandPits,
+      activeEngine.activePuddles,
+      activeEngine.stormLightning
     );
 
     type DrawItem = { y: number; draw: () => void };
@@ -391,6 +393,10 @@ function render(): void {
     }
     items.sort((a, b) => a.y - b.y);
     for (const item of items) item.draw();
+
+    if (activeEngine.pitch.id === 'storm') {
+      drawStormWeather(ctx, activeEngine.activePuddles, activeEngine.stormLightning, camX, camY);
+    }
 
     ctx.restore();
 

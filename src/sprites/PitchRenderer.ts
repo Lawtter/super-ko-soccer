@@ -1,11 +1,17 @@
 import { GAME_CONFIG } from '../config/gameConfig';
 import type { SuperShotType } from '../data/teams';
-import { PITCHES, type PitchDef, type PitchRock, type SandPit } from '../data/pitches';
+import { PITCHES, type PitchDef, type PitchRock, type RainPuddle, type SandPit } from '../data/pitches';
 
 export interface TornadoRenderState {
   x: number;
   y: number;
   radius: number;
+}
+
+export interface LightningRenderState {
+  puddleIndex: number;
+  phase: 'warn' | 'strike';
+  timer: number;
 }
 
 export interface BallRenderState {
@@ -26,7 +32,9 @@ export function drawPitch(
   netRippleRight: number,
   pitch: PitchDef = PITCHES[0],
   activeRocks?: PitchRock[],
-  activeSandPits?: SandPit[]
+  activeSandPits?: SandPit[],
+  activePuddles?: RainPuddle[],
+  lightning?: LightningRenderState | null
 ): void {
   const {
     FIELD_LEFT,
@@ -110,6 +118,43 @@ export function drawPitch(
   ctx.beginPath();
   ctx.arc(R - boxW + 14, midY, 26, Math.PI - Math.PI * 0.36, Math.PI + Math.PI * 0.36);
   ctx.stroke();
+
+  // Charcos grandes de lluvia en Tormenta Eléctrica (con aviso eléctrico y rayo!)
+  if (activePuddles && activePuddles.length > 0) {
+    const now = performance.now() / 1000;
+    activePuddles.forEach((puddle, idx) => {
+      const px = Math.round(puddle.x - camX);
+      const py = Math.round(puddle.y - camY);
+      const isTargeted = lightning && lightning.puddleIndex === idx;
+      const isStriking = isTargeted && lightning.phase === 'strike';
+      const isWarning = isTargeted && lightning.phase === 'warn';
+
+      ctx.fillStyle = isStriking
+        ? 'rgba(250, 204, 21, 0.78)'
+        : isWarning && Math.floor(now * 16) % 2 === 0
+          ? 'rgba(56, 189, 248, 0.78)'
+          : 'rgba(14, 116, 144, 0.58)';
+      ctx.beginPath();
+      ctx.ellipse(px, py, puddle.r, puddle.r * 0.66, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = isStriking
+        ? '#ffffff'
+        : isWarning
+          ? '#fde047'
+          : 'rgba(186, 230, 253, 0.55)';
+      ctx.lineWidth = isTargeted ? 1.8 : 1;
+      ctx.stroke();
+
+      // Ondas de lluvia en el agua
+      const rippleR = ((now * 14 + idx * 7) % (puddle.r * 0.75)) + 3;
+      ctx.strokeStyle = 'rgba(224, 242, 254, 0.4)';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.ellipse(px, py, rippleR, rippleR * 0.6, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    });
+  }
 
   // Baches de arena profunda en la pista de Arena Playa (solo se sale saltando o con pase alto!)
   if (activeSandPits && activeSandPits.length > 0) {
@@ -751,5 +796,60 @@ export function drawFieldTornado(
     const py = ty - 8 - k * 8 + Math.sin(a) * 3;
     ctx.fillStyle = k % 2 === 0 ? '#fde047' : '#cbd5e1';
     ctx.fillRect(px, py, 2.5, 2.5);
+  }
+}
+
+/**
+ * Capa de lluvia diagonal + impacto visual de rayo cayendo del cielo en Tormenta Eléctrica.
+ */
+export function drawStormWeather(
+  ctx: CanvasRenderingContext2D,
+  puddles: RainPuddle[],
+  lightning: LightningRenderState | null,
+  camX: number,
+  camY: number
+): void {
+  const now = performance.now() / 1000;
+  // Gotas de lluvia cayendo en diagonal sobre toda la cancha
+  ctx.strokeStyle = 'rgba(186, 230, 253, 0.42)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let i = 0; i < 42; i++) {
+    const rx = ((i * 47 + now * 170) % (GAME_CONFIG.CANVAS_W + 40)) - 20;
+    const ry = ((i * 31 + now * 310) % (GAME_CONFIG.VIEW_H + 20)) - 10;
+    ctx.moveTo(rx, ry);
+    ctx.lineTo(rx - 4, ry + 10);
+  }
+  ctx.stroke();
+
+  // Impacto de RAYO directo desde el cielo sobre el charco objetivo!
+  if (lightning && lightning.phase === 'strike') {
+    const puddle = puddles[lightning.puddleIndex];
+    if (puddle) {
+      const tx = puddle.x - camX;
+      const ty = puddle.y - camY;
+      // Destello breve en pantalla
+      ctx.fillStyle = 'rgba(254, 249, 195, 0.24)';
+      ctx.fillRect(0, 0, GAME_CONFIG.CANVAS_W, GAME_CONFIG.VIEW_H);
+
+      // Rayo principal quebrado en zig-zag desde arriba hasta el charco
+      ctx.save();
+      ctx.shadowColor = '#38bdf8';
+      ctx.shadowBlur = 10;
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(tx + 12, 0);
+      ctx.lineTo(tx - 8, ty * 0.3);
+      ctx.lineTo(tx + 9, ty * 0.58);
+      ctx.lineTo(tx - 6, ty * 0.8);
+      ctx.lineTo(tx, ty);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 }

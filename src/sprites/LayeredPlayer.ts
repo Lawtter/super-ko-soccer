@@ -36,6 +36,7 @@ export interface RenderablePlayer {
   koTimer: number;
   koMaxDuration: number;
   frozenTimer?: number;
+  shockTimer?: number;
   cosmetics: PlayerCosmetics;
 }
 
@@ -102,6 +103,27 @@ export function drawLayeredPlayer(
     ctx.strokeRect(sx - 10, drawY - 30, 20, 31);
     ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
     ctx.fillRect(sx - 7, drawY - 27, 3, 12);
+  }
+
+  // ¡Efecto eléctrico si fue alcanzado por un RAYO en un charco (inmovilizado 3s)!
+  if ((p.shockTimer ?? 0) > 0) {
+    const flick = Math.floor(p.animTime * 28) % 2 === 0;
+    ctx.strokeStyle = flick ? '#fde047' : '#38bdf8';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(sx - 10, drawY - 26);
+    ctx.lineTo(sx - 4, drawY - 18);
+    ctx.lineTo(sx - 9, drawY - 10);
+    ctx.lineTo(sx - 3, drawY - 3);
+    ctx.moveTo(sx + 10, drawY - 25);
+    ctx.lineTo(sx + 4, drawY - 17);
+    ctx.lineTo(sx + 9, drawY - 9);
+    ctx.lineTo(sx + 3, drawY - 2);
+    ctx.stroke();
+    if (flick) {
+      ctx.fillStyle = 'rgba(250, 204, 21, 0.35)';
+      ctx.fillRect(sx - 8, drawY - 28, 16, 28);
+    }
   }
 
   // --- INDICADOR DE RESISTENCIA (3 segmentos) o RECUPERACIÓN KO ---

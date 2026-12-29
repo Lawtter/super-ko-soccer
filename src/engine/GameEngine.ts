@@ -7,7 +7,15 @@ import {
   type SuperShotType,
   type TeamDef,
 } from '../data/teams';
-import { getPitchById, type PitchDef, type PitchId, type PitchRock, type SandPit } from '../data/pitches';
+import {
+  getPitchById,
+  type PitchDef,
+  type PitchId,
+  type PitchRock,
+  type RainPuddle,
+  type SandPit,
+} from '../data/pitches';
+import type { LightningRenderState } from '../sprites/PitchRenderer';
 import { playerProfile } from '../state/PlayerProfile';
 import type { RenderablePlayer } from '../sprites/LayeredPlayer';
 import type { BallRenderState } from '../sprites/PitchRenderer';
@@ -53,6 +61,7 @@ export interface PlayerEntity extends RenderablePlayer {
   extraStunOnLand: number;
   wallSlammed: boolean;
   frozenTimer: number;
+  shockTimer: number;
   rockCooldown: number;
   hurricaneUsedInJump: boolean;
   tornadoCooldown: number;
@@ -92,6 +101,9 @@ export class GameEngine {
   public pitch: PitchDef;
   public activeRocks: PitchRock[] = [];
   public activeSandPits: SandPit[] = [];
+  public activePuddles: RainPuddle[] = [];
+  public stormLightning: LightningRenderState | null = null;
+  private lightningCooldown = 8;
   public fieldTornado: FieldTornado | null = null;
   private tornadoSpawnTimer = 18;
   public cpuDifficulty: number;
@@ -136,6 +148,8 @@ export class GameEngine {
     this.pitch = getPitchById(pitchId);
     this.activeRocks = this.generateRandomRocks();
     this.activeSandPits = this.generateRandomSandPits();
+    this.activePuddles = this.generateRandomPuddles();
+    this.lightningCooldown = 7 + Math.random() * 4;
     this.tornadoSpawnTimer = 16 + Math.random() * 10;
     this.cpuDifficulty = cpuDifficulty;
     this.division = division;
@@ -200,6 +214,25 @@ export class GameEngine {
       if (Math.hypot(dx, dy) < pit.r) return pit;
     }
     return null;
+  }
+
+  /** Genera charcos grandes aleatorios en el escenario de Tormenta Eléctrica */
+  private generateRandomPuddles(): RainPuddle[] {
+    if (this.pitch.id !== 'storm') return [];
+    const puddles: RainPuddle[] = [];
+    const midX = GAME_CONFIG.WORLD_W / 2;
+    const midY = GAME_CONFIG.WORLD_H / 2;
+    const count = 4;
+    let attempts = 0;
+    while (puddles.length < count && attempts < 120) {
+      attempts++;
+      const x = GAME_CONFIG.FIELD_LEFT + 105 + Math.random() * (GAME_CONFIG.FIELD_RIGHT - GAME_CONFIG.FIELD_LEFT - 210);
+      const y = GAME_CONFIG.FIELD_TOP + 30 + Math.random() * (GAME_CONFIG.FIELD_BOTTOM - GAME_CONFIG.FIELD_TOP - 60);
+      if (Math.hypot(x - midX, y - midY) < 46) continue;
+      if (puddles.some((p) => Math.hypot(p.x - x, p.y - y) < 92)) continue;
+      puddles.push({ x: Math.round(x), y: Math.round(y), r: 24 + Math.round(Math.random() * 5) });
+    }
+    return puddles;
   }
 
   private createBall(): BallEntity {
@@ -293,6 +326,7 @@ export class GameEngine {
           extraStunOnLand: 0,
           wallSlammed: false,
           frozenTimer: 0,
+          shockTimer: 0,
           rockCooldown: 0,
           hurricaneUsedInJump: false,
           tornadoCooldown: 0,
@@ -342,6 +376,7 @@ export class GameEngine {
       p.hp <= 0 ||
       p.koTimer > 0 ||
       p.frozenTimer > 0 ||
+      p.shockTimer > 0 ||
       p.state === 'ko' ||
       p.state === 'hurt' ||
       p.state === 'recover' ||
@@ -369,6 +404,7 @@ export class GameEngine {
       p.hp = p.maxHp;
       p.koTimer = 0;
       p.frozenTimer = 0;
+      p.shockTimer = 0;
       p.flashTimer = 0;
       p.rockCooldown = 0;
     });
@@ -417,6 +453,7 @@ export class GameEngine {
       }
       p.koTimer = 0;
       p.frozenTimer = 0;
+      p.shockTimer = 0;
       p.flashTimer = 0;
       p.rockCooldown = 0;
       p.hasBall = false;
@@ -544,8 +581,61 @@ export class GameEngine {
     this.updatePlayers(dt);
     this.updateBall(dt);
     this.updateFieldTornado(dt);
+    this.updateStormLightning(dt);
     this.checkGoalAndBounds();
     this.updateCamera(dt);
+  }
+
+  /** Rayos periódicos en charcos de Tormenta Eléctrica -> inmovilizan 3 segundos a quien esté en el charco! */
+  private updateStormLightning(dt: number): void {
+    if (this.pitch.id !== 'storm' || this.activePuddles.length === 0) return;
+
+    if (!this.stormLightning) {
+      this.lightningCooldown -= dt;
+      if (this.lightningCooldown <= 0) {
+        const idx = Math.floor(Math.random() * this.activePuddles.length);
+        this.stormLightning = { puddleIndex: idx, phase: 'warn', timer: 1.2 };
+      }
+      return;
+    }
+
+    this.stormLightning.timer -= dt;
+    if (this.stormLightning.phase === 'warn' && this.stormLightning.timer <= 0) {
+      // ¡CAE EL RAYO SOBRE EL CHARCO!
+      this.stormLightning.phase = 'strike';
+      this.stormLightning.timer = 0.55;
+      this.shakeTimer = Math.max(this.shakeTimer, 0.28);
+      audio.superShot();
+
+      const puddle = this.activePuddles[this.stormLightning.puddleIndex];
+      if (puddle) {
+        let hitSomeone = false;
+        for (const p of this.players) {
+          if (p.isKeeper || p.z > 6) continue;
+          const dx = p.x - puddle.x;
+          const dy = (p.y - puddle.y) / 0.66;
+          if (Math.hypot(dx, dy) <= puddle.r + 4) {
+            p.shockTimer = 3.0; // ¡Inmovilizado por el rayo durante 3 segundos!
+            p.state = 'hurt';
+            p.stateTimer = 3.0;
+            p.vx = 0;
+            p.vy = 0;
+            if (p.hasBall) {
+              p.hasBall = false;
+              this.ball.ownerId = null;
+              this.ball.vz = 75;
+            }
+            hitSomeone = true;
+          }
+        }
+        if (hitSomeone) {
+          this.showBanner('⚡ ¡ELECTROCUTADO!', 'INMOVILIZADO 3 SEGUNDOS', 1.1, '#fde047');
+        }
+      }
+    } else if (this.stormLightning.phase === 'strike' && this.stormLightning.timer <= 0) {
+      this.stormLightning = null;
+      this.lightningCooldown = 8 + Math.random() * 5;
+    }
   }
 
   /** Tornado ambiental que cruza lentamente en horizontal o diagonal levantando a todos (excepto arqueros!) */
@@ -1414,6 +1504,19 @@ export class GameEngine {
         p.vx = 0;
         p.vy = 0;
         p.state = 'idle';
+        continue;
+      }
+
+      // Electrocutado por rayo en charco -> inmovilizado 3 segundos temblando!
+      if (p.shockTimer > 0) {
+        p.shockTimer = Math.max(0, p.shockTimer - dt);
+        p.vx = 0;
+        p.vy = 0;
+        p.state = 'hurt';
+        if (p.shockTimer <= 0) {
+          p.state = 'idle';
+          p.stateTimer = 0;
+        }
         continue;
       }
 
