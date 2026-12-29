@@ -46,6 +46,19 @@ const selectState: SelectScreenState = {
 };
 
 // Botones utilitarios flotantes
+const homeBtn = document.getElementById('btn-home') as HTMLButtonElement | null;
+homeBtn?.addEventListener('click', () => {
+  if (shopModal.openState) shopModal.close();
+  audio.blip();
+  if (screen === 'match') {
+    engine = null;
+    cupProgress = null;
+    screen = 'select';
+  } else {
+    screen = 'title';
+  }
+});
+
 const shopBtn = document.getElementById('btn-shop') as HTMLButtonElement | null;
 shopBtn?.addEventListener('click', () => {
   if (screen === 'match' && engine && engine.phase === 'playing') {
