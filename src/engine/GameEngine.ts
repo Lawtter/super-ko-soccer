@@ -1088,13 +1088,17 @@ export class GameEngine {
   ): void {
     const attackDir = this.getAttackDir(shooter.teamIndex);
     const goalX = this.getTargetGoalX(shooter.teamIndex);
-    const goalY = (GAME_CONFIG.GOAL_TOP + GAME_CONFIG.GOAL_BOTTOM) / 2 + dy * 28;
+    const goalY = clamp(
+      (GAME_CONFIG.GOAL_TOP + GAME_CONFIG.GOAL_BOTTOM) / 2 + dy * 22,
+      GAME_CONFIG.GOAL_TOP + 10,
+      GAME_CONFIG.GOAL_BOTTOM - 10
+    );
 
     let dirX = goalX - shooter.x;
     let dirY = goalY - shooter.y;
-    // Si el jugador apunta claramente en otra dirección con el stick, mezclar un poco
-    if (Math.abs(dx) > 0.2 && Math.sign(dx) === attackDir) {
-      dirY += dy * 35;
+    // Para tiros normales permite abrir ligeramente el ángulo; los Súper Tiros siempre van directos a la boca del arco!
+    if (!isSuper && Math.abs(dx) > 0.2 && Math.sign(dx) === attackDir) {
+      dirY += dy * 18;
     }
     const len = Math.hypot(dirX, dirY) || 1;
     dirX /= len;
@@ -1286,12 +1290,12 @@ export class GameEngine {
               }
             }
           } else {
-            // CPU con balón: si tiene el Súper Tiro cargado y está en rango de ataque, ¡lo ejecuta de una!
+            // CPU con balón: si tiene el Súper Tiro cargado y está en rango de ataque, ¡lo dispara DIRECTO AL ARCO!
             if (this.canUseSuperShot(p) && distGoal < 245) {
-              const cornerAim = Math.random() < 0.5 ? -0.65 : 0.65;
-              this.shootBall(p, attackDir, cornerAim, true, false);
+              const goalAim = (Math.random() - 0.5) * 0.4;
+              this.shootBall(p, attackDir, goalAim, true, false);
             } else if (distGoal < 165) {
-              this.shootBall(p, attackDir, (Math.random() - 0.5) * 0.85, false, false);
+              this.shootBall(p, attackDir, (Math.random() - 0.5) * 0.55, false, false);
             } else if (Math.random() < 0.32) {
               const mates = this.players.filter(
                 (m) =>
