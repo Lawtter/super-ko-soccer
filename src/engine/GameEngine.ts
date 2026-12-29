@@ -2177,6 +2177,8 @@ export class GameEngine {
       } else if (this.ball.superType === 'bowling') {
         this.ball.z = Math.min(this.ball.z, 2);
         this.ball.vz = 0;
+        this.ball.vx = this.ball.superBaseDirX * 230;
+        this.ball.vy = this.ball.superBaseDirY * 230;
       } else if (this.ball.superType === 'dragon' || this.ball.superType === 'tornado') {
         const perpX = -this.ball.superBaseDirY;
         const perpY = this.ball.superBaseDirX;
@@ -2184,7 +2186,7 @@ export class GameEngine {
         this.ball.vx = this.ball.superBaseDirX * 235 + perpX * wave * 0.35;
         this.ball.vy = this.ball.superBaseDirY * 235 + perpY * wave * 0.35;
       } else if (this.ball.superType === 'rocket') {
-        const turbo = this.ball.superTimer > 0.32 ? 320 : 120;
+        const turbo = this.ball.superTimer > 0.32 ? 320 : 140;
         this.ball.vx = this.ball.superBaseDirX * turbo;
         this.ball.vy = this.ball.superBaseDirY * turbo;
       } else if (this.ball.superType === 'heart') {
@@ -2201,6 +2203,10 @@ export class GameEngine {
         const side = step === 1 ? -145 : step === 3 ? 145 : 0;
         this.ball.vx = this.ball.superBaseDirX * 225 + perpX * side * 0.5;
         this.ball.vy = this.ball.superBaseDirY * 225 + perpY * side * 0.5;
+      } else {
+        // Bomba y Congelador: impulso constante garantizado hasta la portería!
+        this.ball.vx = this.ball.superBaseDirX * 245;
+        this.ball.vy = this.ball.superBaseDirY * 245;
       }
     }
 
@@ -2210,11 +2216,13 @@ export class GameEngine {
     this.ball.z += this.ball.vz * dt;
     this.ball.spin += Math.hypot(this.ball.vx, this.ball.vy) * dt * 0.05;
 
-    // Gravedad y rebote
+    // Gravedad y rebote (los Súper Tiros ignoran la fricción de la cancha para llegar siempre al arco!)
     if (this.ball.z > 0) {
       this.ball.vz -= GAME_CONFIG.GRAVITY * dt;
-      this.ball.vx *= GAME_CONFIG.BALL_AIR_DRAG;
-      this.ball.vy *= GAME_CONFIG.BALL_AIR_DRAG;
+      if (!this.ball.superType) {
+        this.ball.vx *= GAME_CONFIG.BALL_AIR_DRAG;
+        this.ball.vy *= GAME_CONFIG.BALL_AIR_DRAG;
+      }
     } else {
       this.ball.z = 0;
       if (Math.abs(this.ball.vz) > 35) {
@@ -2222,12 +2230,14 @@ export class GameEngine {
       } else {
         this.ball.vz = 0;
       }
-      this.ball.vx *= this.pitch.ballFriction;
-      this.ball.vy *= this.pitch.ballFriction;
-      // Si el balón rueda a ras de piso dentro de un bache de arena, se frena fuerte (solo sale con pase alto!)
-      if (this.ball.z <= 3 && !this.ball.superType && this.getSandPitAt(this.ball.x, this.ball.y)) {
-        this.ball.vx *= 0.82;
-        this.ball.vy *= 0.82;
+      if (!this.ball.superType) {
+        this.ball.vx *= this.pitch.ballFriction;
+        this.ball.vy *= this.pitch.ballFriction;
+        // Si el balón rueda a ras de piso dentro de un bache de arena, se frena fuerte (solo sale con pase alto!)
+        if (this.ball.z <= 3 && this.getSandPitAt(this.ball.x, this.ball.y)) {
+          this.ball.vx *= 0.82;
+          this.ball.vy *= 0.82;
+        }
       }
       if (Math.hypot(this.ball.vx, this.ball.vy) < 40) {
         this.ball.superType = null;
@@ -2235,8 +2245,8 @@ export class GameEngine {
       }
     }
 
-    // Rebote del balón en piedras aleatorias de la cancha
-    if (this.activeRocks.length > 0 && this.ball.z < 9) {
+    // Rebote del balón en piedras aleatorias de la cancha (los Súper Tiros pasan por encima sin desviarse!)
+    if (!this.ball.superType && this.activeRocks.length > 0 && this.ball.z < 9) {
       for (const rock of this.activeRocks) {
         const dx = this.ball.x - rock.x;
         const dy = this.ball.y - rock.y;
