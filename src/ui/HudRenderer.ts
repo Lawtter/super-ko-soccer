@@ -33,7 +33,23 @@ export function drawHud(ctx: CanvasRenderingContext2D, engine: GameEngine): void
 
   ctx.fillStyle = '#38bdf8';
   ctx.font = 'bold 8px monospace';
-  ctx.fillText(`KO:${engine.koCount[0]}`, 52, y0 + 16);
+  ctx.fillText(`KO:${engine.koCount[0]}`, 48, y0 + 16);
+
+  // Indicador visual de carga de BATIDORA (3 punticos o 🌀 brillante cuando está lista!)
+  const userCap = engine.getUserCaptain();
+  if (userCap.hurricaneReady) {
+    const pulse = Math.floor(performance.now() / 130) % 2 === 0;
+    ctx.fillStyle = pulse ? '#fde047' : '#f97316';
+    ctx.font = 'bold 8px monospace';
+    ctx.fillText('🌀', 78, y0 + 16);
+  } else {
+    for (let i = 0; i < 3; i++) {
+      ctx.fillStyle = i < userCap.hurricaneCharge ? '#f97316' : '#334155';
+      ctx.beginPath();
+      ctx.arc(80 + i * 6, y0 + 13, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
 
   ctx.fillStyle = '#fde047';
   ctx.font = 'bold 14px monospace';

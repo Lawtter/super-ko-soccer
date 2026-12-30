@@ -39,6 +39,7 @@ export interface RenderablePlayer {
   frozenTimer?: number;
   shockTimer?: number;
   keeperMarked?: boolean;
+  hurricaneReady?: boolean;
   cosmetics: PlayerCosmetics;
 }
 
@@ -177,7 +178,7 @@ export function drawLayeredPlayer(
     }
   }
 
-  // Indicador de Capitán (flecha amarilla brillante sobre la barra)
+  // Indicador de Capitán (flecha amarilla brillante sobre la barra) + ícono 🌀 si la BATIDORA está cargada!
   if (p.isCaptain && p.isUserTeam && p.state !== 'ko') {
     const bob = Math.round(Math.sin(p.animTime * 9) * 1.5);
     const indY = drawY - 38 + bob;
@@ -187,6 +188,30 @@ export function drawLayeredPlayer(
     ctx.fillRect(sx - 3, indY, 7, 2);
     ctx.fillRect(sx - 2, indY + 2, 5, 1);
     ctx.fillRect(sx - 1, indY + 3, 3, 1);
+
+    if (p.hurricaneReady) {
+      // Ícono espiral/remolino naranja-dorado girando junto al capitán avisando que la Batidora está LISTA!
+      const ix = sx + 10;
+      const iy = indY + 1;
+      ctx.save();
+      ctx.translate(ix, iy);
+      ctx.rotate(p.animTime * 11);
+      ctx.fillStyle = '#090d16';
+      ctx.beginPath();
+      ctx.arc(0, 0, 5.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#f97316';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, 3.6, 0, Math.PI * 1.45);
+      ctx.stroke();
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 1.8, Math.PI * 0.4, Math.PI * 1.85);
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 }
 

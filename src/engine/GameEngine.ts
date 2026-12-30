@@ -75,12 +75,8 @@ export interface PlayerEntity extends RenderablePlayer {
   shockTimer: number;
   rockCooldown: number;
   hurricaneUsedInJump: boolean;
-  hurricaneCooldown: number;
-  hurricaneChainTimer: number;
-  hurricaneChained: boolean;
-  slideCooldown: number;
-  grabCooldown: number;
-  diveCooldown: number;
+  hurricaneCharge: number; // 0..3 (3 planchas/agarres o combo Barrida+Agarre -> carga la Batidora!)
+  hurricaneReady: boolean;
   lastCombatMove: 'none' | 'slide' | 'shoulder' | 'hurricane' | 'dive';
   comboTimer: number;
   tornadoCooldown: number;
@@ -380,12 +376,8 @@ export class GameEngine {
           shockTimer: 0,
           rockCooldown: 0,
           hurricaneUsedInJump: false,
-          hurricaneCooldown: 0,
-          hurricaneChainTimer: 0,
-          hurricaneChained: false,
-          slideCooldown: 0,
-          grabCooldown: 0,
-          diveCooldown: 0,
+          hurricaneCharge: 0,
+          hurricaneReady: false,
           lastCombatMove: 'none',
           comboTimer: 0,
           tornadoCooldown: 0,
@@ -1036,24 +1028,19 @@ export class GameEngine {
           return;
         }
 
-        // Sin balón en el aire + B -> ¡BATIDORA (con cooldown de 5s, o 1 cadena inmediata si conectó golpe!)
+        // Sin balón en el aire + B -> ¡BATIDORA (requiere tenerla cargada con 3 golpes o combo Barrida+Agarre!)
         if (input.bJustPressed) {
-          const canChain = cap.hurricaneChainTimer > 0 && !cap.hurricaneChained;
-          if ((cap.hurricaneCooldown <= 0 && !cap.hurricaneUsedInJump) || canChain) {
-            this.startHurricaneKick(cap, input.dx, input.dy, canChain);
+          if (cap.hurricaneReady && !cap.hurricaneUsedInJump) {
+            this.startHurricaneKick(cap, input.dx, input.dy);
           } else {
             audio.wallBounce();
           }
           return;
         }
 
-        // Sin balón en el aire + A -> ¡CODAZO / PLANCHA VOLADORA en picada!
+        // Sin balón en el aire + A -> ¡CODAZO / PLANCHA VOLADORA en picada (siempre disponible)!
         if (input.aJustPressed) {
-          if (cap.diveCooldown <= 0) {
-            this.startAerialDive(cap, input.dx, input.dy);
-          } else {
-            audio.wallBounce();
-          }
+          this.startAerialDive(cap, input.dx, input.dy);
           return;
         }
       }
@@ -1134,22 +1121,14 @@ export class GameEngine {
       }
     }
 
-    // --- SIN BALÓN: BARRIDA (A) / AGARRÓN (B) + ORDEN DE PRESIÓN A COMPAÑEROS ---
+    // --- SIN BALÓN: BARRIDA (A) / AGARRÓN (B) siempre disponibles + ORDEN DE PRESIÓN A COMPAÑEROS ---
     if (cap.koTimer <= 0 && cap.z <= 0.5 && cap.state !== 'slide') {
       if (input.aJustPressed) {
-        if (cap.slideCooldown <= 0) {
-          this.startSlideTackle(cap, input.dx, input.dy);
-          this.commandNearestTeammatePress();
-        } else {
-          audio.wallBounce();
-        }
+        this.startSlideTackle(cap, input.dx, input.dy);
+        this.commandNearestTeammatePress();
       } else if (input.bJustPressed) {
-        if (cap.grabCooldown <= 0) {
-          this.startShoulderTackle(cap, input.dx, input.dy);
-          this.commandNearestTeammatePress();
-        } else {
-          audio.wallBounce();
-        }
+        this.startShoulderTackle(cap, input.dx, input.dy);
+        this.commandNearestTeammatePress();
       }
     }
   }
@@ -1230,8 +1209,8 @@ export class GameEngine {
     audio.kick();
   }
 
-  /** Patada giratoria en el aire ("Batidora" estilo Double Dragon — cooldown 5s + 1 cadena inmediata si conecta!) */
-  private startHurricaneKick(p: PlayerEntity, dx: number, dy: number, isChain = false): void {
+  /** Patada giratoria en el aire ("Batidora" — se carga con 3 planchas/agarres o combo Barrida+Agarre!) */
+  private startHurricaneKick(p: PlayerEntity, dx: number, dy: number): void {
     const dirX = Math.abs(dx) + Math.abs(dy) > 0.1 ? dx : p.facing;
     const dirY = Math.abs(dx) + Math.abs(dy) > 0.1 ? dy : 0;
     const len = Math.hypot(dirX, dirY) || 1;
@@ -1239,10 +1218,8 @@ export class GameEngine {
     p.stateTimer = 0.54;
     p.tackleConnected = false;
     p.hurricaneUsedInJump = true;
-    p.hurricaneChained = isChain;
-    p.hurricaneChainTimer = 0;
-    // Si ya es la cadena (2da), o si falla la 1ra, entra cooldown de 5s al terminar
-    p.hurricaneCooldown = 5.0;
+    p.hurricaneCharge = 0;
+    p.hurricaneReady = false;
     p.z = Math.max(4, p.z);
     p.vz = 0;
     p.vx = (dirX / len) * (p.speed * 1.6);
@@ -1895,11 +1872,6 @@ export class GameEngine {
       if (p.stealCooldown > 0) p.stealCooldown = Math.max(0, p.stealCooldown - dt);
       if (p.rockCooldown > 0) p.rockCooldown = Math.max(0, p.rockCooldown - dt);
       if (p.tornadoCooldown > 0) p.tornadoCooldown = Math.max(0, p.tornadoCooldown - dt);
-      if (p.hurricaneCooldown > 0) p.hurricaneCooldown = Math.max(0, p.hurricaneCooldown - dt);
-      if (p.hurricaneChainTimer > 0) p.hurricaneChainTimer = Math.max(0, p.hurricaneChainTimer - dt);
-      if (p.slideCooldown > 0) p.slideCooldown = Math.max(0, p.slideCooldown - dt);
-      if (p.grabCooldown > 0) p.grabCooldown = Math.max(0, p.grabCooldown - dt);
-      if (p.diveCooldown > 0) p.diveCooldown = Math.max(0, p.diveCooldown - dt);
       if (p.comboTimer > 0) p.comboTimer = Math.max(0, p.comboTimer - dt);
 
       // Congelado por Tiro Congelador -> quieto en cubo de hielo!
@@ -2095,11 +2067,8 @@ export class GameEngine {
           p.vy *= 0.76;
         }
         if (p.stateTimer <= 0) {
-          // Al terminar la Batidora: se queda 1 segundo agachado recuperando energía (si conectó, tiene ventana de 0.7s para encadenar 1 más!)
+          // Al terminar la Batidora: se queda 1 segundo agachado recuperando energía!
           if (p.state === 'hurricane') {
-            if (p.tackleConnected && !p.hurricaneChained) {
-              p.hurricaneChainTimer = 0.7;
-            }
             p.state = 'recover';
             p.stateTimer = 1.0;
             p.vx *= 0.25;
@@ -2261,21 +2230,35 @@ export class GameEngine {
             const knockX = other.x - p.x || p.facing;
             const knockY = other.y - p.y;
             const moveType = p.state as 'slide' | 'shoulder' | 'hurricane' | 'dive';
-            // Cooldown por golpe efectivo (obliga a variar entre Barrida, Agarrón, Batidora y Plancha!)
-            if (!p.tackleConnected) {
-              if (moveType === 'slide') p.slideCooldown = 4.5;
-              else if (moveType === 'shoulder') p.grabCooldown = 5.0;
-              else if (moveType === 'dive') p.diveCooldown = 4.5;
-              // ¡Bono de COMBO si encadenas un golpe DISTINTO al anterior dentro de 3.5s!
-              if (!isAlly && p.comboTimer > 0 && p.lastCombatMove !== 'none' && p.lastCombatMove !== moveType) {
+            // Carga de la Batidora: 3 planchas/barridas/agarres O encadenar Barrida/Plancha + Agarre (o Agarre + Barrida/Plancha)!
+            if (!p.tackleConnected && !isAlly && moveType !== 'hurricane') {
+              const prevWasTackle = p.lastCombatMove === 'slide' || p.lastCombatMove === 'dive';
+              const prevWasGrab = p.lastCombatMove === 'shoulder';
+              const curIsTackle = moveType === 'slide' || moveType === 'dive';
+              const curIsGrab = moveType === 'shoulder';
+              const isMixCombo =
+                p.comboTimer > 0 && ((prevWasTackle && curIsGrab) || (prevWasGrab && curIsTackle));
+
+              const wasReady = p.hurricaneReady;
+              if (isMixCombo) {
+                // ¡Combo Barrida+Agarre o Agarre+Barrida -> CARGA LA BATIDORA AL INSTANTE!
+                p.hurricaneCharge = 3;
+                p.hurricaneReady = true;
                 this.addSuperCharge(p.teamIndex, 15);
-                this.spawnImpact(other.x, other.y, other.z, '#38bdf8', '#fde047', 1.25, 'COMBO!', 0.06);
+                this.spawnImpact(other.x, other.y, other.z, '#38bdf8', '#fde047', 1.3, '🌀 BATIDORA!', 0.065);
                 audio.confirm();
+              } else {
+                p.hurricaneCharge = Math.min(3, p.hurricaneCharge + 1);
+                if (p.hurricaneCharge >= 3) {
+                  p.hurricaneReady = true;
+                  if (!wasReady) {
+                    this.spawnImpact(p.x, p.y, p.z, '#f97316', '#fde047', 1.2, '🌀 BATIDORA!', 0.05);
+                    audio.confirm();
+                  }
+                }
               }
-              if (!isAlly) {
-                p.lastCombatMove = moveType;
-                p.comboTimer = 3.5;
-              }
+              p.lastCombatMove = moveType;
+              p.comboTimer = 3.5;
             }
             p.tackleConnected = true;
             const victimHadBall = other.hasBall || this.ball.ownerId === other.id;
