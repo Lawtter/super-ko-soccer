@@ -178,16 +178,22 @@ export function drawLayeredPlayer(
       ctx.fill();
     }
     ctx.restore();
-  } else if (p.hp < p.maxHp || p.hasBall) {
+  } else if (
+    p.hp < p.maxHp ||
+    p.hasBall ||
+    p.isKeeper ||
+    (p.isCaptain && p.isUserTeam) ||
+    Boolean(p.isP2Captain)
+  ) {
     const ratio = Math.max(0, Math.min(1, p.hp / Math.max(1, p.maxHp)));
     const filled = ratio > 0.67 ? 3 : ratio > 0.34 ? 2 : ratio > 0 ? 1 : 0;
-    // Estilo retro-arcade compacto con marco crema fino y celdas con reflejo horizontal brillante
+    // 3 rayas = VERDE, 2 rayas = AMARILLA, 1 raya = ROJA (con reflejo horizontal brillante estilo retro-arcade)
     const [topCol, shineCol, midCol, botCol] =
       filled === 3
         ? ['#86efac', '#dcfce7', '#22c55e', '#15803d']
         : filled === 2
-          ? ['#fde047', '#fef9c3', '#f59e0b', '#b45309']
-          : ['#fb923c', '#fecdd3', '#e11d48', '#9f1239'];
+          ? ['#fef08a', '#fefce8', '#facc15', '#ca8a04']
+          : ['#fca5a5', '#fee2e2', '#ef4444', '#b91c1c'];
 
     const barW = 15;
     const barH = 4;
