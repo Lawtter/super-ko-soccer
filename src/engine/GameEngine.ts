@@ -104,6 +104,7 @@ export interface BallEntity extends BallRenderState {
   superBaseDirY: number;
   meteorTargetX?: number;
   meteorTargetY?: number;
+  meteorMaxZ?: number;
   meteorDiveStarted?: boolean;
   pickupCooldown: number;
 }
@@ -1388,10 +1389,11 @@ export class GameEngine {
                 ? 75
                 : 55;
 
-      // ¡Tiro Meteorito de Colombia: sube VERTICAL lento donde patea (~1.5s) y luego baja en LÍNEA RECTA DIAGONAL (triángulo) con toda al arco!
+      // ¡Tiro Meteorito de Colombia: sube VERTICAL lento hasta el borde superior visible (sin salir de pantalla!) y baja en diagonal recta al arco!
+      const meteorMaxZ = Math.max(48, shooter.y - this.camY - 18);
       if (superType === 'meteor') {
         speed = 0;
-        vz = 95;
+        vz = meteorMaxZ / 1.3;
       }
 
       this.releaseBall(shooter, dirX * speed, dirY * speed, vz, superType);
@@ -1401,9 +1403,10 @@ export class GameEngine {
       this.ball.superHitsRemaining = 3;
       this.ball.portalUsed = false;
       if (superType === 'meteor') {
-        // Guardar el punto exacto de impacto frente al arco para la caída diagonal en triángulo!
+        // Guardar punto de impacto y techo máximo visible en pantalla!
         this.ball.meteorTargetX = goalX - attackDir * 12;
         this.ball.meteorTargetY = goalY;
+        this.ball.meteorMaxZ = meteorMaxZ;
         this.ball.meteorDiveStarted = false;
       }
       this.keeperCutInTriggered = false;
@@ -2512,10 +2515,13 @@ export class GameEngine {
         // Fase 2 (1.30..1.55s): pausa breve arriba cargando energía!
         // Fase 3 (1.55s+): baja en LÍNEA RECTA DIAGONAL con toda directo al arco!
         if (this.ball.superTimer < 1.3) {
+          const maxZ = this.ball.meteorMaxZ ?? 85;
           this.ball.vx = 0;
           this.ball.vy = 0;
-          this.ball.vz = 95;
+          this.ball.vz = this.ball.z < maxZ ? maxZ / 1.3 : 0;
         } else if (this.ball.superTimer < 1.55) {
+          const maxZ = this.ball.meteorMaxZ ?? 85;
+          this.ball.z = Math.min(this.ball.z, maxZ);
           this.ball.vx = 0;
           this.ball.vy = 0;
           this.ball.vz = 0;
