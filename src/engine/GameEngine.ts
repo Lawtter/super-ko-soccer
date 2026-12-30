@@ -2762,8 +2762,9 @@ export class GameEngine {
         // Un jugador aturdido, KO, sin rayas, congelado, agarrado o lanzado NO puede cabecear ni tocar el balón!
         if (this.isIncapacitated(p) || p.stealCooldown > 0) continue;
         const dist = Math.hypot(p.x - this.ball.x, p.y - this.ball.y);
-        const reach = p.state === 'hurricane' ? 22 : p.isKeeper ? 19 : 11;
-        const zReach = p.state === 'hurricane' ? 30 : p.isKeeper ? 30 : 16;
+        const jumpingIntoMeteor = this.ball.superType === 'meteor' && p.z > 2;
+        const reach = p.state === 'hurricane' ? 22 : p.isKeeper ? 19 : jumpingIntoMeteor ? 16 : 11;
+        const zReach = p.state === 'hurricane' ? 30 : p.isKeeper ? 30 : jumpingIntoMeteor ? 28 : 16;
         if (dist < reach && Math.abs(this.ball.z - p.z) < zReach) {
           // --- LÓGICA ESPECIAL DEL ARQUERO (Buen tapador con 3 rayas de resistencia) ---
           if (p.isKeeper && p.teamIndex !== this.ball.lastTouchTeam) {
@@ -2850,18 +2851,24 @@ export class GameEngine {
               p.vz =
                 this.ball.superType === 'rhino' || this.ball.superType === 'trex'
                   ? 235
-                  : this.ball.superType === 'shark'
+                  : this.ball.superType === 'shark' || this.ball.superType === 'meteor'
                     ? 215
                     : 175;
-              this.damagePlayer(p, 999, this.ball.vx, this.ball.vy, this.ball.lastTouchTeam);
+              // Incluso si el Meteorito está subiendo vertical (vx=0, vy=0), los manda a volar lejos!
+              const hasHoriz = Math.abs(this.ball.vx) + Math.abs(this.ball.vy) > 5;
+              const hitDirX = hasHoriz ? this.ball.vx : (p.x - this.ball.x || this.ball.superBaseDirX);
+              const hitDirY = hasHoriz ? this.ball.vy : (p.y - this.ball.y || this.ball.superBaseDirY);
+              this.damagePlayer(p, 999, hitDirX, hitDirY, this.ball.lastTouchTeam);
             }
             this.ball.superHitsRemaining -= 1;
             if (this.ball.superHitsRemaining <= 0) {
-              // ¡3er jugador detiene el Súper Tiro!
+              // ¡3er jugador detiene el Súper Tiro (incluso si el Meteorito iba subiendo)!
+              const hadHoriz = Math.abs(this.ball.vx) + Math.abs(this.ball.vy) > 10;
               this.ball.superType = null;
+              this.ball.meteorDiveStarted = false;
               this.ball.trail = [];
-              this.ball.vx *= -0.3;
-              this.ball.vy *= 0.4;
+              this.ball.vx = hadHoriz ? this.ball.vx * -0.3 : -this.ball.superBaseDirX * 75;
+              this.ball.vy = hadHoriz ? this.ball.vy * 0.4 : (Math.random() - 0.5) * 70;
               this.ball.vz = 85;
               break;
             }
