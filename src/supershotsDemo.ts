@@ -1610,12 +1610,12 @@ function drawHdSuperBall(): void {
   if (currentShot === 'blackhole') {
     const absorbing = blackholeAbsorb > 0;
     const absorbProg = absorbing ? 1 - blackholeAbsorb / 0.95 : 0; // 0 -> 1
-    // Durante la absorción: crece hasta 42px succionando todo, luego implosiona a 0!
+    // Durante la absorción: crece GIGANTE hasta 72px succionando toda el área, luego implosiona a 0!
     const outerR = absorbing
       ? absorbProg < 0.68
-        ? 17 + (absorbProg / 0.68) * 26
-        : Math.max(2, 43 * (1 - (absorbProg - 0.68) / 0.32))
-      : 17;
+        ? 18 + (absorbProg / 0.68) * 54
+        : Math.max(2, 72 * (1 - (absorbProg - 0.68) / 0.32))
+      : 18;
 
     const bhGrad = ctx.createRadialGradient(bx, drawY, 2, bx, drawY, outerR);
     bhGrad.addColorStop(0, '#000000');
