@@ -82,41 +82,52 @@ export function getPitchSurfaceCanvas(pitch: PitchDef): HTMLCanvasElement {
             : 505
   );
 
-  // 1. Base de franjas con degradado sutil de estadio
-  const stripeH = 14;
-  for (let y = 0; y < fieldH; y += stripeH) {
-    const isLight = Math.floor(y / stripeH) % 2 === 0;
-    c.fillStyle = isLight ? pitch.stripeLight : pitch.stripeDark;
-    c.fillRect(0, y, fieldW, Math.min(stripeH, fieldH - y));
-  }
-
-  // 2. Textura rica específica por tipo de terreno
+  // 1. Base de terreno (Césped Pro usa textura fotorrealista de grama sintética densa sin rayas caricaturescas!)
   if (pitch.id === 'grass' || pitch.id === 'storm') {
     const isStorm = pitch.id === 'storm';
-    // Micro-briznas de césped con luz y sombra
-    for (let i = 0; i < 3600; i++) {
-      const gx = rand() * fieldW;
-      const gy = rand() * fieldH;
-      const bright = rand() > 0.5;
-      c.fillStyle = isStorm
-        ? bright
-          ? 'rgba(134, 239, 172, 0.10)'
-          : 'rgba(5, 46, 22, 0.22)'
-        : bright
-          ? 'rgba(187, 247, 208, 0.16)'
-          : 'rgba(20, 83, 45, 0.16)';
-      c.fillRect(gx, gy, 1.4, 2.2);
-    }
+    const pxW = off.width;
+    const pxH = off.height;
+    const img = c.createImageData(pxW, pxH);
+    const data = img.data;
 
-    // Desgaste realista de césped frente a las porterías (área chica)
+    // Paleta real de cancha sintética profesional (tomada de tu referencia!)
+    const baseR = isStorm ? 34 : 68;
+    const baseG = isStorm ? 94 : 154;
+    const baseB = isStorm ? 46 : 44;
+
+    for (let y = 0; y < pxH; y++) {
+      // Gradiente suave de luz solar natural (más cálido/claro arriba, más profundo abajo)
+      const lightBias = (1 - y / pxH) * 14 - 5;
+      // Sutilísima franja vertical de corte de césped (apenas 4% contraste, súper realista!)
+      for (let x = 0; x < pxW; x++) {
+        const band = Math.floor(x / 88) % 2 === 0 ? 3.5 : -3.5;
+        // Variación orgánica suave por parches de pasto
+        const patch =
+          Math.sin(x * 0.025 + y * 0.018) * 4.5 +
+          Math.cos(x * 0.06 - y * 0.05) * 3.0;
+        // Grano denso de briznas de césped sintético (luz, raíz oscura y punta brillante)
+        const blade = (rand() - 0.5) * 30;
+        const tip = rand() > 0.94 ? 16 : rand() < 0.06 ? -15 : 0;
+
+        const delta = lightBias + band + patch + blade + tip;
+        const idx = (y * pxW + x) * 4;
+        data[idx] = Math.max(12, Math.min(245, Math.round(baseR + delta * 0.78)));
+        data[idx + 1] = Math.max(24, Math.min(245, Math.round(baseG + delta * 1.1)));
+        data[idx + 2] = Math.max(10, Math.min(235, Math.round(baseB + delta * 0.62)));
+        data[idx + 3] = 255;
+      }
+    }
+    c.putImageData(img, 0, 0);
+
+    // Desgaste realista sutil frente a las porterías (área chica)
     const midY = fieldH / 2;
     for (const gx of [18, fieldW - 18]) {
-      const wearGrad = c.createRadialGradient(gx, midY, 2, gx, midY, 28);
-      wearGrad.addColorStop(0, isStorm ? 'rgba(69, 44, 24, 0.42)' : 'rgba(161, 120, 62, 0.34)');
-      wearGrad.addColorStop(1, 'rgba(161, 120, 62, 0)');
+      const wearGrad = c.createRadialGradient(gx, midY, 2, gx, midY, 26);
+      wearGrad.addColorStop(0, isStorm ? 'rgba(69, 44, 24, 0.34)' : 'rgba(130, 102, 54, 0.22)');
+      wearGrad.addColorStop(1, 'rgba(130, 102, 54, 0)');
       c.fillStyle = wearGrad;
       c.beginPath();
-      c.ellipse(gx, midY, 22, 34, 0, 0, Math.PI * 2);
+      c.ellipse(gx, midY, 20, 32, 0, 0, Math.PI * 2);
       c.fill();
     }
 
@@ -129,7 +140,17 @@ export function getPitchSurfaceCanvas(pitch: PitchDef): HTMLCanvasElement {
       c.fillStyle = sheen;
       c.fillRect(0, 0, fieldW, fieldH);
     }
-  } else if (pitch.id === 'rocks') {
+  } else {
+    const stripeH = 14;
+    for (let y = 0; y < fieldH; y += stripeH) {
+      const isLight = Math.floor(y / stripeH) % 2 === 0;
+      c.fillStyle = isLight ? pitch.stripeLight : pitch.stripeDark;
+      c.fillRect(0, y, fieldW, Math.min(stripeH, fieldH - y));
+    }
+  }
+
+  // 2. Textura rica específica para las demás canchas (tierra, hielo, arena)
+  if (pitch.id === 'rocks') {
     // Grano de tierra, gravilla y grietas naturales
     for (let i = 0; i < 4200; i++) {
       const dx = rand() * fieldW;
