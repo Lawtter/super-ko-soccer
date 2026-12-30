@@ -23,32 +23,47 @@
           <button id="btn-touch-toggle" type="button" title="Mostrar / Ocultar controles">🎮</button>
         </div>
 
-        <!-- Controles móviles (Joystick + 3 botones) visibles por defecto -->
+        <!-- Controles móviles estilo Street Fighter Arcade (Joystick 8-vías + 4 botones de cristal) -->
         <div id="touch-controls" class="touch-controls visible" aria-hidden="false">
           <div class="dpad" id="touch-dpad">
-            <div class="dpad-ring"></div>
-            <div class="dpad-cross">
-              <div class="dpad-arm dpad-h"></div>
-              <div class="dpad-arm dpad-v"></div>
-            </div>
+            <svg class="dpad-arrows" viewBox="0 0 160 160" aria-hidden="true">
+              <defs>
+                <linearGradient id="sf-gold" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#fef08a" stop-opacity="0.95" />
+                  <stop offset="55%" stop-color="#facc15" stop-opacity="0.82" />
+                  <stop offset="100%" stop-color="#ca8a04" stop-opacity="0.88" />
+                </linearGradient>
+              </defs>
+              <!-- 8 flechas doradas biseladas (N, NE, E, SE, S, SW, W, NW) -->
+              <polygon class="dir-arrow" data-dir="n" points="80,6 97,26 63,26" />
+              <polygon class="dir-arrow" data-dir="s" points="80,154 97,134 63,134" />
+              <polygon class="dir-arrow" data-dir="w" points="6,80 26,63 26,97" />
+              <polygon class="dir-arrow" data-dir="e" points="154,80 134,63 134,97" />
+              <polygon class="dir-arrow" data-dir="nw" points="25,25 50,28 28,50" />
+              <polygon class="dir-arrow" data-dir="ne" points="135,25 110,28 132,50" />
+              <polygon class="dir-arrow" data-dir="sw" points="25,135 50,132 28,110" />
+              <polygon class="dir-arrow" data-dir="se" points="135,135 110,132 132,110" />
+            </svg>
             <div class="dpad-thumb" id="dpad-thumb"></div>
           </div>
 
           <div class="action-pad">
-            <button class="btn-retro btn-c" data-action="jump" type="button">
-              <span>C</span>
-              <small>CENTRO / SALTO</small>
+            <button class="btn-retro btn-sf-p" data-action="a" type="button">
+              <span>A</span>
+              <small>PASE</small>
             </button>
-            <div class="ab-row">
-              <button class="btn-retro btn-a" data-action="a" type="button">
-                <span>A</span>
-                <small>PASE / BARR</small>
-              </button>
-              <button class="btn-retro btn-b" data-action="b" type="button">
-                <span>B</span>
-                <small>TIRO / GOLPE</small>
-              </button>
-            </div>
+            <button class="btn-retro btn-sf-sp" data-action="sp" type="button">
+              <span>SP</span>
+              <small>SÚPER</small>
+            </button>
+            <button class="btn-retro btn-sf-k" data-action="b" type="button">
+              <span>B</span>
+              <small>TIRO</small>
+            </button>
+            <button class="btn-retro btn-sf-f" data-action="jump" type="button">
+              <span>C</span>
+              <small>SALTO</small>
+            </button>
           </div>
         </div>
       </div>

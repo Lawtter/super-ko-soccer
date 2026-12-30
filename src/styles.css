@@ -445,14 +445,14 @@ body {
   }
 }
 
-/* Controles táctiles estilo móvil (Joystick + 3 botones) */
+/* Controles táctiles estilo Street Fighter Arcade (Joystick 8-vías dorado + esfera roja + 4 botones de cristal) */
 .touch-controls {
   display: none;
   position: absolute;
   inset: 0;
   z-index: 15;
   pointer-events: none;
-  padding: 18px 24px 26px;
+  padding: 14px 20px 18px;
   justify-content: space-between;
   align-items: flex-end;
 }
@@ -463,146 +463,201 @@ body {
 
 .dpad {
   position: relative;
-  width: 138px;
-  height: 138px;
+  width: 154px;
+  height: 154px;
   border-radius: 50%;
-  background: rgba(15, 23, 42, 0.42);
-  border: 2px solid rgba(255, 255, 255, 0.28);
+  background: transparent;
   pointer-events: auto;
   touch-action: none;
-  backdrop-filter: blur(2px);
 }
 
-.dpad-ring {
+.dpad-arrows {
   position: absolute;
-  inset: 14px;
-  border-radius: 50%;
-  border: 1px dashed rgba(255, 255, 255, 0.18);
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.55));
 }
 
-.dpad-cross {
-  position: absolute;
-  inset: 22px;
+.dir-arrow {
+  fill: url(#sf-gold);
+  stroke: rgba(255, 255, 255, 0.65);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  opacity: 0.72;
+  transition: opacity 0.06s ease, filter 0.06s ease;
 }
 
-.dpad-arm {
-  position: absolute;
-  background: rgba(255, 255, 255, 0.14);
-  border-radius: 6px;
-}
-
-.dpad-h {
-  left: 0;
-  right: 0;
-  top: 36%;
-  height: 28%;
-}
-
-.dpad-v {
-  top: 0;
-  bottom: 0;
-  left: 36%;
-  width: 28%;
+.dir-arrow.active {
+  opacity: 1;
+  fill: #fef08a;
+  stroke: #ffffff;
+  filter: drop-shadow(0 0 6px rgba(250, 204, 21, 0.95));
 }
 
 .dpad-thumb {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 48px;
-  height: 48px;
-  margin-left: -24px;
-  margin-top: -24px;
+  width: 68px;
+  height: 68px;
+  margin-left: -34px;
+  margin-top: -34px;
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 35%, #fef08a, #eab308);
-  border: 2px solid #ffffff;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+  background:
+    radial-gradient(circle at 34% 28%, rgba(255, 255, 255, 0.85) 0%, rgba(255, 255, 255, 0.12) 26%, transparent 45%),
+    radial-gradient(circle at 50% 52%, rgba(220, 38, 38, 0.78) 0%, rgba(185, 28, 28, 0.66) 56%, rgba(127, 29, 29, 0.48) 100%);
+  border: 2px solid rgba(255, 235, 235, 0.42);
+  box-shadow:
+    inset 0 6px 12px rgba(255, 255, 255, 0.35),
+    inset 0 -8px 14px rgba(69, 10, 10, 0.55),
+    0 6px 18px rgba(0, 0, 0, 0.45);
   pointer-events: none;
   transition: transform 0.04s linear;
 }
 
+/* Pad derecho en formación ergonómica 2x2 inclinada (estilo Street Fighter Mobile) */
 .action-pad {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 10px;
-  pointer-events: auto;
+  position: relative;
+  width: 174px;
+  height: 162px;
+  pointer-events: none;
   touch-action: none;
 }
 
-.ab-row {
-  display: flex;
-  gap: 14px;
-}
-
 .btn-retro {
-  width: 76px;
-  height: 76px;
+  position: absolute;
+  width: 72px;
+  height: 72px;
   border-radius: 50%;
-  border: 2px solid rgba(255, 255, 255, 0.45);
-  color: #ffffff;
-  font-family: inherit;
+  border: 2.5px solid rgba(255, 255, 255, 0.72);
+  color: rgba(255, 255, 255, 0.94);
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  pointer-events: auto;
   touch-action: none;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.48);
+  overflow: hidden;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+  box-shadow:
+    inset 0 10px 14px rgba(255, 255, 255, 0.38),
+    inset 0 -8px 12px rgba(0, 0, 0, 0.28),
+    0 6px 16px rgba(0, 0, 0, 0.42);
   transition: transform 0.05s ease, filter 0.05s ease;
 }
 
+/* Brillo superior tipo burbuja de cristal */
+.btn-retro::before {
+  content: '';
+  position: absolute;
+  top: 4px;
+  left: 14%;
+  right: 14%;
+  height: 36%;
+  border-radius: 50%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.58) 0%, rgba(255, 255, 255, 0) 100%);
+  pointer-events: none;
+}
+
 .btn-retro span {
-  font-size: 20px;
+  position: relative;
+  z-index: 1;
+  font-size: 27px;
   font-weight: 900;
-  line-height: 1;
+  line-height: 0.95;
+  letter-spacing: -0.02em;
 }
 
 .btn-retro small {
-  font-size: 8px;
+  position: relative;
+  z-index: 1;
+  font-size: 8.5px;
   font-weight: 800;
-  letter-spacing: 0.02em;
-  opacity: 0.95;
-  margin-top: 3px;
+  letter-spacing: 0.05em;
+  opacity: 0.92;
+  margin-top: 2px;
   text-align: center;
-  line-height: 1.05;
+  line-height: 1;
 }
 
-.btn-a {
-  background: rgba(37, 99, 235, 0.72);
+/* P (Verde cristal, arriba-izquierda) */
+.btn-sf-p {
+  left: 4px;
+  top: 16px;
+  background: radial-gradient(circle at 50% 42%, rgba(134, 239, 172, 0.72) 0%, rgba(34, 197, 94, 0.62) 60%, rgba(21, 128, 61, 0.74) 100%);
+  border-color: rgba(187, 247, 208, 0.85);
 }
 
-.btn-b {
-  background: rgba(220, 38, 38, 0.76);
+/* SP (Dorado cristal, arriba-derecha más elevado y un poco más grande) */
+.btn-sf-sp {
+  right: 0;
+  top: 0;
+  width: 78px;
+  height: 78px;
+  background: radial-gradient(circle at 50% 42%, rgba(254, 240, 138, 0.78) 0%, rgba(234, 179, 8, 0.66) 60%, rgba(161, 98, 7, 0.76) 100%);
+  border-color: rgba(254, 249, 195, 0.92);
+  box-shadow:
+    inset 0 10px 14px rgba(255, 255, 255, 0.45),
+    inset 0 -8px 12px rgba(113, 63, 18, 0.35),
+    0 0 14px rgba(250, 204, 21, 0.42),
+    0 6px 16px rgba(0, 0, 0, 0.45);
 }
 
-.btn-c {
-  width: 82px;
-  height: 60px;
-  border-radius: 18px;
-  background: rgba(234, 179, 8, 0.78);
-  color: #0f172a;
+/* K (Verde lima cristal, abajo-izquierda) */
+.btn-sf-k {
+  left: 2px;
+  bottom: 0;
+  background: radial-gradient(circle at 50% 42%, rgba(163, 230, 53, 0.72) 0%, rgba(74, 222, 128, 0.58) 58%, rgba(22, 163, 74, 0.74) 100%);
+  border-color: rgba(217, 249, 157, 0.85);
+}
+
+/* F (Azul cian cristal, abajo-derecha) */
+.btn-sf-f {
+  right: 6px;
+  bottom: 8px;
+  background: radial-gradient(circle at 50% 42%, rgba(165, 243, 252, 0.76) 0%, rgba(56, 189, 248, 0.62) 60%, rgba(2, 132, 199, 0.74) 100%);
+  border-color: rgba(207, 250, 254, 0.88);
 }
 
 .btn-retro.pressed {
   transform: scale(0.91);
-  filter: brightness(1.3);
+  filter: brightness(1.32);
 }
 
 @media (max-width: 680px) {
   .touch-controls {
-    padding: 10px 14px 14px;
+    padding: 10px 12px 12px;
   }
   .dpad {
-    width: 116px;
-    height: 116px;
+    width: 132px;
+    height: 132px;
+  }
+  .dpad-thumb {
+    width: 58px;
+    height: 58px;
+    margin-left: -29px;
+    margin-top: -29px;
+  }
+  .action-pad {
+    width: 150px;
+    height: 140px;
   }
   .btn-retro {
-    width: 64px;
-    height: 64px;
+    width: 62px;
+    height: 62px;
   }
-  .btn-c {
-    width: 72px;
-    height: 52px;
+  .btn-sf-sp {
+    width: 66px;
+    height: 66px;
+  }
+  .btn-retro span {
+    font-size: 22px;
+  }
+  .btn-retro small {
+    font-size: 7.5px;
   }
 }

@@ -82,11 +82,18 @@ export class InputManager {
 
     if (dpad && thumb) {
       let activePointerId: number | null = null;
+      const dirArrows = Array.from(dpad.querySelectorAll<SVGElement>('.dir-arrow'));
+      const setActiveArrow = (dirName: string | null) => {
+        for (const el of dirArrows) {
+          el.classList.toggle('active', el.dataset.dir === dirName);
+        }
+      };
+
       const updateStick = (clientX: number, clientY: number) => {
         const rect = dpad.getBoundingClientRect();
         const cx = rect.left + rect.width / 2;
         const cy = rect.top + rect.height / 2;
-        const maxR = rect.width * 0.36;
+        const maxR = rect.width * 0.34;
         const vx = clientX - cx;
         const vy = clientY - cy;
         const dist = Math.hypot(vx, vy);
@@ -99,9 +106,15 @@ export class InputManager {
         if (dist > 10) {
           this.touchDir.x = Math.cos(angle);
           this.touchDir.y = Math.sin(angle);
+          // Iluminar la flecha dorada de 8 direcciones más cercana
+          const deg = ((angle * 180) / Math.PI + 360) % 360;
+          const sector = Math.round(deg / 45) % 8;
+          const dirs = ['e', 'se', 's', 'sw', 'w', 'nw', 'n', 'ne'];
+          setActiveArrow(dirs[sector]);
         } else {
           this.touchDir.x = 0;
           this.touchDir.y = 0;
+          setActiveArrow(null);
         }
       };
 
@@ -110,6 +123,7 @@ export class InputManager {
         this.touchDir.x = 0;
         this.touchDir.y = 0;
         thumb.style.transform = 'translate(0px, 0px)';
+        setActiveArrow(null);
       };
 
       dpad.addEventListener('pointerdown', (e) => {
@@ -138,6 +152,10 @@ export class InputManager {
         if (action === 'a') this.touchA = pressed;
         if (action === 'b') this.touchB = pressed;
         if (action === 'jump') this.touchJump = pressed;
+        if (action === 'sp') {
+          this.touchA = pressed;
+          this.touchB = pressed;
+        }
       };
       btn.addEventListener('pointerdown', (e) => {
         e.preventDefault();
