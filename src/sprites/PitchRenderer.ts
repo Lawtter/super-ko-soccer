@@ -1795,24 +1795,50 @@ export function drawBall(
     return;
   }
 
-  // --- TIRO ENJAMBRE DE ABEJAS ---
+  // --- TIRO ENJAMBRE DE ABEJAS (Fase 1: recoge abejas alrededor -> Fase 2: nube gigante de 14 abejas zumbando!) ---
   if (ball.superType === 'bees') {
     const now = performance.now() / 1000;
+    const st = ball.superTimer ?? 1.0;
+    const gathering = st < 0.75;
     const drawY = by - bz;
-    ctx.fillStyle = '#eab308';
+
+    // Aura dorada de panal / zumbido
+    const bGlow = ctx.createRadialGradient(bx, drawY, 2, bx, drawY, gathering ? 28 : 22);
+    bGlow.addColorStop(0, 'rgba(250, 204, 21, 0.55)');
+    bGlow.addColorStop(1, 'rgba(250, 204, 21, 0)');
+    ctx.fillStyle = bGlow;
     ctx.beginPath();
-    ctx.arc(bx, drawY, 5.5, 0, Math.PI * 2);
+    ctx.arc(bx, drawY, gathering ? 28 : 22, 0, Math.PI * 2);
     ctx.fill();
-    for (let i = 0; i < 6; i++) {
-      const ang = now * 14 + i * 1.05;
-      const rx = bx + Math.cos(ang) * 11;
-      const ry = drawY + Math.sin(ang * 1.4) * 8;
+
+    // Balón central miel-dorado
+    ctx.fillStyle = '#eab308';
+    ctx.strokeStyle = '#713f12';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(bx, drawY, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // 14 abejitas animadas: al inicio convergen desde afuera (recogiendo el enjambre), luego vuelan en nube densa!
+    const gatherFrac = gathering ? Math.max(0, 1 - st / 0.75) : 0; // 1 -> 0
+    const beeCount = gathering ? 12 : 16;
+    for (let i = 0; i < beeCount; i++) {
+      const ang = now * (gathering ? 10 : 16) + (i * Math.PI * 2) / beeCount;
+      const orbitR = gathering
+        ? 10 + gatherFrac * 44 + (i % 3) * 5
+        : 7 + (i % 4) * 5.2 + Math.sin(now * 20 + i) * 3;
+      const rx = bx + Math.cos(ang) * orbitR;
+      const ry = drawY + Math.sin(ang * 1.25) * (orbitR * 0.72);
+      // Cuerpo amarillo con rayitas negras + alitas blancas aleteando
       ctx.fillStyle = '#fde047';
-      ctx.fillRect(rx - 2, ry - 1.5, 4, 3);
-      ctx.fillStyle = '#111111';
-      ctx.fillRect(rx - 1, ry - 1.5, 1.5, 3);
-      ctx.fillStyle = 'rgba(255,255,255,0.85)';
-      ctx.fillRect(rx - 1, ry - 3, 2, 1.5);
+      ctx.fillRect(rx - 2.5, ry - 1.5, 5, 3);
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(rx - 1.2, ry - 1.5, 1.3, 3);
+      ctx.fillRect(rx + 1.0, ry - 1.5, 1.2, 3);
+      const wingUp = Math.floor(now * 40 + i) % 2 === 0;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+      ctx.fillRect(rx - 1.5, ry - (wingUp ? 3.5 : 2.2), 3, 1.6);
     }
     return;
   }

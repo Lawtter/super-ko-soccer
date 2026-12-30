@@ -1025,9 +1025,17 @@ function update(dt: number): void {
         audio.jump();
       }
     } else if (currentShot === 'bees') {
-      ball.x += 215 * dt;
-      ball.y = 132 + Math.sin(shotTime * 26) * 12;
-      ball.z = 10;
+      // Fase 1 (0..0.75s): recoge las abejas alrededor del balón -> Fase 2: ¡sale disparada la nube de abejas!
+      if (shotTime < 0.75) {
+        ball.vx = 0;
+        ball.vy = 0;
+        ball.z = 10;
+      } else {
+        ball.vx = 225;
+        ball.x += 225 * dt;
+        ball.y = 132 + Math.sin(shotTime * 24) * 12;
+        ball.z = 10;
+      }
     } else if (currentShot === 'disco' || currentShot === 'cactus') {
       ball.x += 215 * dt;
       ball.z = 6;
