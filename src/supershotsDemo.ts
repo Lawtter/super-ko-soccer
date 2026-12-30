@@ -1,6 +1,12 @@
-import { TEAMS, buildPlayerCosmetics, type PlayerCosmetics } from './data/teams';
+import { TEAMS, buildPlayerCosmetics, type PlayerCosmetics, type SuperShotType } from './data/teams';
 import { drawLayeredPlayer, type RenderablePlayer } from './sprites/LayeredPlayer';
-import { drawHeartShape, drawSharkBall } from './sprites/PitchRenderer';
+import {
+  drawBall,
+  drawHeartShape,
+  drawMeteorCraters,
+  drawSharkBall,
+  type MeteorCrater,
+} from './sprites/PitchRenderer';
 import { drawSuperCutIn, getShoutForShot, type SuperCutInState } from './ui/SuperCutIn';
 import { audio } from './audio/RetroAudio';
 
@@ -19,7 +25,17 @@ type DemoShotId =
   | 'kangaroo'
   | 'blackhole'
   | 'quake'
-  | 'heart';
+  | 'heart'
+  | 'rhino'
+  | 'trex'
+  | 'unicorn'
+  | 'phoenix'
+  | 'octopus'
+  | 'ufo'
+  | 'disco'
+  | 'portal'
+  | 'bees'
+  | 'cactus';
 
 interface ShotSpec {
   id: DemoShotId;
@@ -151,6 +167,86 @@ const SHOTS: ShotSpec[] = [
     detail: 'Un corazón rosado palpitante vuela con destellos y lluvia de corazoncitos flechando y levantando a los defensas.',
     color: '#ec4899',
   },
+  {
+    id: 'rhino',
+    emoji: '🦏',
+    name: 'TIRO RINOCERONTE',
+    short: 'Arranca lento, acelera y busca defensas como target',
+    detail: 'Corre lento pisando fuerte, luego embiste turbo buscando automáticamente a los defensas delante para limpiar el camino al arco.',
+    color: '#94a3b8',
+  },
+  {
+    id: 'trex',
+    emoji: '🦖',
+    name: 'TIRO T-REX',
+    short: 'Dinosaurio jurásico mordiendo y temblando',
+    detail: 'Cabeza gigante de T-Rex que avanza a pisotones haciendo temblar el campo y mandando a volar rivales.',
+    color: '#22c55e',
+  },
+  {
+    id: 'unicorn',
+    emoji: '🦄',
+    name: 'TIRO UNICORNIO',
+    short: 'Saltitos mágicos con estela arcoíris',
+    detail: 'Cabeza de unicornio con cuerno dorado saltando con estela de arcoíris y destellos mágicos hacia el gol.',
+    color: '#f472b6',
+  },
+  {
+    id: 'phoenix',
+    emoji: '🦅',
+    name: 'TIRO FÉNIX',
+    short: 'Alas gigantes de fuego en picada al arco',
+    detail: 'Vuela alto batiendo sus alas de fuego incandescentes y cae en picada directo hacia la portería.',
+    color: '#f97316',
+  },
+  {
+    id: 'octopus',
+    emoji: '🐙',
+    name: 'TIRO PULPO',
+    short: 'Pulpo morado ondulante soltando tinta',
+    detail: 'Un pulpo morado nada ondulando por la cancha soltando manchas de tinta oscura a su paso.',
+    color: '#a855f7',
+  },
+  {
+    id: 'ufo',
+    emoji: '🛸',
+    name: 'TIRO OVNI',
+    short: 'Platillo volador que levita rivales con rayo verde',
+    detail: 'Flota sobre el césped con un rayo verde abductor que levanta en el aire a los defensas cercanos.',
+    color: '#4ade80',
+  },
+  {
+    id: 'disco',
+    emoji: '🪩',
+    name: 'TIRO BOLA DISCO',
+    short: 'Láseres de fiesta que paralizan bailando',
+    detail: 'Bola de espejos girando con láseres de colores que deja a los defensas inmovilizados bailando.',
+    color: '#ec4899',
+  },
+  {
+    id: 'portal',
+    emoji: '🌀',
+    name: 'TIRO PORTAL',
+    short: 'Entra en portal azul y sale en portal naranja',
+    detail: 'Se teletransporta a mitad de cancha saltándose los defensas del medio (marca al arquero igual que Meteorito!).',
+    color: '#38bdf8',
+  },
+  {
+    id: 'bees',
+    emoji: '🐝',
+    name: 'TIRO ENJAMBRE',
+    short: 'Abejas zumbando en zig-zag veloz',
+    detail: 'Rodeado de abejitas amarillas y negras zumbando en zig-zag rápido hacia el arco.',
+    color: '#fde047',
+  },
+  {
+    id: 'cactus',
+    emoji: '🌵',
+    name: 'TIRO CACTUS',
+    short: 'Esfera de espinas girando sin freno',
+    detail: 'Un cactus espinoso gira velozmente arrollando defensas sin perder impulso.',
+    color: '#16a34a',
+  },
 ];
 
 // Coordenadas lógicas base (426x240), renderizadas a 2x (852x480) para mezclar 8-bit nítido + 2D HD suave!
@@ -178,6 +274,9 @@ let shake = 0;
 let activeCutIn: SuperCutInState | null = null;
 let keeperModalShown = false;
 let bombExploded = false;
+let portalUsed = false;
+let meteorDiveStarted = false;
+let meteorCraters: MeteorCrater[] = [];
 
 interface SimActor extends RenderablePlayer {
   vx: number;
@@ -319,17 +418,17 @@ function resetSim(): void {
   ball = {
     x: 92,
     y: 132,
-    z: currentShot === 'shark' ? 0 : 8,
+    z: currentShot === 'shark' || currentShot === 'rhino' || currentShot === 'trex' ? 0 : 8,
     vx:
       currentShot === 'meteor'
-        ? 145
-        : currentShot === 'rocket'
-          ? 75
+        ? 0
+        : currentShot === 'rocket' || currentShot === 'rhino'
+          ? 85
           : currentShot === 'bowling'
             ? 175
             : 210,
     vy: 0,
-    vz: currentShot === 'meteor' ? 285 : currentShot === 'kangaroo' ? 230 : 0,
+    vz: currentShot === 'meteor' ? 84 : currentShot === 'kangaroo' ? 230 : 0,
     active: true,
     trail: [],
   };
@@ -337,6 +436,9 @@ function resetSim(): void {
   const spec = SHOTS.find((s) => s.id === currentShot)!;
   keeperModalShown = false;
   bombExploded = false;
+  portalUsed = false;
+  meteorDiveStarted = false;
+  meteorCraters = [];
   activeCutIn = {
     cosmetics: shooter.cosmetics,
     shotName: spec.name,
@@ -465,9 +567,38 @@ function update(dt: number): void {
         });
       }
     } else if (currentShot === 'meteor') {
-      ball.x += ball.vx * dt;
-      ball.z += ball.vz * dt;
-      ball.vz -= 350 * dt;
+      // Trayectoria triangular: sube vertical hasta el tope visible (1.3s), pausa arriba (0.25s) y baja diagonal recta al cráter!
+      const maxZ = 108;
+      if (shotTime < 1.3) {
+        ball.vx = 0;
+        ball.vy = 0;
+        ball.z = Math.min(maxZ, ball.z + (maxZ / 1.3) * dt);
+      } else if (shotTime < 1.55) {
+        ball.vx = 0;
+        ball.vy = 0;
+        ball.z = maxZ;
+      } else {
+        if (!meteorDiveStarted) {
+          meteorDiveStarted = true;
+          const diveT = 0.42;
+          ball.vx = (332 - ball.x) / diveT;
+          ball.vy = (132 - ball.y) / diveT;
+          ball.vz = -ball.z / diveT;
+        }
+        ball.x += ball.vx * dt;
+        ball.y += ball.vy * dt;
+        ball.z += ball.vz * dt;
+        if (ball.z <= 0) {
+          ball.z = 0;
+          if (meteorCraters.length === 0) {
+            meteorCraters.push({ x: ball.x, y: ball.y, life: 5.0, maxLife: 5.0 });
+            shake = 0.3;
+            audio.ko();
+          }
+          ball.vz = 0;
+          ball.vx = Math.max(ball.vx, 240);
+        }
+      }
       if (Math.random() < 0.7) {
         particles.push({
           x: ball.x - 3,
@@ -679,6 +810,63 @@ function update(dt: number): void {
           size: 3,
         });
       }
+    } else if (currentShot === 'rhino') {
+      const charging = shotTime > 0.42;
+      const spd = charging ? 265 : 95;
+      let aimX = 1;
+      let aimY = 0;
+      if (charging) {
+        const nextDef = defenders.find((d) => !d.hit && d.x > ball.x + 2);
+        if (nextDef) {
+          const dx = nextDef.x - ball.x;
+          const dy = nextDef.y - ball.y;
+          const l = Math.hypot(dx, dy) || 1;
+          aimX = dx / l;
+          aimY = dy / l;
+        }
+      }
+      ball.vx = aimX * spd;
+      ball.vy = aimY * spd;
+      ball.x += ball.vx * dt;
+      ball.y += ball.vy * dt;
+      ball.z = 0;
+    } else if (currentShot === 'trex') {
+      ball.x += 215 * dt;
+      ball.z = Math.abs(Math.sin(shotTime * 10)) * 7;
+      if (Math.sin(shotTime * 10) < -0.92) shake = Math.max(shake, 0.08);
+    } else if (currentShot === 'unicorn') {
+      ball.x += 210 * dt;
+      ball.z = Math.abs(Math.sin(shotTime * 8)) * 22;
+    } else if (currentShot === 'phoenix') {
+      ball.x += 225 * dt;
+      ball.z = ball.x < 260 ? Math.min(36, ball.z + 55 * dt) : Math.max(4, ball.z - 125 * dt);
+    } else if (currentShot === 'octopus') {
+      ball.x += 205 * dt;
+      ball.y = 132 + Math.sin(shotTime * 11) * 14;
+      ball.z = 6;
+    } else if (currentShot === 'ufo') {
+      ball.x += 205 * dt;
+      ball.z = 20 + Math.sin(shotTime * 8) * 3;
+      for (const d of defenders) {
+        if (!d.hit && Math.hypot(d.x - ball.x, d.y - ball.y) < 36) {
+          d.z = Math.min(18, d.z + 65 * dt);
+        }
+      }
+    } else if (currentShot === 'portal') {
+      ball.x += 220 * dt;
+      if (!portalUsed && shotTime > 0.28) {
+        portalUsed = true;
+        ball.x += 110;
+        ball.trail = [];
+        audio.jump();
+      }
+    } else if (currentShot === 'bees') {
+      ball.x += 215 * dt;
+      ball.y = 132 + Math.sin(shotTime * 26) * 12;
+      ball.z = 10;
+    } else if (currentShot === 'disco' || currentShot === 'cactus') {
+      ball.x += 215 * dt;
+      ball.z = 6;
     }
 
     const canHitDefenders =
@@ -817,6 +1005,9 @@ function render(): void {
 
   // Mini tarjeta comparativa arriba-izquierda (Capitán 8-bit vs Skin 2D HD de Tienda!)
   drawSkinComparisonBadge();
+
+  // Cráter animado del Meteorito en la cancha
+  drawMeteorCraters(ctx, meteorCraters, 0, 0);
 
   // Diana roja del meteorito
   if (currentShot === 'meteor' && ball.active && ball.z > 10) {
@@ -1350,6 +1541,37 @@ function drawHdSuperBall(): void {
       }
     }
     ctx.restore();
+    return;
+  }
+
+  if (
+    currentShot === 'meteor' ||
+    currentShot === 'rhino' ||
+    currentShot === 'trex' ||
+    currentShot === 'unicorn' ||
+    currentShot === 'phoenix' ||
+    currentShot === 'octopus' ||
+    currentShot === 'ufo' ||
+    currentShot === 'disco' ||
+    currentShot === 'portal' ||
+    currentShot === 'bees' ||
+    currentShot === 'cactus'
+  ) {
+    drawBall(
+      ctx,
+      {
+        x: bx,
+        y: by,
+        z: bz,
+        vx: ball.vx,
+        spin: t * 8,
+        superType: currentShot as SuperShotType,
+        portalUsed,
+        trail: ball.trail,
+      },
+      0,
+      0
+    );
     return;
   }
 
