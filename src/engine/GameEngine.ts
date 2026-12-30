@@ -81,6 +81,7 @@ export interface PlayerEntity extends RenderablePlayer {
   lastCombatMove: 'none' | 'slide' | 'shoulder' | 'hurricane' | 'dive';
   comboTimer: number;
   cactusThornsPending: boolean;
+  heartCharmedPending: boolean;
   tornadoCooldown: number;
   cosmetics: PlayerCosmetics;
 }
@@ -389,6 +390,7 @@ export class GameEngine {
           lastCombatMove: 'none',
           comboTimer: 0,
           cactusThornsPending: false,
+          heartCharmedPending: false,
           tornadoCooldown: 0,
           cosmetics,
         };
@@ -469,6 +471,7 @@ export class GameEngine {
       p.hurricaneCharge = 0;
       p.hurricaneReady = false;
       p.cactusThornsPending = false;
+      p.heartCharmedPending = false;
       p.flashTimer = 0;
       p.rockCooldown = 0;
     });
@@ -520,6 +523,7 @@ export class GameEngine {
       p.hurricaneCharge = 0;
       p.hurricaneReady = false;
       p.cactusThornsPending = false;
+      p.heartCharmedPending = false;
       p.flashTimer = 0;
       p.rockCooldown = 0;
       p.hasBall = false;
@@ -2040,6 +2044,15 @@ export class GameEngine {
             p.vy = 0;
             this.spawnImpact(p.x, p.y, p.z, '#16a34a', '#fde047', 0.85, '🌵¡ESPINAS!');
             audio.tackle();
+          } else if (p.heartCharmedPending) {
+            // ¡Si fue golpeado por el Tiro Corazón, al pararse queda 1 segundo enamorado!
+            p.heartCharmedPending = false;
+            p.state = 'hurt';
+            p.stateTimer = 1.0;
+            p.vx = 0;
+            p.vy = 0;
+            this.spawnImpact(p.x, p.y, p.z, '#ec4899', '#fde047', 0.9, '💖¡ENAMORADO!');
+            audio.blip();
           } else {
             p.state = 'idle';
           }
@@ -2997,9 +3010,11 @@ export class GameEngine {
                 this.meteorCraters.push({ x: this.ball.x, y: this.ball.y, life: 5.5, maxLife: 5.5, kind: 'bomb' });
                 this.spawnImpact(this.ball.x, this.ball.y, 2, '#ef4444', '#fde047', 1.4, 'TNT!', 0.06);
               }
-              // Si es Tiro Cactus -> al pararse del KO queda pegado 1 segundo extra por las espinas!
+              // Si es Tiro Cactus o Tiro Corazón -> al pararse del KO queda 1 segundo extra por espinas / enamorado!
               if (this.ball.superType === 'cactus') {
                 p.cactusThornsPending = true;
+              } else if (this.ball.superType === 'heart') {
+                p.heartCharmedPending = true;
               }
               // Incluso si el Meteorito está subiendo vertical (vx=0, vy=0), los manda a volar lejos!
               const hasHoriz = Math.abs(this.ball.vx) + Math.abs(this.ball.vy) > 5;
