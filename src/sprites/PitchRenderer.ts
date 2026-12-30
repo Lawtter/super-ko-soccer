@@ -1603,108 +1603,126 @@ export function drawBall(
     return;
   }
 
-  // --- TIRO PULPO (KRAKEN / PULPO GIGANTE DE MAR PROFUNDO con 6 tentáculos con ventosas, ojos feroces y nubes de tinta!) ---
+  // --- TIRO PULPO (KRAKEN ANIME CEL-SHADED: cúpula estilizada, 5 tentáculos gruesos cónicos con ventosas y tinta!) ---
   if (ball.superType === 'octopus') {
     const now = performance.now() / 1000;
     const dir = (ball.vx ?? 1) >= 0 ? 1 : -1;
     const drawY = by - bz;
+    const bob = Math.sin(now * 10) * 2.5;
 
-    // Manchas oscuras orgánicas de tinta de pulpo salpicando el césped
+    // Estela de manchas de tinta oscura en el césped
     for (let i = 0; i < ball.trail.length; i += 2) {
       const pt = ball.trail[i];
       const a = (i + 1) / (ball.trail.length + 1);
-      ctx.fillStyle = 'rgba(30, 10, 60, 0.65)';
-      ctx.globalAlpha = a * 0.75;
+      ctx.fillStyle = 'rgba(24, 10, 48, 0.62)';
+      ctx.globalAlpha = a * 0.7;
       ctx.beginPath();
       ctx.ellipse(Math.round(pt.x - camX), Math.round(pt.y - camY + 3), 5 + a * 6, 3 + a * 3.5, 0, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.globalAlpha = 1;
 
-    // Sombra bajo el Kraken
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+    // Sombra bajo el pulpo
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
     ctx.beginPath();
-    ctx.ellipse(bx - dir * 4, by + 4, 20, 7, 0, 0, Math.PI * 2);
+    ctx.ellipse(bx - dir * 3, by + 5, 22, 7, 0, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.save();
-    ctx.translate(bx, drawY - 4);
+    ctx.translate(bx, drawY - 7 + bob);
     if (dir < 0) ctx.scale(-1, 1);
 
-    // 1. ¡6 tentáculos largos gruesos azotando hacia atrás con VENTOSAS claras!
-    const tentacleOffsets = [-9, -5.5, -2, 2, 5.5, 9];
-    tentacleOffsets.forEach((ty, idx) => {
-      const wave1 = Math.sin(now * 13 + idx * 1.15) * 7;
-      const wave2 = Math.cos(now * 11 + idx * 1.4) * 9;
-      const len = 26 + (idx % 2) * 8;
-      // Contorno oscuro del tentáculo
-      ctx.strokeStyle = '#1e1b4b';
-      ctx.lineWidth = 4.8;
-      ctx.lineCap = 'round';
+    // Helper para dibujar un tentáculo grueso que se afina en punta curvada con ventosas
+    const drawTentacle = (
+      baseY: number,
+      len: number,
+      amp: number,
+      phase: number,
+      fill: string
+    ): void => {
+      const w1 = Math.sin(now * 11 + phase) * amp;
+      const w2 = Math.cos(now * 9 + phase) * amp;
+      ctx.fillStyle = fill;
+      ctx.strokeStyle = '#090d16';
+      ctx.lineWidth = 1.4;
       ctx.beginPath();
-      ctx.moveTo(-4, ty * 0.6);
-      ctx.bezierCurveTo(-12, ty + wave1 * 0.6, -len * 0.75, ty * 1.3 + wave2, -len, ty * 1.1 - wave1 * 0.5);
+      ctx.moveTo(-2, baseY - 3.2);
+      ctx.quadraticCurveTo(-len * 0.45, baseY - 4 + w1, -len, baseY + w2);
+      ctx.quadraticCurveTo(-len * 0.48, baseY + 3.5 + w1, -2, baseY + 3.2);
+      ctx.closePath();
+      ctx.fill();
       ctx.stroke();
 
-      // Color morado intenso del tentáculo
-      ctx.strokeStyle = idx % 2 === 0 ? '#6d28d9' : '#7e22ce';
-      ctx.lineWidth = 3.0;
-      ctx.stroke();
-
-      // Ventosas rosado-lila a lo largo del tentáculo
-      ctx.fillStyle = '#e9d5ff';
-      for (let s = 1; s <= 3; s++) {
-        const f = s / 4;
-        const sx = -4 - (len - 4) * f;
-        const sy = ty * (0.6 + f * 0.6) + Math.sin(now * 13 + idx * 1.15 + s) * 3.5;
+      // Ventosas rosadas ordenadas en la parte inferior del tentáculo
+      ctx.fillStyle = '#f5d0fe';
+      for (let k = 1; k <= 3; k++) {
+        const f = k / 4.2;
+        const sx = -2 - len * f;
+        const sy = baseY + 1.5 + w1 * (f * 0.8);
         ctx.beginPath();
-        ctx.arc(sx, sy + 1.2, 1.3, 0, Math.PI * 2);
+        ctx.arc(sx, sy, 1.35 * (1 - f * 0.35), 0, Math.PI * 2);
         ctx.fill();
       }
-    });
+    };
 
-    // 2. Manto / cabeza grande bulbosa de Kraken con sombreado 3D y manchas bioluminiscentes
-    const headGrad = ctx.createRadialGradient(4, -5, 2, 0, 0, 15);
-    headGrad.addColorStop(0, '#c084fc');
-    headGrad.addColorStop(0.45, '#7e22ce');
-    headGrad.addColorStop(0.85, '#3b0764');
-    headGrad.addColorStop(1, '#1e1b4b');
-    ctx.fillStyle = headGrad;
+    // 1. Tentáculos traseros (tono oscuro para profundidad 3D)
+    drawTentacle(-7, 29, 5, 0.4, '#4c1d95');
+    drawTentacle(7, 30, 5, 2.2, '#4c1d95');
+
+    // 2. Tentáculos delanteros (más vivos, ondulando con fuerza!)
+    drawTentacle(-4, 34, 6.5, 1.2, '#7e22ce');
+    drawTentacle(1, 37, 6, 3.1, '#9333ea');
+    drawTentacle(5, 32, 6.5, 4.7, '#7e22ce');
+
+    // 3. Manto / cabeza estilizada tipo Kraken anime inclinada hacia adelante
+    const domeGrad = ctx.createRadialGradient(4, -8, 2, 2, -2, 16);
+    domeGrad.addColorStop(0, '#d8b4fe');
+    domeGrad.addColorStop(0.35, '#9333ea');
+    domeGrad.addColorStop(0.8, '#581c87');
+    domeGrad.addColorStop(1, '#2e1065');
+    ctx.fillStyle = domeGrad;
     ctx.strokeStyle = '#090d16';
-    ctx.lineWidth = 1.6;
+    ctx.lineWidth = 1.7;
     ctx.beginPath();
-    ctx.moveTo(-8, -7);
-    ctx.quadraticCurveTo(2, -16, 14, -8);
-    ctx.quadraticCurveTo(19, 0, 13, 8);
-    ctx.quadraticCurveTo(2, 12, -8, 7);
-    ctx.closePath();
+    ctx.ellipse(2, -5, 13.5, 11.5, -0.25, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    // Manchas bioluminiscentes en la cabeza del Kraken
-    ctx.fillStyle = 'rgba(216, 180, 254, 0.45)';
+    // Brillo cel-shaded curvo en la frente del pulpo
+    ctx.fillStyle = 'rgba(243, 232, 255, 0.52)';
     ctx.beginPath();
-    ctx.ellipse(-1, -8, 3.5, 2, -0.3, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.ellipse(5, -9, 2.2, 1.4, 0.2, 0, Math.PI * 2);
+    ctx.ellipse(-2, -11, 5, 2.4, -0.35, 0, Math.PI * 2);
     ctx.fill();
 
-    // 3. ¡Ojos rasgados amarillos-rojos feroces de monstruo marino!
+    // 4. Rostro feroz con DOS ojos dorados expresivos + ceño fruncido!
+    // Ojo lejano
     ctx.fillStyle = '#fde047';
     ctx.strokeStyle = '#090d16';
     ctx.lineWidth = 1.1;
     ctx.beginPath();
-    ctx.moveTo(4, -4);
-    ctx.lineTo(12, -2);
-    ctx.lineTo(10, 2);
-    ctx.lineTo(4, 0);
-    ctx.closePath();
+    ctx.ellipse(11, -3, 2.6, 3.0, 0.15, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
-    // Pupila rasgada
-    ctx.fillStyle = '#dc2626';
-    ctx.fillRect(8, -2.5, 1.8, 3.5);
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(11.2, -4.2, 1.3, 2.4);
+
+    // Ojo cercano (más grande)
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.ellipse(5.5, -2, 3.2, 3.4, -0.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(6, -3.4, 1.6, 2.8);
+
+    // Ceño fruncido agresivo sobre ambos ojos
+    ctx.strokeStyle = '#090d16';
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.moveTo(2, -6.5);
+    ctx.lineTo(8.5, -4.2);
+    ctx.lineTo(14, -6.2);
+    ctx.stroke();
 
     ctx.restore();
     return;
