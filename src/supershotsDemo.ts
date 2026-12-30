@@ -1477,35 +1477,138 @@ function drawHdPlayer(ctx: CanvasRenderingContext2D, p: RenderablePlayer, hasAur
   if (p.facing < 0) ctx.scale(-1, 1);
 
   if (p.state === 'ko') {
-    // KO 2D HD con ojos gigantes brotados suaves!
-    ctx.rotate(p.z > 2 ? -0.35 : 0);
-    // Cuerpo tumbado
-    roundRect(ctx, -10, -8, 16, 7, 3, c.jerseyPrimary, '#0f172a', 1.2);
-    // Cabeza
-    ctx.fillStyle = c.skin;
+    // KO 2D HD completo: piernas, guayos, pantaloneta, brazos, manos/guantes, pelo y ojos brotados!
+    const airborne = p.z > 2;
+    const flail = airborne ? Math.sin(p.animTime * 20) * 3.2 : 0;
+    const handCol = p.isKeeper ? '#f8fafc' : c.skin;
+
+    ctx.rotate(airborne ? -0.34 : 0);
+
+    // Pierna trasera (media + guayo) pateando al aire
+    ctx.save();
+    ctx.translate(-11, -6.5);
+    ctx.rotate(airborne ? -0.35 + flail * 0.14 : -0.18);
+    roundRect(ctx, -6, -1.6, 5.5, 3.2, 1.3, c.socksColor, '#0f172a', 0.9);
+    roundRect(ctx, -9.2, -2.0, 4.4, 3.8, 1.4, c.bootsColor, '#0f172a', 0.95);
+    ctx.restore();
+
+    // Brazo trasero (manga + antebrazo + mano/guante) agitado arriba
+    ctx.save();
+    ctx.translate(1.5, -8.5);
+    ctx.rotate(airborne ? -1.15 - flail * 0.15 : -0.65);
+    roundRect(ctx, -1.6, -4.6, 3.4, 4.2, 1.3, c.jerseyPrimary, '#0f172a', 0.95);
+    roundRect(ctx, -1.5, -8.4, 3.0, 4.4, 1.3, c.skin, '#0f172a', 0.9);
+    ctx.fillStyle = handCol;
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.arc(0, -9.2, p.isKeeper ? 2.4 : 1.9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // Pantaloneta
+    roundRect(ctx, -12.5, -8.5, 7.2, 6.8, 2.2, c.shortsColor, '#0f172a', 1.1);
+
+    // Pierna delantera (media + guayo)
+    ctx.save();
+    ctx.translate(-10.5, -3.2);
+    ctx.rotate(airborne ? 0.35 - flail * 0.14 : 0.15);
+    roundRect(ctx, -6, -1.6, 5.5, 3.2, 1.3, c.socksColor, '#0f172a', 0.9);
+    roundRect(ctx, -9.2, -2.0, 4.4, 3.8, 1.4, c.bootsColor, '#0f172a', 0.95);
+    ctx.restore();
+
+    // Torso / Camiseta con brillo 2D HD + franja deportiva
+    const jKoGrad = ctx.createLinearGradient(-6, -10, 5, -1);
+    jKoGrad.addColorStop(0, '#ffffff');
+    jKoGrad.addColorStop(0.28, c.jerseyPrimary);
+    jKoGrad.addColorStop(1, c.jerseyPrimary);
+    roundRect(ctx, -6.5, -9.2, 11.5, 7.6, 2.8, jKoGrad, '#0f172a', 1.2);
+    ctx.fillStyle = c.jerseyAccent;
+    ctx.fillRect(-2.2, -8.4, 2.5, 6.0);
+
+    // Brazo delantero (manga + antebrazo + mano/guante)
+    ctx.save();
+    ctx.translate(1.2, -2.2);
+    ctx.rotate(airborne ? 0.95 + flail * 0.15 : 0.42);
+    roundRect(ctx, -1.6, 0, 3.4, 4.0, 1.3, c.jerseyPrimary, '#0f172a', 0.95);
+    roundRect(ctx, -1.5, 3.4, 3.0, 4.2, 1.3, c.skin, '#0f172a', 0.9);
+    ctx.fillStyle = handCol;
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.arc(0, 8.2, p.isKeeper ? 2.4 : 1.9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // Cabeza con sombreado facial suave
+    const skinKoGrad = ctx.createRadialGradient(11, -9, 1, 9.5, -7, 7);
+    skinKoGrad.addColorStop(0, '#fff7ed');
+    skinKoGrad.addColorStop(0.35, c.skin);
+    skinKoGrad.addColorStop(1, c.skin);
+    ctx.fillStyle = skinKoGrad;
     ctx.strokeStyle = '#0f172a';
     ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.arc(8, -7, 6, 0, Math.PI * 2);
+    ctx.arc(9.5, -7, 6.0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
-    // Ojos brotados gigantes HD!
+
+    // Pelo 2D HD en la parte superior/trasera de la cabeza
+    if (c.hairStyle !== 'bald') {
+      ctx.fillStyle = c.hairColor;
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 0.95;
+      ctx.beginPath();
+      ctx.arc(10.8, -7.2, 6.1, -0.55 * Math.PI, 0.48 * Math.PI);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Ojos brotados gigantes HD con temblor cómico!
+    const jitter = Math.sin(p.animTime * 42) * 0.45;
     ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1.1;
     ctx.beginPath();
-    ctx.arc(10, -10, 3.2, 0, Math.PI * 2);
-    ctx.arc(13.5, -9.5, 2.8, 0, Math.PI * 2);
+    ctx.arc(8.2, -10.8, 3.1, 0, Math.PI * 2);
+    ctx.arc(12.0, -10.2, 2.7, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = '#111827';
     ctx.beginPath();
-    ctx.arc(10.5, -10, 1.1, 0, Math.PI * 2);
-    ctx.arc(14, -9.5, 1.0, 0, Math.PI * 2);
+    ctx.arc(8.5 + jitter, -10.8, 1.15, 0, Math.PI * 2);
+    ctx.arc(12.3 + jitter, -10.2, 1.05, 0, Math.PI * 2);
     ctx.fill();
-    // Boca de susto
+
+    // Boca abierta gritando de susto
     ctx.fillStyle = '#991b1b';
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 0.9;
     ctx.beginPath();
-    ctx.ellipse(10, -4, 2.5, 1.8, 0, 0, Math.PI * 2);
+    ctx.ellipse(7.8, -4.6, 2.4, 1.8, 0, 0, Math.PI * 2);
     ctx.fill();
+    ctx.stroke();
+
+    // Estrellitas doradas girando alrededor de la cabeza cuando cae KO
+    if (!airborne) {
+      const starA = p.animTime * 8;
+      for (let i = 0; i < 3; i++) {
+        const a = starA + (i * Math.PI * 2) / 3;
+        const stx = 9.5 + Math.cos(a) * 7.5;
+        const sty = -16.2 + Math.sin(a) * 2.6;
+        ctx.fillStyle = i % 2 === 0 ? '#fde047' : '#ffffff';
+        ctx.strokeStyle = '#b45309';
+        ctx.lineWidth = 0.6;
+        ctx.beginPath();
+        ctx.arc(stx, sty, 1.7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+
     ctx.restore();
     return;
   }
