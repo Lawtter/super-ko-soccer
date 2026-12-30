@@ -180,31 +180,51 @@ export function drawLayeredPlayer(
     ctx.restore();
   } else if (p.hp < p.maxHp || p.hasBall) {
     const ratio = Math.max(0, Math.min(1, p.hp / Math.max(1, p.maxHp)));
-    const fillColor = ratio > 0.67 ? '#4ade80' : ratio > 0.34 ? '#facc15' : '#f87171';
-    const barW = 14;
-    const barH = 2.4;
+    const filled = ratio > 0.67 ? 3 : ratio > 0.34 ? 2 : ratio > 0 ? 1 : 0;
+    // Estilo retro-arcade compacto con marco crema fino y celdas con reflejo horizontal brillante
+    const [topCol, shineCol, midCol, botCol] =
+      filled === 3
+        ? ['#86efac', '#dcfce7', '#22c55e', '#15803d']
+        : filled === 2
+          ? ['#fde047', '#fef9c3', '#f59e0b', '#b45309']
+          : ['#fb923c', '#fecdd3', '#e11d48', '#9f1239'];
+
+    const barW = 15;
+    const barH = 4;
     const bx = sx - barW / 2;
-    const by = drawY - 29;
+    const by = drawY - 30;
 
     ctx.save();
-    // Fondo oscuro sutil redondeado (sin bordes gruesos)
+    // Marco exterior fino crema-dorado + fondo oscuro interior
     ctx.beginPath();
-    ctx.roundRect(bx - 0.6, by - 0.6, barW + 1.2, barH + 1.2, 1.5);
-    ctx.fillStyle = 'rgba(9, 13, 22, 0.78)';
+    ctx.roundRect(bx - 0.8, by - 0.8, barW + 1.6, barH + 1.6, 1.6);
+    ctx.fillStyle = '#120d26';
     ctx.fill();
+    ctx.strokeStyle = '#f5e6c8';
+    ctx.lineWidth = 0.65;
+    ctx.stroke();
 
-    // Relleno continuo delgado
-    if (ratio > 0.02) {
+    // 3 celdas redondeadas compactas con degradado brillante + línea de reflejo central
+    const segW = 4.2;
+    const gap = 0.85;
+    const startX = bx + 0.35;
+    for (let i = 0; i < 3; i++) {
+      const cx = startX + i * (segW + gap);
       ctx.beginPath();
-      ctx.roundRect(bx, by, barW * ratio, barH, 1);
-      ctx.fillStyle = fillColor;
-      ctx.fill();
+      ctx.roundRect(cx, by + 0.3, segW, barH - 0.6, 0.9);
+      if (i < filled) {
+        const g = ctx.createLinearGradient(cx, by, cx, by + barH);
+        g.addColorStop(0, topCol);
+        g.addColorStop(0.32, shineCol);
+        g.addColorStop(0.45, midCol);
+        g.addColorStop(1, botCol);
+        ctx.fillStyle = g;
+        ctx.fill();
+      } else {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+        ctx.fill();
+      }
     }
-
-    // 2 marcas súper sutiles dividiendo los 3 golpes (sin separar en cuadros feos)
-    ctx.fillStyle = 'rgba(9, 13, 22, 0.55)';
-    ctx.fillRect(bx + barW / 3, by, 0.6, barH);
-    ctx.fillRect(bx + (barW * 2) / 3, by, 0.6, barH);
     ctx.restore();
   }
 
