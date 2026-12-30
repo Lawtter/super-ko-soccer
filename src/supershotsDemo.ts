@@ -970,20 +970,36 @@ function update(dt: number): void {
       ball.z = 6;
     } else if (currentShot === 'ufo') {
       if (ufoAbductTimer > 0) {
-        // ¡El Trípode se detiene sobre el arquero y lo LEVANTA abducido dentro del rayo verde!
+        // ¡El Trípode se detiene ~3s sobre el arquero y lo LEVANTA lentamente abducido dentro del rayo verde!
         ufoAbductTimer -= dt;
         ball.x = keeper.x;
-        ball.z = 26;
-        keeper.z = Math.min(44, keeper.z + 58 * dt);
+        ball.z = 30;
+        const liftProg = 1 - ufoAbductTimer / 2.95; // 0 -> 1
+        keeper.z = Math.min(40, liftProg * 46);
+        keeper.x = keeper.x + Math.sin(t * 16) * 0.6;
         keeper.state = 'ko';
         keeper.hp = 0;
         keeper.koTimer = 4.5;
+        if (Math.random() < 0.45) {
+          particles.push({
+            x: keeper.x + (Math.random() - 0.5) * 16,
+            y: keeper.y,
+            z: Math.random() * 24,
+            vx: (Math.random() - 0.5) * 12,
+            vy: 0,
+            vz: 48,
+            life: 0.45,
+            maxLife: 0.45,
+            color: Math.random() < 0.5 ? '#4ade80' : '#bbf7d0',
+            size: 2.4,
+          });
+        }
         if (ufoAbductTimer <= 0) {
           keeper.vz = 95;
           keeper.vx = -40;
           spawnBurst(keeper.x, keeper.y, keeper.z, '#4ade80', 18);
           audio.ko();
-          ball.x = 370; // ¡GOL mientras el arquero queda abducido/KO!
+          ball.x = 370; // ¡GOL tras abducir al arquero!
         }
       } else {
         ball.x += 195 * dt;
@@ -995,8 +1011,8 @@ function update(dt: number): void {
         }
         if (!ufoAbducted && ball.x >= keeper.x - 8) {
           ufoAbducted = true;
-          ufoAbductTimer = 0.95;
-          shake = 0.3;
+          ufoAbductTimer = 2.95;
+          shake = 0.4;
           audio.superShot();
         }
       }
