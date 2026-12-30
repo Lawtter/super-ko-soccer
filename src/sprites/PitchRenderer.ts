@@ -63,6 +63,7 @@ export interface BallRenderState {
   vx?: number;
   spin: number;
   superType: SuperShotType | null;
+  superTimer?: number;
   portalUsed?: boolean;
   trail: Array<{ x: number; y: number; z: number }>;
 }
@@ -1385,32 +1386,186 @@ export function drawBall(
     return;
   }
 
-  // --- TIRO FÉNIX (alas gigantes de fuego batiendo!) ---
+  // --- TIRO FÉNIX (Huevo ardiente que sube y se agrieta -> ¡eclosiona en el aire en un FÉNIX MAJESTUOSO en llamas!) ---
   if (ball.superType === 'phoenix') {
     const now = performance.now() / 1000;
-    const flap = Math.sin(now * 24) * 8;
+    const dir = (ball.vx ?? 1) >= 0 ? 1 : -1;
+    const st = ball.superTimer ?? 1.2;
     const drawY = by - bz;
+
+    // FASE 1 (0..0.95s): HUEVO ARDIENTE DEL FÉNIX SUBIENDO Y AGRIETÁNDOSE!
+    if (st < 0.95) {
+      const wobble = st > 0.55 ? Math.sin(now * 42) * 2.5 : Math.sin(now * 10) * 0.8;
+      // Nido de fuego en el piso debajo del huevo
+      ctx.fillStyle = 'rgba(249, 115, 22, 0.35)';
+      ctx.beginPath();
+      ctx.ellipse(bx, by + 2, 16, 6.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.save();
+      ctx.translate(bx + wobble, drawY - 4);
+
+      // Aura incandescente creciendo antes de romperse
+      const auraR = 14 + st * 14;
+      const eGlow = ctx.createRadialGradient(0, 0, 2, 0, 0, auraR);
+      eGlow.addColorStop(0, 'rgba(254, 240, 138, 0.85)');
+      eGlow.addColorStop(0.55, 'rgba(249, 115, 22, 0.55)');
+      eGlow.addColorStop(1, 'rgba(220, 38, 38, 0)');
+      ctx.fillStyle = eGlow;
+      ctx.beginPath();
+      ctx.arc(0, 0, auraR, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Forma de huevo dorado-naranja con volumen 3D
+      const eggGrad = ctx.createRadialGradient(-3, -4, 1.5, 0, 0, 12);
+      eggGrad.addColorStop(0, '#fef9c3');
+      eggGrad.addColorStop(0.45, '#f59e0b');
+      eggGrad.addColorStop(0.85, '#b45309');
+      eggGrad.addColorStop(1, '#7c2d12');
+      ctx.fillStyle = eggGrad;
+      ctx.strokeStyle = '#090d16';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 8.5, 11.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Grietas luminosas apareciendo a medida que va a eclosionar!
+      if (st > 0.35) {
+        ctx.strokeStyle = st > 0.7 ? '#ffffff' : '#fef08a';
+        ctx.lineWidth = st > 0.7 ? 2.0 : 1.3;
+        ctx.beginPath();
+        ctx.moveTo(-6, -2);
+        ctx.lineTo(-2, 1);
+        ctx.lineTo(1, -3);
+        ctx.lineTo(5, 1);
+        ctx.lineTo(7, -1);
+        ctx.stroke();
+      }
+      ctx.restore();
+      return;
+    }
+
+    // FASE 2 (0.95s+): ¡FÉNIX MAJESTUOSO DE CUERPO COMPLETO EN LLAMAS VOLANDO AL ARCO!
+    const flap = Math.sin(now * 19) * 11;
+    // Estela de plumas de fuego
+    for (let i = 0; i < ball.trail.length; i += 2) {
+      const pt = ball.trail[i];
+      const a = (i + 1) / (ball.trail.length + 1);
+      ctx.fillStyle = i % 4 === 0 ? '#fde047' : '#f97316';
+      ctx.globalAlpha = a * 0.75;
+      ctx.beginPath();
+      ctx.arc(Math.round(pt.x - camX), Math.round(pt.y - camY - pt.z), 2.5 + a * 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
     ctx.save();
     ctx.translate(bx, drawY);
-    // Alas de fuego
+    if (dir < 0) ctx.scale(-1, 1);
+
+    // Resplandor solar del Fénix
+    const pGlow = ctx.createRadialGradient(0, 0, 4, 0, 0, 26);
+    pGlow.addColorStop(0, 'rgba(254, 240, 138, 0.72)');
+    pGlow.addColorStop(0.55, 'rgba(249, 115, 22, 0.42)');
+    pGlow.addColorStop(1, 'rgba(220, 38, 38, 0)');
+    ctx.fillStyle = pGlow;
+    ctx.beginPath();
+    ctx.arc(0, 0, 26, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 1. Tres largas plumas de cola flameantes ondulando atrás
+    for (let c = -1; c <= 1; c++) {
+      const wave = Math.sin(now * 16 + c * 1.4) * 5;
+      ctx.strokeStyle = c === 0 ? '#fde047' : '#f97316';
+      ctx.lineWidth = c === 0 ? 3.2 : 2.2;
+      ctx.beginPath();
+      ctx.moveTo(-6, c * 2);
+      ctx.quadraticCurveTo(-20, c * 6 + wave * 0.5, -34, c * 8 - wave);
+      ctx.stroke();
+    }
+
+    // 2. Ala trasera (superior, batiendo amplio con capas rojo -> naranja -> oro!)
+    ctx.fillStyle = '#dc2626';
+    ctx.strokeStyle = '#7c2d12';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(2, -2);
+    ctx.quadraticCurveTo(-8, -20 + flap, -22, -16 + flap * 1.15);
+    ctx.quadraticCurveTo(-10, -7 + flap * 0.4, -8, 1);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
     ctx.fillStyle = '#f97316';
     ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.lineTo(-14, -10 + flap);
-    ctx.lineTo(-5, 5);
-    ctx.moveTo(0, 0);
-    ctx.lineTo(14, -10 + flap);
-    ctx.lineTo(5, 5);
+    ctx.moveTo(1, -2);
+    ctx.quadraticCurveTo(-6, -15 + flap * 0.85, -17, -12 + flap);
+    ctx.lineTo(-6, 0);
+    ctx.closePath();
     ctx.fill();
-    // Núcleo incandescente
+
+    // 3. Cuerpo aerodinámico de ave de fuego + cuello arqueado
+    const bGrad = ctx.createLinearGradient(-10, -5, 14, 5);
+    bGrad.addColorStop(0, '#f97316');
+    bGrad.addColorStop(0.55, '#fde047');
+    bGrad.addColorStop(1, '#ffffff');
+    ctx.fillStyle = bGrad;
+    ctx.strokeStyle = '#9a3412';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 11, 5.2, -0.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // 4. Cabeza de Fénix con cresta de plumas doradas y pico afilado!
     ctx.fillStyle = '#fde047';
     ctx.beginPath();
-    ctx.arc(0, 0, 6, 0, Math.PI * 2);
+    ctx.arc(11, -3, 4.5, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#ffffff';
+    ctx.stroke();
+    // Cresta real flameante
+    ctx.fillStyle = '#ef4444';
     ctx.beginPath();
-    ctx.arc(0, 0, 3, 0, Math.PI * 2);
+    ctx.moveTo(9, -7);
+    ctx.lineTo(1, -13);
+    ctx.lineTo(12, -8);
+    ctx.lineTo(6, -14);
+    ctx.lineTo(13, -6);
+    ctx.closePath();
     ctx.fill();
+    // Pico dorado afilado
+    ctx.fillStyle = '#f59e0b';
+    ctx.beginPath();
+    ctx.moveTo(14.5, -4.5);
+    ctx.lineTo(21, -2);
+    ctx.lineTo(14.5, -0.5);
+    ctx.closePath();
+    ctx.fill();
+    // Ojo brillante
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(12, -4.5, 2, 1.8);
+
+    // 5. Ala delantera (inferior, batiendo amplio con plumas doradas!)
+    ctx.fillStyle = '#f97316';
+    ctx.strokeStyle = '#7c2d12';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(3, 2);
+    ctx.quadraticCurveTo(-5, 19 - flap, -20, 17 - flap * 1.15);
+    ctx.quadraticCurveTo(-8, 8 - flap * 0.4, -7, 1);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#fef08a';
+    ctx.beginPath();
+    ctx.moveTo(2, 2);
+    ctx.quadraticCurveTo(-4, 13 - flap * 0.8, -14, 11 - flap * 0.9);
+    ctx.lineTo(-5, 1);
+    ctx.closePath();
+    ctx.fill();
+
     ctx.restore();
     return;
   }

@@ -926,8 +926,23 @@ function update(dt: number): void {
       ball.x += 210 * dt;
       ball.z = Math.abs(Math.sin(shotTime * 8)) * 22;
     } else if (currentShot === 'phoenix') {
-      ball.x += 225 * dt;
-      ball.z = ball.x < 260 ? Math.min(36, ball.z + 55 * dt) : Math.max(4, ball.z - 125 * dt);
+      // Fase 1 (0..0.95s): Huevo sube desde el piso y se agrieta -> Fase 2: ¡eclosiona el Fénix en llamas hacia el arco!
+      if (shotTime < 0.95) {
+        ball.vx = 0;
+        ball.vy = 0;
+        ball.z = Math.min(62, shotTime * 65);
+      } else {
+        if (!portalUsed) {
+          portalUsed = true;
+          shake = 0.3;
+          spawnBurst(ball.x, ball.y, ball.z, '#fde047', 16);
+          spawnBurst(ball.x, ball.y, ball.z, '#f97316', 18);
+          audio.superShot();
+        }
+        ball.vx = 250;
+        ball.x += 250 * dt;
+        ball.z = Math.max(8, ball.z - 62 * dt);
+      }
     } else if (currentShot === 'octopus') {
       ball.x += 205 * dt;
       ball.y = 132 + Math.sin(shotTime * 11) * 14;
@@ -1610,6 +1625,7 @@ function drawHdSuperBall(): void {
         vx: ball.vx,
         spin: t * 8,
         superType: currentShot as SuperShotType,
+        superTimer: shotTime,
         portalUsed,
         trail: ball.trail,
       },

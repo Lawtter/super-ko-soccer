@@ -1400,8 +1400,15 @@ export class GameEngine {
       this.ball.superBaseDirX = dirX;
       this.ball.superBaseDirY = dirY;
       this.ball.superTimer = 0;
-      this.ball.superHitsRemaining = 3;
+      // El Tiro Fénix (al nacer de un huevo blindado en llamas) aguanta 1 impacto más (4 defensas para detenerlo)!
+      this.ball.superHitsRemaining = superType === 'phoenix' ? 4 : 3;
       this.ball.portalUsed = false;
+      if (superType === 'phoenix') {
+        this.ball.z = 2;
+        this.ball.vx = 0;
+        this.ball.vy = 0;
+        this.ball.vz = 68;
+      }
       if (superType === 'meteor') {
         // Guardar punto de impacto y techo máximo visible en pantalla!
         this.ball.meteorTargetX = goalX - attackDir * 12;
@@ -2692,16 +2699,24 @@ export class GameEngine {
           this.ball.vz = 115;
         }
       } else if (this.ball.superType === 'phoenix') {
-        const targetGoalX = this.getTargetGoalX(this.ball.lastTouchTeam);
-        const distG = Math.abs(targetGoalX - this.ball.x);
-        this.ball.vx = this.ball.superBaseDirX * 252;
-        this.ball.vy = this.ball.superBaseDirY * 252;
-        if (distG > 95) {
-          this.ball.z = Math.min(34, this.ball.z + 55 * dt);
-          this.ball.vz = 0;
+        // ¡TIRO FÉNIX! 0..0.95s: Huevo sube desde el piso agrietándose -> 0.95s+: ¡Eclosiona el Fénix y baja en fuego al arco!
+        if (this.ball.superTimer < 0.95) {
+          this.ball.vx = 0;
+          this.ball.vy = 0;
+          this.ball.vz = 66;
         } else {
-          this.ball.z = Math.max(4, this.ball.z - 120 * dt);
-          this.ball.vz = 0;
+          if (!this.ball.portalUsed) {
+            // Reutilizamos el flag para detonar la eclosión 1 sola vez!
+            this.ball.portalUsed = true;
+            this.shakeTimer = Math.max(this.shakeTimer, 0.24);
+            this.spawnImpact(this.ball.x, this.ball.y, this.ball.z, '#f97316', '#fde047', 1.4, '¡FÉNIX!', 0.06);
+            audio.superShot();
+          }
+          const targetGoalX = this.getTargetGoalX(this.ball.lastTouchTeam);
+          const distG = Math.abs(targetGoalX - this.ball.x);
+          this.ball.vx = this.ball.superBaseDirX * 265;
+          this.ball.vy = this.ball.superBaseDirY * 265;
+          this.ball.vz = distG < 140 ? -Math.max(0, this.ball.z - 8) * 3.5 : 0;
         }
       } else if (this.ball.superType === 'octopus') {
         const perpX = -this.ball.superBaseDirY;
@@ -2754,9 +2769,9 @@ export class GameEngine {
     this.ball.z += this.ball.vz * dt;
     this.ball.spin += Math.hypot(this.ball.vx, this.ball.vy) * dt * 0.05;
 
-    // Gravedad y rebote (los Súper Tiros ignoran la fricción; el Meteorito controla su propia trayectoria triangular recta!)
+    // Gravedad y rebote (los Súper Tiros ignoran la fricción; Meteorito y Fénix controlan su propia altura!)
     if (this.ball.z > 0) {
-      if (this.ball.superType !== 'meteor') {
+      if (this.ball.superType !== 'meteor' && this.ball.superType !== 'phoenix') {
         this.ball.vz -= GAME_CONFIG.GRAVITY * dt;
       }
       if (!this.ball.superType) {
