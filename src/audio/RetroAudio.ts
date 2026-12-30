@@ -149,6 +149,34 @@ class RetroAudio {
       this.tone(n, n, durs[i], 'square', 0.11, times[i]);
     });
   }
+
+  /** Fanfarria corta de victoria al terminar un partido */
+  public victory(): void {
+    const notes = [523.25, 659.25, 783.99, 1046.5];
+    const times = [0, 0.11, 0.22, 0.34];
+    const durs = [0.1, 0.1, 0.11, 0.32];
+    notes.forEach((n, i) => {
+      this.tone(n, n, durs[i], 'square', 0.11, times[i]);
+    });
+  }
+
+  /** Gran fanfarria de Campeón de la Copa (ceremonia de trofeo) */
+  public cupChampion(): void {
+    const melody = [
+      { f: 523.25, t: 0.0, d: 0.12 },
+      { f: 659.25, t: 0.13, d: 0.12 },
+      { f: 783.99, t: 0.26, d: 0.12 },
+      { f: 1046.5, t: 0.4, d: 0.24 },
+      { f: 783.99, t: 0.68, d: 0.12 },
+      { f: 1046.5, t: 0.82, d: 0.14 },
+      { f: 1318.5, t: 0.98, d: 0.2 },
+      { f: 1567.98, t: 1.22, d: 0.55 },
+    ];
+    melody.forEach((n) => {
+      this.tone(n.f, n.f, n.d, 'square', 0.12, n.t);
+      this.tone(n.f * 0.5, n.f * 0.5, n.d, 'triangle', 0.09, n.t);
+    });
+  }
 }
 
 export const audio = new RetroAudio();

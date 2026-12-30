@@ -34,6 +34,7 @@ let engine: GameEngine | null = null;
 let cupProgress: CupProgress | null = null;
 let lastReward: MatchRewardBreakdown | null = null;
 let rewardGrantedForMatch = false;
+let fulltimeElapsed = 0;
 
 const selectState: SelectScreenState = {
   mode: 'quick',
@@ -200,6 +201,7 @@ function launchMatch(
   const pitch = PITCHES[pitchIdx] ?? PITCHES[0];
   lastReward = null;
   rewardGrantedForMatch = false;
+  fulltimeElapsed = 0;
   engine = new GameEngine(uTeam, cTeam, tactic, pitch.id, difficultyId, selectState.division);
   if (cupLabel) {
     engine.banner = {
@@ -312,17 +314,36 @@ function update(dt: number): void {
     }
 
     if (engine.phase === 'fulltime') {
+      fulltimeElapsed += dt;
+      const won = engine.score[0] > engine.score[1];
+      const wonCup = Boolean(cupProgress && won && cupProgress.round === 2);
+      const introDur = wonCup ? 3.2 : won ? 1.5 : 1.1;
+
       if (!rewardGrantedForMatch) {
         rewardGrantedForMatch = true;
-        const won = engine.score[0] > engine.score[1];
-        const wonCup = Boolean(cupProgress && won && cupProgress.round === 2);
         lastReward = playerProfile.grantMatchRewards(
           engine.score[0],
           engine.koCount[0],
           won,
           wonCup
         );
+        if (wonCup) {
+          audio.cupChampion();
+        } else if (won) {
+          audio.victory();
+        } else {
+          audio.whistle();
+        }
       }
+
+      // Durante la animación de celebración, pulsar A/Enter tras 0.8s adelanta al resumen; luego continúa normal
+      if (fulltimeElapsed < introDur) {
+        if (fulltimeElapsed > 0.8 && (inp.startJustPressed || inp.aJustPressed)) {
+          fulltimeElapsed = introDur;
+        }
+        return;
+      }
+
       if (inp.startJustPressed || inp.aJustPressed) {
         handlePostMatchContinue();
       } else if (inp.bJustPressed) {
@@ -412,7 +433,14 @@ function render(): void {
       activeEngine.phase === 'halftime' ||
       activeEngine.phase === 'fulltime'
     ) {
-      drawOverlayModal(ctx, activeEngine, TACTICS[selectState.tacticIdx].id, lastReward, cupProgress);
+      drawOverlayModal(
+        ctx,
+        activeEngine,
+        TACTICS[selectState.tacticIdx].id,
+        lastReward,
+        cupProgress,
+        fulltimeElapsed
+      );
     }
   }
 

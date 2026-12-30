@@ -432,18 +432,328 @@ function drawStatBar(
   }
 }
 
+function drawConfetti(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  t: number,
+  colors: string[],
+  count: number
+): void {
+  for (let i = 0; i < count; i++) {
+    const seed = i * 37.7;
+    const x = ((seed * 19 + Math.sin(t * 2.2 + i) * 18) % W + W) % W;
+    const y = ((t * (42 + (i % 5) * 11) + seed * 13) % (H + 16)) - 8;
+    const rot = t * 5 + i;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    ctx.fillStyle = colors[i % colors.length];
+    ctx.fillRect(-2.5, -1.2, 5, 2.4);
+    ctx.restore();
+  }
+}
+
+function drawFireworks(ctx: CanvasRenderingContext2D, W: number, H: number, t: number): void {
+  const bursts = [
+    { cx: W * 0.2, cy: H * 0.24, delay: 0.0, color: '#fde047' },
+    { cx: W * 0.8, cy: H * 0.22, delay: 0.45, color: '#38bdf8' },
+    { cx: W * 0.34, cy: H * 0.16, delay: 0.9, color: '#f472b6' },
+    { cx: W * 0.68, cy: H * 0.18, delay: 1.35, color: '#4ade80' },
+  ];
+  for (const b of bursts) {
+    const localT = (t - b.delay + 4) % 1.8;
+    if (localT > 1.15) continue;
+    const progress = localT / 1.15;
+    const radius = 6 + progress * 34;
+    const alpha = Math.max(0, 1 - progress);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    for (let k = 0; k < 12; k++) {
+      const ang = (k / 12) * Math.PI * 2 + progress * 0.3;
+      const px = b.cx + Math.cos(ang) * radius;
+      const py = b.cy + Math.sin(ang) * radius + progress * progress * 8;
+      ctx.fillStyle = k % 2 === 0 ? b.color : '#ffffff';
+      ctx.fillRect(px - 1.5, py - 1.5, 3, 3);
+    }
+    ctx.restore();
+  }
+}
+
+function drawGoldenTrophy(ctx: CanvasRenderingContext2D, cx: number, cy: number, t: number): void {
+  ctx.save();
+  ctx.translate(cx, cy);
+  const pulse = 1 + Math.sin(t * 7) * 0.05;
+  ctx.scale(pulse, pulse);
+
+  // Halo dorado detrás de la copa
+  ctx.fillStyle = 'rgba(253, 224, 71, 0.22)';
+  ctx.beginPath();
+  ctx.arc(0, -4, 22, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Base de madera/oro
+  ctx.fillStyle = '#78350f';
+  ctx.fillRect(-10, 12, 20, 5);
+  ctx.fillStyle = '#fbbf24';
+  ctx.fillRect(-7, 9, 14, 3);
+  ctx.fillRect(-3, 2, 6, 8);
+
+  // Asas laterales de la copa
+  ctx.strokeStyle = '#f59e0b';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.arc(-11, -7, 5, Math.PI * 0.5, Math.PI * 1.5);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(11, -7, 5, -Math.PI * 0.5, Math.PI * 0.5);
+  ctx.stroke();
+
+  // Cuerpo dorado principal de la copa
+  ctx.fillStyle = '#fde047';
+  ctx.beginPath();
+  ctx.moveTo(-11, -16);
+  ctx.lineTo(11, -16);
+  ctx.lineTo(8, -1);
+  ctx.quadraticCurveTo(0, 5, -8, -1);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#b45309';
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+
+  // Brillo especular
+  ctx.fillStyle = '#fef9c3';
+  ctx.fillRect(-7, -14, 3, 11);
+
+  // Estrellas destellando alrededor
+  for (let i = 0; i < 4; i++) {
+    const a = t * 3 + i * 1.57;
+    const sx = Math.cos(a) * 18;
+    const sy = -6 + Math.sin(a) * 14;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(sx - 1, sy - 3, 2, 6);
+    ctx.fillRect(sx - 3, sy - 1, 6, 2);
+  }
+  ctx.restore();
+}
+
 export function drawOverlayModal(
   ctx: CanvasRenderingContext2D,
   engine: GameEngine,
   tacticId: TacticId,
   reward: MatchRewardBreakdown | null,
-  cup: CupProgress | null
+  cup: CupProgress | null,
+  celebrationTime = 99
 ): void {
   const W = GAME_CONFIG.CANVAS_W;
   const H = GAME_CONFIG.CANVAS_H;
 
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.76)';
-  ctx.fillRect(0, 0, W, H);
+  if (engine.phase === 'fulltime') {
+    const won = engine.score[0] > engine.score[1];
+    const cupChampion = Boolean(cup && won && cup.round === 2);
+    const introDur = cupChampion ? 3.2 : won ? 1.5 : 1.1;
+    const teamColors = [
+      engine.teams[0].flagColors[0],
+      engine.teams[0].flagColors[1],
+      '#fde047',
+      '#38bdf8',
+      '#f472b6',
+    ];
+
+    // --- FASE 1: ANIMACIÓN DE CELEBRACIÓN ANTES DEL RESUMEN ---
+    if (celebrationTime < introDur) {
+      if (cupChampion) {
+        // ¡GRAN CEREMONIA DE CAMPEÓN DE LA COPA!
+        ctx.fillStyle = 'rgba(7, 12, 26, 0.88)';
+        ctx.fillRect(0, 0, W, H);
+
+        // Reflectores dorados girando en el fondo
+        ctx.save();
+        ctx.translate(W / 2, H - 18);
+        for (let b = -1; b <= 1; b += 2) {
+          ctx.save();
+          ctx.rotate(b * (0.32 + Math.sin(celebrationTime * 2.4) * 0.16));
+          ctx.fillStyle = 'rgba(253, 224, 71, 0.12)';
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(-36, -H);
+          ctx.lineTo(36, -H);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+        ctx.restore();
+
+        drawFireworks(ctx, W, H, celebrationTime);
+        drawConfetti(ctx, W, H, celebrationTime, teamColors, 48);
+
+        // Podio dorado #1
+        ctx.fillStyle = '#d97706';
+        ctx.fillRect(W / 2 - 44, H - 52, 88, 36);
+        ctx.fillStyle = '#fbbf24';
+        ctx.fillRect(W / 2 - 44, H - 52, 88, 6);
+        ctx.fillStyle = '#78350f';
+        ctx.font = 'bold 14px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('1°', W / 2, H - 27);
+
+        // Capitán y compañeros saltando en el podio con la Copa!
+        const userPlayers = engine.players.filter((p) => p.teamIndex === 0 && !p.isKeeper);
+        const captain = userPlayers.find((p) => p.isCaptain) ?? userPlayers[0];
+        const mates = userPlayers.filter((p) => p.id !== captain?.id).slice(0, 2);
+
+        mates.forEach((m, idx) => {
+          const mx = W / 2 + (idx === 0 ? -74 : 74);
+          const jumpZ = Math.abs(Math.sin(celebrationTime * 6.5 + idx * 1.4)) * 10;
+          drawLayeredPlayer(
+            ctx,
+            {
+              x: mx,
+              y: H - 26,
+              z: jumpZ,
+              facing: idx === 0 ? 1 : -1,
+              state: 'jump',
+              animTime: celebrationTime,
+              isCaptain: false,
+              isUserTeam: true,
+              isKeeper: false,
+              hasBall: false,
+              flashTimer: 0,
+              hp: 100,
+              maxHp: 100,
+              koTimer: 0,
+              koMaxDuration: 4.5,
+              cosmetics: m.cosmetics,
+            },
+            0,
+            0
+          );
+        });
+
+        if (captain) {
+          const capJump = Math.abs(Math.sin(celebrationTime * 7.5)) * 11;
+          drawLayeredPlayer(
+            ctx,
+            {
+              x: W / 2,
+              y: H - 54,
+              z: capJump,
+              facing: 1,
+              state: 'jump',
+              animTime: celebrationTime,
+              isCaptain: true,
+              isUserTeam: true,
+              isKeeper: false,
+              hasBall: false,
+              flashTimer: 0,
+              hp: 100,
+              maxHp: 100,
+              koTimer: 0,
+              koMaxDuration: 4.5,
+              cosmetics: captain.cosmetics,
+            },
+            0,
+            0
+          );
+          // ¡Trofeo dorado gigante sostenido en alto!
+          drawGoldenTrophy(ctx, W / 2, H - 96 - capJump * 0.6, celebrationTime);
+        }
+
+        // Título rebotando con premio de diamantes
+        const pop = Math.min(1, celebrationTime / 0.35);
+        ctx.save();
+        ctx.translate(W / 2, 34);
+        ctx.scale(0.85 + pop * 0.15, 0.85 + pop * 0.15);
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#fde047';
+        ctx.font = 'bold 17px monospace';
+        ctx.fillText('🏆 ¡CAMPEÓN DE LA COPA! 🏆', 0, 0);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 10px monospace';
+        ctx.fillText(`${engine.teams[0].name.toUpperCase()} SE LLEVA EL TROFEO`, 0, 17);
+        ctx.fillStyle = '#38bdf8';
+        ctx.font = 'bold 9.5px monospace';
+        ctx.fillText('+💎 5 DIAMANTES  ·  ¡GLORIA TOTAL!', 0, 32);
+        ctx.restore();
+        return;
+      }
+
+      // ¡ANIMACIÓN CORTA AL TERMINAR UN PARTIDO NORMAL / RONDA DE COPA!
+      ctx.fillStyle = 'rgba(7, 12, 26, 0.72)';
+      ctx.fillRect(0, 0, W, H);
+      if (won) {
+        drawConfetti(ctx, W, H, celebrationTime, teamColors, 30);
+      }
+
+      const pop = Math.min(1, celebrationTime / 0.25);
+      ctx.save();
+      ctx.translate(W / 2, H / 2 - 22);
+      ctx.scale(0.75 + pop * 0.25, 0.75 + pop * 0.25);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = won ? '#4ade80' : '#f87171';
+      ctx.font = 'bold 18px monospace';
+      const title =
+        cup && won && cup.round < 2
+          ? `🏆 ¡A ${CUP_ROUND_NAMES[cup.round + 1]}!`
+          : won
+            ? '🎉 ¡VICTORIA! 🎉'
+            : '⏱️ ¡FIN DEL PARTIDO!';
+      ctx.fillText(title, 0, 0);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 13px monospace';
+      ctx.fillText(
+        `${engine.teams[0].code} ${engine.score[0]}  -  ${engine.score[1]} ${engine.teams[1].code}`,
+        0,
+        22
+      );
+      ctx.restore();
+
+      if (won) {
+        const cap = engine.players.find((p) => p.teamIndex === 0 && p.isCaptain);
+        if (cap) {
+          const jz = Math.abs(Math.sin(celebrationTime * 8.5)) * 12;
+          drawLayeredPlayer(
+            ctx,
+            {
+              x: W / 2,
+              y: H / 2 + 54,
+              z: jz,
+              facing: 1,
+              state: 'jump',
+              animTime: celebrationTime,
+              isCaptain: true,
+              isUserTeam: true,
+              isKeeper: false,
+              hasBall: false,
+              flashTimer: 0,
+              hp: 100,
+              maxHp: 100,
+              koTimer: 0,
+              koMaxDuration: 4.5,
+              cosmetics: cap.cosmetics,
+            },
+            0,
+            0
+          );
+        }
+      }
+      return;
+    }
+
+    // --- FASE 2: FONDO FESTIVO DETRÁS DEL MODAL DE RESUMEN ---
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.76)';
+    ctx.fillRect(0, 0, W, H);
+    if (cupChampion) {
+      drawFireworks(ctx, W, H, celebrationTime);
+      drawConfetti(ctx, W, H, celebrationTime, teamColors, 32);
+    } else if (won) {
+      drawConfetti(ctx, W, H, celebrationTime, teamColors, 18);
+    }
+  } else {
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.76)';
+    ctx.fillRect(0, 0, W, H);
+  }
 
   const bw = 300;
   const bh = 164;
