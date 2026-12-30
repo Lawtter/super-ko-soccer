@@ -1086,7 +1086,7 @@ export function drawHeartShape(
 }
 
 /**
- * Tornado ambiental que cruza lentamente la cancha levantando a todos (menos a los arqueros).
+ * Tornado ambiental GIGANTE que cruza lentamente la cancha levantando a todos (menos a los arqueros).
  */
 export function drawFieldTornado(
   ctx: CanvasRenderingContext2D,
@@ -1096,34 +1096,41 @@ export function drawFieldTornado(
 ): void {
   const tx = tornado.x - camX;
   const ty = tornado.y - camY;
+  const r = tornado.radius;
   const now = performance.now() / 1000;
 
-  // Sombra de polvo en el piso
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
+  // Zona de succión / sombra gigante en el piso acorde al radio real del tornado
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
   ctx.beginPath();
-  ctx.ellipse(tx, ty + 2, 16, 6, 0, 0, Math.PI * 2);
+  ctx.ellipse(tx, ty + 2, r, r * 0.45, 0, 0, Math.PI * 2);
   ctx.fill();
+  ctx.strokeStyle = 'rgba(125, 211, 252, 0.45)';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.ellipse(tx, ty + 2, r * 0.92, r * 0.4, 0, 0, Math.PI * 2);
+  ctx.stroke();
 
-  // Embudo giratorio de anillos crecientes hacia arriba
-  for (let i = 0; i < 9; i++) {
-    const rw = 5 + i * 2.4;
-    const sway = Math.sin(now * 16 + i * 0.85) * (2 + i * 0.35);
-    const ry = ty - i * 4.5;
+  // Embudo giratorio grande de 13 anillos crecientes hacia arriba
+  for (let i = 0; i < 13; i++) {
+    const rw = r * 0.24 + i * (r * 0.085);
+    const sway = Math.sin(now * 14 + i * 0.72) * (3 + i * 0.65);
+    const ry = ty - i * 5.4;
     ctx.strokeStyle =
       i % 2 === 0 ? 'rgba(226, 232, 240, 0.85)' : 'rgba(125, 211, 252, 0.78)';
-    ctx.lineWidth = 2.2;
+    ctx.lineWidth = 2.6;
     ctx.beginPath();
-    ctx.ellipse(tx + sway, ry, rw, 3, 0, 0, Math.PI * 2);
+    ctx.ellipse(tx + sway, ry, rw, 3.8 + i * 0.25, 0, 0, Math.PI * 2);
     ctx.stroke();
   }
 
-  // Piedritas / hojas girando alrededor del tornado
-  for (let k = 0; k < 4; k++) {
-    const a = now * 11 + (k * Math.PI) / 2;
-    const px = tx + Math.cos(a) * (10 + k * 3);
-    const py = ty - 8 - k * 8 + Math.sin(a) * 3;
+  // Piedritas y polvo girando alrededor del tornado gigante
+  for (let k = 0; k < 8; k++) {
+    const a = now * 10 + (k * Math.PI) / 4;
+    const orbit = r * 0.42 + k * (r * 0.09);
+    const px = tx + Math.cos(a) * orbit;
+    const py = ty - 8 - k * 8 + Math.sin(a) * 5;
     ctx.fillStyle = k % 2 === 0 ? '#fde047' : '#cbd5e1';
-    ctx.fillRect(px, py, 2.5, 2.5);
+    ctx.fillRect(px, py, 3, 3);
   }
 }
 

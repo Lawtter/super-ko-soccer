@@ -647,7 +647,6 @@ export class GameEngine {
       this.shakeTimer = Math.max(this.shakeTimer, 0.32);
       audio.thunder();
 
-      let hitSomeone = false;
       for (const p of this.players) {
         // Los arqueros están aislados; los jugadores que saltaron al aire (z > 4) se salvan!
         if (p.isKeeper || p.z > 4) continue;
@@ -662,11 +661,7 @@ export class GameEngine {
             this.ball.ownerId = null;
             this.ball.vz = 75;
           }
-          hitSomeone = true;
         }
-      }
-      if (hitSomeone) {
-        this.showBanner('⚡ ¡ELECTROCUTADOS!', 'EL AGUA CONDUJO EL RAYO (3s)', 1.2, '#fde047');
       }
     } else if (this.stormLightning.phase === 'strike' && this.stormLightning.timer <= 0) {
       this.stormLightning = null;
@@ -705,9 +700,9 @@ export class GameEngine {
           y: startY,
           vx: (dx / len) * speed,
           vy: (dy / len) * speed,
-          radius: 26,
+          radius: 46, // Tornado grande que abarca mucho más espacio en la cancha!
         };
-        this.showBanner('🌪️ ¡TORNADO EN CANCHA!', '¡ESQUÍVALO O SALDRÁS VOLANDO!', 1.25, '#38bdf8');
+        this.showBanner('🌪️ ¡TORNADO GIGANTE!', '¡ESQUÍVALO O SALDRÁS VOLANDO!', 1.25, '#38bdf8');
         audio.hurricane();
       }
       return;
@@ -899,7 +894,6 @@ export class GameEngine {
       const capInPit = cap.z <= 2 && this.getSandPitAt(cap.x, cap.y) !== null;
       if (input.aJustPressed) {
         if (capInPit) {
-          this.showBanner('🏜️ ¡ATASCADO EN BACHE!', 'PASE ALTO (C), PATEA (B) O SALTA', 0.9, '#facc15');
           audio.wallBounce();
         } else {
           this.passBall(cap, input.dx, input.dy, false);
@@ -907,7 +901,6 @@ export class GameEngine {
       } else if (input.jumpJustPressed) {
         // Botón C con balón -> PASE ALTO / CENTRO BOMBEADO (¡también saca el balón de un bache de arena!)
         this.passBall(cap, input.dx, input.dy, true);
-        this.showBanner(capInPit ? '¡PASE ALTO DEL BACHE!' : '¡CENTRO ALTO!', '', 0.65, '#facc15');
       } else if (input.bJustPressed) {
         const useSuper = this.canUseSuperShot(cap);
         // Patear con B desde un bache también eleva el balón para sacarlo limpio!
@@ -920,19 +913,16 @@ export class GameEngine {
     if (ballOwner && ballOwner.teamIndex === 0 && !ballOwner.isCaptain) {
       if (input.aJustPressed) {
         this.passBallToTarget(ballOwner, cap, false);
-        this.showBanner('¡PÁSAMELA!', '', 0.55, '#38bdf8');
         return;
       }
       if (input.jumpJustPressed) {
         // Botón C cuando un compañero tiene balón -> ¡Pide CENTRO ALTO hacia ti para hacer chilena!
         this.passBallToTarget(ballOwner, cap, true);
-        this.showBanner('¡TIRA EL CENTRO!', 'SALTA (C) + TIRO (B)', 0.95, '#facc15');
         return;
       }
       if (input.bJustPressed) {
         const useSuper = this.canUseSuperShot(ballOwner);
         this.shootBall(ballOwner, this.getAttackDir(0), 0, useSuper, false);
-        this.showBanner('¡REMATA!', '', 0.55, '#f97316');
         return;
       }
     }
@@ -1079,7 +1069,6 @@ export class GameEngine {
     p.vx = (dirX / len) * (p.speed * 1.6);
     p.vy = (dirY / len) * (p.speed * 1.25);
     p.facing = p.vx >= 0 ? 1 : -1;
-    this.showBanner('¡PATADA BATIDORA!', '', 0.65, '#f97316');
     audio.hurricane();
   }
 
@@ -1152,7 +1141,6 @@ export class GameEngine {
     p.state = 'kick';
     p.stateTimer = 0.28;
     audio.kick();
-    this.showBanner('🛡️ ¡DESPEJE LARGO!', 'ARQUERO INHABILITADO', 0.75, '#38bdf8');
   }
 
   private shootBall(
@@ -1850,7 +1838,6 @@ export class GameEngine {
             p.wallSlammed = true;
             p.extraStunOnLand += 1.0;
             this.shakeTimer = Math.max(this.shakeTimer, 0.22);
-            this.showBanner('¡AZOTADO EN LA TRIBUNA!', '+1s STUN EXTRA', 0.85, '#facc15');
           }
         }
 
@@ -1869,7 +1856,6 @@ export class GameEngine {
           if (Math.hypot(ally.x - p.x, ally.y - p.y) < 17) {
             p.extraStunOnLand += 1.0; // ¡+1 segundo extra de stun por chocar con su compañero!
             this.damagePlayer(ally, 34, p.vx, p.vy, attackerTeam);
-            this.showBanner('¡CHOQUE EN CADENA!', '+1s STUN EXTRA', 0.85, '#f97316');
             p.vx *= 0.45;
             p.vy *= 0.45;
             break;
@@ -1959,9 +1945,6 @@ export class GameEngine {
           const clampR = prevPit.r - 3;
           p.x = prevPit.x + (dx / d) * clampR;
           p.y = prevPit.y + (dy / d) * clampR * 0.68;
-          if (p.isCaptain && p.isUserTeam && !this.banner) {
-            this.showBanner('🏜️ ¡BACHE DE ARENA!', 'SALTA (C / A+B) PARA SALIR', 0.85, '#facc15');
-          }
         }
       }
 
@@ -1997,9 +1980,6 @@ export class GameEngine {
           if (hitBottom) p.vy = -Math.abs(p.vy) * 0.55;
           this.shakeTimer = Math.max(this.shakeTimer, 0.14);
           audio.wallBounce();
-          if (p.isCaptain && p.isUserTeam) {
-            this.showBanner('❄️ ¡PATINAZO AL MURO!', 'STUN 1 SEGUNDO', 0.85, '#38bdf8');
-          }
         }
       }
 
@@ -2057,7 +2037,6 @@ export class GameEngine {
               p.vz = 185;
               this.damagePlayer(p, p.maxHp, repelX, repelY, other.teamIndex);
               other.flashTimer = 0.25;
-              this.showBanner('¡ARQUERO PROTEGIDO!', '¡SALIÓ VOLANDO!', 0.75, '#38bdf8');
               break;
             }
 
@@ -2094,7 +2073,6 @@ export class GameEngine {
                 other.state = 'grabbed';
                 other.vx = 0;
                 other.vy = 0;
-                this.showBanner('¡AGARRADO!', 'FLECHAS + B PARA LANZAR', 0.8, '#fde047');
                 audio.tackle();
                 break;
               } else {
@@ -2132,7 +2110,6 @@ export class GameEngine {
               if (victimHadBall) {
                 this.giveBallTo(p);
               }
-              this.showBanner('¡CUIDADO CON TU ALIADO!', '', 0.65, '#fb923c');
               continue;
             }
 
@@ -2550,7 +2527,6 @@ export class GameEngine {
                 this.ball.pickupCooldown = 0.28;
                 this.koCount[this.ball.lastTouchTeam] += 1;
                 this.addSuperCharge(this.ball.lastTouchTeam, GAME_CONFIG.SUPER_GAIN_KO);
-                this.showBanner('¡ARQUERO AGOTADO!', '¡APROVECHA EL REBOTE!', 0.9, '#fde047');
                 audio.ko();
                 break;
               }
@@ -2560,7 +2536,6 @@ export class GameEngine {
             this.giveBallTo(p);
             p.aiThinkTimer = 1.65;
             p.flashTimer = 0.45;
-            this.showBanner('¡ATAJADA!', '', 0.55, '#38bdf8');
             audio.pass();
             break;
           }
@@ -2634,7 +2609,6 @@ export class GameEngine {
           this.giveBallTo(p);
           if (p.isKeeper) {
             p.aiThinkTimer = 1.65;
-            this.showBanner('🧤 ¡ARQUERO CON LA MANO!', '', 0.6, '#38bdf8');
           }
           audio.pass();
           break;
