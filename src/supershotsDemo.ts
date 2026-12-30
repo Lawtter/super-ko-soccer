@@ -90,10 +90,10 @@ const SHOTS: ShotSpec[] = [
   },
   {
     id: 'mirage',
-    emoji: '🔮',
-    name: 'TIRO ESPEJISMO x3',
-    short: '3 balones en abanico (2 ilusiones + 1 real)',
-    detail: 'Lanza 3 balones abriéndose en abanico para despistar al arquero y a los defensas antes de cerrarse al arco.',
+    emoji: '💠',
+    name: 'TIRO HOLOGRAMA x3',
+    short: '3 balones en abanico (2 hologramas + 1 real)',
+    detail: 'Se divide en 3 balones luminosos en abanico; cada vez que golpea a un defensa, el balón real cambia de carril antes de cerrarse al arco.',
     color: '#f472b6',
   },
   {
@@ -188,8 +188,8 @@ const SHOTS: ShotSpec[] = [
     id: 'unicorn',
     emoji: '🦄',
     name: 'TIRO UNICORNIO',
-    short: 'Saltitos mágicos con estela arcoíris',
-    detail: 'Cabeza de unicornio con cuerno dorado saltando con estela de arcoíris y destellos mágicos hacia el gol.',
+    short: 'Saltitos brillantes con estela arcoíris',
+    detail: 'Cabeza de unicornio con cuerno dorado saltando con estela de arcoíris y destellos de colores hacia el gol.',
     color: '#f472b6',
   },
   {

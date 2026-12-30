@@ -499,7 +499,7 @@ export const SHOP_CATALOG: ShopItem[] = [
     id: 'shot_unicorn',
     category: 'supershot',
     name: 'Tiro Unicornio',
-    desc: 'Saltitos mágicos con estela de arcoíris',
+    desc: 'Saltitos brillantes con estela de arcoíris',
     price: 15,
     currency: 'coins',
     rarity: 'epico',
