@@ -9,6 +9,7 @@ export type PlayerAnimState =
   | 'bicycle'
   | 'header'
   | 'hurricane'
+  | 'dive'
   | 'slide'
   | 'shoulder'
   | 'grabHold'
@@ -83,7 +84,7 @@ export function drawLayeredPlayer(
     drawBicyclePose(ctx, p);
   } else if (p.state === 'volley') {
     drawVolleyPose(ctx, p);
-  } else if (p.state === 'header') {
+  } else if (p.state === 'header' || p.state === 'dive') {
     drawHeaderPose(ctx, p);
   } else if (p.state === 'hurricane') {
     drawHurricanePose(ctx, p);
