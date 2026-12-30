@@ -2085,9 +2085,22 @@ export class GameEngine {
         }
       }
 
-      // Física vertical (salto realista a media altura + sostenido en la cima; batidora se mantiene fija!)
+      // Física vertical (salto realista a media altura + sostenido en la cima; batidora se mantiene fija y SUCCIONA a los cercanos!)
       if (p.state === 'hurricane' && p.stateTimer > 0) {
         p.vz = 0;
+        // ¡Efecto vórtice: la Batidora chupa hacia adentro a los jugadores cercanos (excepto arqueros)!
+        const pullRadius = 64;
+        for (const other of this.players) {
+          if (other.id === p.id || other.isKeeper || other.koTimer > 0 || other.flashTimer > 0) continue;
+          const dx = p.x - other.x;
+          const dy = p.y - other.y;
+          const d = Math.hypot(dx, dy);
+          if (d > 6 && d < pullRadius) {
+            const strength = (1 - d / pullRadius) * 195 * dt;
+            other.x += (dx / d) * strength;
+            other.y += (dy / d) * strength;
+          }
+        }
       } else if (p.z > 0 || p.vz > 0) {
         const isActiveJump =
           p.state === 'jump' ||
