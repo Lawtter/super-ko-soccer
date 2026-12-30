@@ -1525,21 +1525,6 @@ function drawHdSuperBall(): void {
     return;
   }
 
-  if (currentShot === 'rocket') {
-    ctx.save();
-    ctx.translate(bx, drawY);
-    ctx.fillStyle = '#dc2626';
-    ctx.beginPath(); ctx.moveTo(-10, -4); ctx.lineTo(-15, -9); ctx.lineTo(-5, -4); ctx.closePath(); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(-10, 4); ctx.lineTo(-15, 9); ctx.lineTo(-5, 4); ctx.closePath(); ctx.fill();
-    roundRect(ctx, -10, -4.5, 18, 9, 3, '#f8fafc', '#0f172a', 1.2);
-    ctx.fillStyle = '#dc2626';
-    ctx.beginPath(); ctx.moveTo(7, -4.5); ctx.lineTo(15, 0); ctx.lineTo(7, 4.5); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#38bdf8';
-    ctx.beginPath(); ctx.arc(1, 0, 2.2, 0, Math.PI * 2); ctx.fill();
-    ctx.restore();
-    return;
-  }
-
   if (currentShot === 'rubik') {
     // Cubo de Rubik 3x3 girando con colores vivos!
     const colors = ['#ef4444', '#3b82f6', '#facc15', '#22c55e', '#f97316', '#ffffff'];
@@ -1569,6 +1554,7 @@ function drawHdSuperBall(): void {
     currentShot === 'tornado' ||
     currentShot === 'freeze' ||
     currentShot === 'bomb' ||
+    currentShot === 'rocket' ||
     currentShot === 'rhino' ||
     currentShot === 'trex' ||
     currentShot === 'unicorn' ||

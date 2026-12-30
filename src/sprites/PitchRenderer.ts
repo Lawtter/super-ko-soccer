@@ -473,18 +473,142 @@ export function drawBall(
     return;
   }
 
-  // --- TIRO COHETE ---
+  // --- TIRO COHETE (cohete aeroespacial detallado con volumen metálico, remaches, escotilla y propulsor turbo!) ---
   if (ball.superType === 'rocket') {
+    const now = performance.now() / 1000;
     const dir = (ball.vx ?? 1) >= 0 ? 1 : -1;
+    const turbo = Math.abs(ball.vx ?? 200) > 165;
+    const drawY = by - bz;
+
+    // Estela de humo denso + fuego de propulsor
+    for (let i = 0; i < ball.trail.length; i++) {
+      const pt = ball.trail[i];
+      const a = (i + 1) / (ball.trail.length + 1);
+      ctx.fillStyle = turbo && i > ball.trail.length - 4 ? '#f97316' : 'rgba(226, 232, 240, 0.55)';
+      ctx.globalAlpha = a * 0.65;
+      ctx.beginPath();
+      ctx.arc(Math.round(pt.x - camX), Math.round(pt.y - camY - pt.z), 3 + (1 - a) * 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
     ctx.save();
-    ctx.translate(bx, by - bz);
+    ctx.translate(bx, drawY);
     if (dir < 0) ctx.scale(-1, 1);
+
+    // 1. Llamarada del propulsor (pequeña al arrancar -> cono turbo azul/amarillo/naranja al encender!)
+    const flick = Math.sin(now * 45) * 2.5;
+    const flameLen = (turbo ? 24 : 10) + flick;
+    // Capa exterior naranja
     ctx.fillStyle = '#f97316';
-    ctx.fillRect(-14, -2, 6, 4);
-    ctx.fillStyle = '#f8fafc';
-    ctx.fillRect(-8, -3.5, 14, 7);
+    ctx.beginPath();
+    ctx.moveTo(-13, -4.2);
+    ctx.lineTo(-13 - flameLen, 0);
+    ctx.lineTo(-13, 4.2);
+    ctx.closePath();
+    ctx.fill();
+    // Capa media amarilla
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.moveTo(-13, -2.6);
+    ctx.lineTo(-13 - flameLen * 0.72, 0);
+    ctx.lineTo(-13, 2.6);
+    ctx.closePath();
+    ctx.fill();
+    // Núcleo plasma azul-blanco cuando está en turbo!
+    if (turbo) {
+      ctx.fillStyle = '#e0f2fe';
+      ctx.beginPath();
+      ctx.moveTo(-13, -1.4);
+      ctx.lineTo(-13 - flameLen * 0.42, 0);
+      ctx.lineTo(-13, 1.4);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // 2. Aletas estabilizadoras rojas aerodinámicas (superior e inferior)
+    ctx.fillStyle = '#b91c1c';
+    ctx.strokeStyle = '#090d16';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(-11, -5);
+    ctx.lineTo(-17, -11);
+    ctx.lineTo(-5, -5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(-11, 5);
+    ctx.lineTo(-17, 11);
+    ctx.lineTo(-5, 5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // 3. Tobera metálica trasera
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(-14, -4, 4, 8);
+    ctx.strokeRect(-14, -4, 4, 8);
+
+    // 4. Fuselaje cilíndrico metálico con sombreado 3D real
+    const bodyGrad = ctx.createLinearGradient(0, -6.5, 0, 6.5);
+    bodyGrad.addColorStop(0, '#ffffff');
+    bodyGrad.addColorStop(0.32, '#e2e8f0');
+    bodyGrad.addColorStop(0.75, '#94a3b8');
+    bodyGrad.addColorStop(1, '#475569');
+    ctx.fillStyle = bodyGrad;
+    ctx.beginPath();
+    ctx.roundRect(-11, -6, 19, 12, 3);
+    ctx.fill();
+    ctx.strokeStyle = '#090d16';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    // Líneas de paneles metálicos y franja roja
     ctx.fillStyle = '#dc2626';
-    ctx.beginPath(); ctx.moveTo(6, -3.5); ctx.lineTo(12, 0); ctx.lineTo(6, 3.5); ctx.closePath(); ctx.fill();
+    ctx.fillRect(-9, -5.5, 3, 11);
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.35)';
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    ctx.moveTo(-2, -5.5);
+    ctx.lineTo(-2, 5.5);
+    ctx.stroke();
+
+    // 5. Ojiva / punta cónica roja aerodinámica con brillo
+    const noseGrad = ctx.createLinearGradient(8, -6, 8, 6);
+    noseGrad.addColorStop(0, '#f87171');
+    noseGrad.addColorStop(0.45, '#dc2626');
+    noseGrad.addColorStop(1, '#7f1d1d');
+    ctx.fillStyle = noseGrad;
+    ctx.beginPath();
+    ctx.moveTo(7, -6);
+    ctx.quadraticCurveTo(15, -4, 19, 0);
+    ctx.quadraticCurveTo(15, 4, 7, 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#090d16';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    // 6. Ventanilla circular de cabina con marco plateado y reflejo de vidrio
+    ctx.fillStyle = '#475569';
+    ctx.beginPath();
+    ctx.arc(2.5, 0, 3.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.arc(2.5, 0, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(1.7, -0.8, 0.9, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Aleta central sutil
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(-13, -1, 6, 2);
+
     ctx.restore();
     return;
   }
