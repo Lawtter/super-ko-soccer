@@ -1,6 +1,28 @@
 import { GAME_CONFIG } from '../config/gameConfig';
 import type { SuperShotType } from '../data/teams';
 import { PITCHES, type PitchDef, type PitchRock, type RainPuddle, type SandPit } from '../data/pitches';
+import {
+  drawFacetedRock,
+  drawOrganicPuddle,
+  drawOrganicSandPit,
+  drawStadiumFloodlights,
+  getPitchSurfaceCanvas,
+} from './ArenaTextures';
+
+export { drawStadiumFloodlights };
+
+export interface SurfaceParticle {
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  life: number;
+  maxLife: number;
+  size: number;
+  color: string;
+}
 
 export interface TornadoRenderState {
   x: number;
@@ -51,26 +73,13 @@ export function drawPitch(
   ctx.fillStyle = '#0f172a';
   ctx.fillRect(0, 0, GAME_CONFIG.CANVAS_W, GAME_CONFIG.VIEW_H);
 
-  // Franjas horizontales con el color de la cancha elegida (Césped / Tierra / Hielo / Arena)
-  const stripeH = 12;
+  // Superficie HD texturizada en caché (pasto real, tierra agrietada, hielo con rayones, dunas de arena o césped húmedo!)
   const fieldX = Math.round(FIELD_LEFT - camX);
+  const fieldY = Math.round(FIELD_TOP - camY);
   const fieldW = FIELD_RIGHT - FIELD_LEFT;
-  for (let wy = FIELD_TOP; wy < FIELD_BOTTOM; wy += stripeH) {
-    const sy = Math.round(wy - camY);
-    const sh = Math.min(stripeH, FIELD_BOTTOM - wy);
-    if (sy + sh < 0 || sy > GAME_CONFIG.VIEW_H) continue;
-    const isLight = Math.floor((wy - FIELD_TOP) / stripeH) % 2 === 0;
-    ctx.fillStyle = isLight ? pitch.stripeLight : pitch.stripeDark;
-    ctx.fillRect(fieldX, sy, fieldW, sh);
-  }
-
-  // Brillos de hielo si es Pista de Hielo
-  if (pitch.id === 'ice') {
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.24)';
-    for (let ix = FIELD_LEFT + 30; ix < FIELD_RIGHT - 30; ix += 95) {
-      ctx.fillRect(Math.round(ix - camX), Math.round(FIELD_TOP + 12 - camY), 22, FIELD_BOTTOM - FIELD_TOP - 24);
-    }
-  }
+  const fieldH = FIELD_BOTTOM - FIELD_TOP;
+  const surfaceCanvas = getPitchSurfaceCanvas(pitch);
+  ctx.drawImage(surfaceCanvas, fieldX, fieldY, fieldW, fieldH);
 
   // Líneas del campo
   const L = Math.round(FIELD_LEFT - camX);
@@ -120,7 +129,7 @@ export function drawPitch(
   ctx.arc(R - boxW + 14, midY, 26, Math.PI - Math.PI * 0.36, Math.PI + Math.PI * 0.36);
   ctx.stroke();
 
-  // Charcos grandes de lluvia (~70% de la cancha) en Tormenta Eléctrica — ¡TODO lo mojado conduce electricidad!
+  // Charcos ORGÁNICOS grandes de lluvia (~70% de la cancha) con reflejos y chisporroteo eléctrico!
   if (activePuddles && activePuddles.length > 0) {
     const now = performance.now() / 1000;
     const anyStriking = lightning?.phase === 'strike';
@@ -130,97 +139,38 @@ export function drawPitch(
     activePuddles.forEach((puddle, idx) => {
       const px = Math.round(puddle.x - camX);
       const py = Math.round(puddle.y - camY);
-      const isTargeted = lightning && lightning.puddleIndex === idx;
-
-      ctx.fillStyle = anyStriking
-        ? blinkOn
-          ? 'rgba(250, 204, 21, 0.72)'
-          : 'rgba(56, 189, 248, 0.76)'
-        : anyWarning && blinkOn
-          ? isTargeted
-            ? 'rgba(250, 204, 21, 0.55)'
-            : 'rgba(56, 189, 248, 0.58)'
-          : 'rgba(14, 116, 144, 0.48)';
-      ctx.beginPath();
-      ctx.ellipse(px, py, puddle.r, puddle.r * 0.66, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.strokeStyle = anyStriking
-        ? '#ffffff'
-        : anyWarning
-          ? isTargeted
-            ? '#fde047'
-            : 'rgba(125, 211, 252, 0.75)'
-          : 'rgba(186, 230, 253, 0.42)';
-      ctx.lineWidth = anyStriking ? 1.8 : isTargeted && anyWarning ? 1.6 : 0.9;
-      ctx.stroke();
-
-      // Chisporroteo eléctrico corriendo por TODOS los charcos al caer el rayo!
-      if (anyStriking) {
-        ctx.strokeStyle = blinkOn ? '#fef08a' : '#e0f2fe';
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        const a1 = now * 14 + idx * 2.1;
-        ctx.moveTo(px - puddle.r * 0.6, py + Math.sin(a1) * puddle.r * 0.25);
-        ctx.lineTo(px - puddle.r * 0.15, py - Math.cos(a1 * 1.4) * puddle.r * 0.3);
-        ctx.lineTo(px + puddle.r * 0.2, py + Math.sin(a1 * 1.7) * puddle.r * 0.28);
-        ctx.lineTo(px + puddle.r * 0.6, py - Math.cos(a1) * puddle.r * 0.2);
-        ctx.stroke();
-      } else {
-        // Ondas suaves de lluvia en el agua
-        const rippleR = ((now * 16 + idx * 9) % (puddle.r * 0.65)) + 4;
-        ctx.strokeStyle = 'rgba(224, 242, 254, 0.32)';
-        ctx.lineWidth = 0.8;
-        ctx.beginPath();
-        ctx.ellipse(px, py, rippleR, rippleR * 0.6, 0, 0, Math.PI * 2);
-        ctx.stroke();
-      }
+      const isTargeted = Boolean(lightning && lightning.puddleIndex === idx);
+      drawOrganicPuddle(
+        ctx,
+        px,
+        py,
+        puddle.r,
+        idx,
+        now,
+        anyStriking,
+        anyWarning,
+        isTargeted,
+        blinkOn
+      );
     });
   }
 
-  // Baches de arena profunda en la pista de Arena Playa (solo se sale saltando o con pase alto!)
+  // Baches ORGÁNICOS de arena profunda con relieve de duna y sombra interior!
   if (activeSandPits && activeSandPits.length > 0) {
-    for (const pit of activeSandPits) {
+    activeSandPits.forEach((pit, idx) => {
       const px = Math.round(pit.x - camX);
       const py = Math.round(pit.y - camY);
-      // Borde exterior hundido
-      ctx.fillStyle = '#c9974c';
-      ctx.beginPath();
-      ctx.ellipse(px, py, pit.r, pit.r * 0.68, 0, 0, Math.PI * 2);
-      ctx.fill();
-      // Centro más oscuro (arena blanda / bache)
-      ctx.fillStyle = '#a87632';
-      ctx.beginPath();
-      ctx.ellipse(px, py + 1, pit.r * 0.72, pit.r * 0.48, 0, 0, Math.PI * 2);
-      ctx.fill();
-      // Anillo concéntrico sutil
-      ctx.strokeStyle = 'rgba(255, 247, 214, 0.45)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.ellipse(px, py, pit.r * 0.88, pit.r * 0.58, 0, 0, Math.PI * 2);
-      ctx.stroke();
-    }
+      drawOrganicSandPit(ctx, px, py, pit.r, idx);
+    });
   }
 
-  // Piedras físicas en cancha de Tierra y Piedras (ubicadas aleatoriamente cada partido!)
+  // Rocas 2D estilizadas angulares con facetas y volumen real!
   const rocksToDraw = activeRocks ?? pitch.rocks;
-  for (const rock of rocksToDraw) {
+  rocksToDraw.forEach((rock, idx) => {
     const rx = Math.round(rock.x - camX);
     const ry = Math.round(rock.y - camY);
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
-    ctx.beginPath();
-    ctx.ellipse(rx, ry + 2, rock.r + 1, rock.r * 0.55, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#64748b';
-    ctx.strokeStyle = '#1e293b';
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.ellipse(rx, ry, rock.r, rock.r * 0.72, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#cbd5e1';
-    ctx.fillRect(rx - 2, ry - 3, 3, 2);
-  }
+    drawFacetedRock(ctx, rx, ry, rock.r, idx);
+  });
 
   // --- MUROS CERRADOS TIPO HOCKEY / SHOWBOL + MALLA SUPERIOR ---
   drawIndoorWalls(ctx, L, R, T, B, Math.round(GOAL_TOP - camY), Math.round(GOAL_BOTTOM - camY));
@@ -1235,4 +1185,28 @@ export function drawStormWeather(
       ctx.restore();
     }
   }
+}
+
+/**
+ * Dibuja partículas dinámicas de superficie (salpicaduras de agua, polvo, arena y chispas de hielo).
+ */
+export function drawSurfaceParticles(
+  ctx: CanvasRenderingContext2D,
+  particles: SurfaceParticle[],
+  camX: number,
+  camY: number
+): void {
+  if (particles.length === 0) return;
+  ctx.save();
+  for (const pt of particles) {
+    const alpha = Math.max(0, Math.min(1, pt.life / Math.max(0.01, pt.maxLife)));
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = pt.color;
+    const sx = pt.x - camX;
+    const sy = pt.y - camY - pt.z;
+    ctx.beginPath();
+    ctx.arc(sx, sy, pt.size, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
 }

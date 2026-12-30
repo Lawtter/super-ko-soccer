@@ -5,7 +5,14 @@ import { TEAMS } from './data/teams';
 import { audio } from './audio/RetroAudio';
 import { InputManager } from './engine/InputManager';
 import { GameEngine } from './engine/GameEngine';
-import { drawPitch, drawBall, drawFieldTornado, drawStormWeather } from './sprites/PitchRenderer';
+import {
+  drawBall,
+  drawFieldTornado,
+  drawPitch,
+  drawStadiumFloodlights,
+  drawStormWeather,
+  drawSurfaceParticles,
+} from './sprites/PitchRenderer';
 import { drawLayeredPlayer } from './sprites/LayeredPlayer';
 import { drawHud } from './ui/HudRenderer';
 import { ShopModal } from './ui/ShopModal';
@@ -473,6 +480,8 @@ function render(): void {
       activeEngine.stormLightning
     );
 
+    drawSurfaceParticles(ctx, activeEngine.surfaceParticles, camX, camY);
+
     type DrawItem = { y: number; draw: () => void };
     const items: DrawItem[] = activeEngine.players.map((p) => ({
       y: p.y,
@@ -495,6 +504,13 @@ function render(): void {
     if (activeEngine.pitch.id === 'storm') {
       drawStormWeather(ctx, activeEngine.activePuddles, activeEngine.stormLightning, camX, camY);
     }
+
+    drawStadiumFloodlights(
+      ctx,
+      GAME_CONFIG.CANVAS_W,
+      GAME_CONFIG.VIEW_H,
+      activeEngine.pitch.id === 'storm'
+    );
 
     ctx.restore();
 

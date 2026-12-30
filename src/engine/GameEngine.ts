@@ -22,10 +22,13 @@ import {
   type RainPuddle,
   type SandPit,
 } from '../data/pitches';
-import type { LightningRenderState } from '../sprites/PitchRenderer';
+import type {
+  BallRenderState,
+  LightningRenderState,
+  SurfaceParticle,
+} from '../sprites/PitchRenderer';
 import { playerProfile } from '../state/PlayerProfile';
 import type { RenderablePlayer } from '../sprites/LayeredPlayer';
-import type { BallRenderState } from '../sprites/PitchRenderer';
 import { audio } from '../audio/RetroAudio';
 import type { InputSnapshot } from './InputManager';
 import { getShoutForShot, type SuperCutInState } from '../ui/SuperCutIn';
@@ -110,6 +113,7 @@ export class GameEngine {
   public activeSandPits: SandPit[] = [];
   public activePuddles: RainPuddle[] = [];
   public stormLightning: LightningRenderState | null = null;
+  public surfaceParticles: SurfaceParticle[] = [];
   private lightningCooldown = 8;
   public fieldTornado: FieldTornado | null = null;
   private tornadoSpawnTimer = 18;
@@ -621,8 +625,99 @@ export class GameEngine {
     this.updateBall(dt);
     this.updateFieldTornado(dt);
     this.updateStormLightning(dt);
+    this.updateSurfaceParticles(dt);
     this.checkGoalAndBounds();
     this.updateCamera(dt);
+  }
+
+  /** Partículas dinámicas según el terreno (salpicaduras de agua, arena, hielo y polvo en barridas!) */
+  private spawnSurfaceParticle(
+    x: number,
+    y: number,
+    color: string,
+    size: number,
+    spread = 28,
+    vz = 55
+  ): void {
+    if (this.surfaceParticles.length >= 75) {
+      this.surfaceParticles.shift();
+    }
+    this.surfaceParticles.push({
+      x: x + (Math.random() - 0.5) * 6,
+      y: y + (Math.random() - 0.5) * 4,
+      z: 1,
+      vx: (Math.random() - 0.5) * spread,
+      vy: (Math.random() - 0.5) * (spread * 0.6),
+      vz: vz * (0.65 + Math.random() * 0.6),
+      life: 0.34 + Math.random() * 0.18,
+      maxLife: 0.52,
+      size,
+      color,
+    });
+  }
+
+  private updateSurfaceParticles(dt: number): void {
+    if (this.phase === 'playing') {
+      for (const p of this.players) {
+        if (p.z > 2 || p.koTimer > 0) continue;
+        const spd = Math.hypot(p.vx, p.vy);
+        if (spd < 32) continue;
+        const isSlide = p.state === 'slide';
+        const chance = isSlide ? 0.55 : 0.14;
+        if (Math.random() > chance) continue;
+
+        if (this.pitch.id === 'storm' && this.isOnWetPuddle(p.x, p.y)) {
+          this.spawnSurfaceParticle(
+            p.x,
+            p.y + 2,
+            Math.random() < 0.5 ? '#bae6fd' : '#38bdf8',
+            isSlide ? 2.1 : 1.5,
+            isSlide ? 54 : 34,
+            isSlide ? 82 : 55
+          );
+        } else if (this.pitch.id === 'sand') {
+          this.spawnSurfaceParticle(
+            p.x,
+            p.y + 2,
+            Math.random() < 0.5 ? '#fde68a' : '#d97706',
+            isSlide ? 2.3 : 1.6,
+            isSlide ? 44 : 26,
+            isSlide ? 62 : 40
+          );
+        } else if (this.pitch.id === 'ice') {
+          this.spawnSurfaceParticle(
+            p.x,
+            p.y + 2,
+            Math.random() < 0.6 ? '#ffffff' : '#7dd3fc',
+            isSlide ? 2.0 : 1.3,
+            isSlide ? 50 : 32,
+            isSlide ? 70 : 42
+          );
+        } else if (isSlide || this.pitch.id === 'rocks') {
+          this.spawnSurfaceParticle(
+            p.x,
+            p.y + 2,
+            this.pitch.id === 'rocks' ? '#d6a168' : '#86efac',
+            isSlide ? 2.0 : 1.4,
+            isSlide ? 42 : 24,
+            isSlide ? 55 : 35
+          );
+        }
+      }
+    }
+
+    for (let i = this.surfaceParticles.length - 1; i >= 0; i--) {
+      const pt = this.surfaceParticles[i];
+      pt.life -= dt;
+      if (pt.life <= 0) {
+        this.surfaceParticles.splice(i, 1);
+        continue;
+      }
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.z = Math.max(0, pt.z + pt.vz * dt);
+      pt.vz -= 260 * dt;
+    }
   }
 
   /** Rayos periódicos en Tormenta Eléctrica -> al caer, el agua conduce y electrocuta TODAS las zonas mojadas! */
