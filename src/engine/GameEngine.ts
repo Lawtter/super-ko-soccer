@@ -1536,6 +1536,26 @@ export class GameEngine {
       }
     }
 
+    // Si el arquero está MARCADO (morado) y viene un Meteorito rival, los 3 jugadores de campo más cercanos al área corren en formación cerrada al punto de caída!
+    const meteorShieldOrder = new Map<number, number>();
+    if (this.ball.superType === 'meteor') {
+      const defTeam: 0 | 1 = this.ball.lastTouchTeam === 0 ? 1 : 0;
+      if (keeperMarkedByTeam[defTeam]) {
+        const tx = this.ball.meteorTargetX ?? this.getDefendGoalX(defTeam);
+        const ty = this.ball.meteorTargetY ?? (GAME_CONFIG.GOAL_TOP + GAME_CONFIG.GOAL_BOTTOM) / 2;
+        const candidates = this.players
+          .filter(
+            (pl) =>
+              pl.teamIndex === defTeam &&
+              !pl.isKeeper &&
+              !(defTeam === 0 && pl.isCaptain) &&
+              !this.isIncapacitated(pl)
+          )
+          .sort((a, b) => Math.hypot(a.x - tx, a.y - ty) - Math.hypot(b.x - tx, b.y - ty));
+        candidates.slice(0, 3).forEach((pl, rank) => meteorShieldOrder.set(pl.id, rank));
+      }
+    }
+
     // Si el arquero quedó inhabilitado (ej. dañado por un Súper Tiro), el defensa más cercano corre a cubrir la portería!
     const emergencyGoalieId: [number | null, number | null] = [null, null];
     ([0, 1] as const).forEach((teamIdx) => {
@@ -1645,9 +1665,18 @@ export class GameEngine {
       }
 
       // ¡Defensa heroica contra TIRO METEORITO!
-      // 1) Quien esté cerca mientras sube corre y salta a intentar frenarlo arriba.
-      // 2) Si el arquero está MARCADO (morado), los defensas/medios corren a unirse con él en el punto de caída del meteorito para frenarlo entre 3!
+      // 1) Si el arquero está MARCADO (morado), los 3 jugadores de campo más cercanos al arco corren en fila al punto exacto de caída para frenarlo entre 3!
+      // 2) Otros rivales que estén pegados mientras sube saltan a intentar frenarlo arriba.
       if (this.ball.superType === 'meteor' && this.ball.lastTouchTeam !== p.teamIndex) {
+        const shieldRank = meteorShieldOrder.get(p.id);
+        if (shieldRank !== undefined) {
+          const tx = this.ball.meteorTargetX ?? ownGoalX + attackDir * 14;
+          const ty = this.ball.meteorTargetY ?? (GAME_CONFIG.GOAL_TOP + GAME_CONFIG.GOAL_BOTTOM) / 2;
+          // Los 3 se alinean exactamente sobre la línea de caída (y = ty) frente al arquero marcado!
+          const offsetX = attackDir * (2 + shieldRank * 7);
+          this.steerTowards(p, tx + offsetX, ty, p.speed * 1.45);
+          continue;
+        }
         const distToMeteor = Math.hypot(p.x - this.ball.x, p.y - this.ball.y);
         if (!this.ball.meteorDiveStarted && distToMeteor < 72) {
           this.steerTowards(p, this.ball.x, this.ball.y, p.speed * 1.2);
@@ -1656,15 +1685,6 @@ export class GameEngine {
             p.state = 'jump';
             audio.jump();
           }
-          continue;
-        }
-        if (keeperMarkedByTeam[p.teamIndex] && (p.role === 'def' || p.role === 'mid')) {
-          const tx = this.ball.meteorTargetX ?? ownGoalX + attackDir * 16;
-          const ty = this.ball.meteorTargetY ?? (GAME_CONFIG.GOAL_TOP + GAME_CONFIG.GOAL_BOTTOM) / 2;
-          // Se agrupan justo delante del arquero marcado en el punto de impacto para formar barrera de 3!
-          const offsetX = attackDir * (p.role === 'def' ? 4 : 12);
-          const offsetY = ((p.id % 3) - 1) * 7;
-          this.steerTowards(p, tx + offsetX, ty + offsetY, p.speed * 1.25);
           continue;
         }
       }
