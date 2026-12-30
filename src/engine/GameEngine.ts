@@ -141,6 +141,8 @@ export class GameEngine {
 
   private kickoffTeam: 0 | 1 = 0;
   private keeperCutInTriggered = false;
+  // Contador de cuántas veces cada arquero ha tapado el Tiro Meteorito desde el último gol (la 2da vez lo levanta y entra!)
+  private keeperMeteorSaves: [number, number] = [0, 0];
   private lastCountdownSec = 11;
 
   constructor(
@@ -458,6 +460,7 @@ export class GameEngine {
     this.kickoffTeam = kickoffTeam;
     this.phase = 'kickoff';
     this.phaseTimer = 1.05;
+    this.keeperMeteorSaves = [0, 0];
 
     this.ball = this.createBall();
     this.ball.x = GAME_CONFIG.WORLD_W / 2;
@@ -2169,7 +2172,10 @@ export class GameEngine {
       if (!this.keeperCutInTriggered && this.ball.superTimer > 0.35) {
         const defTeam: 0 | 1 = this.ball.lastTouchTeam === 0 ? 1 : 0;
         const defGk = this.players.find((pl) => pl.teamIndex === defTeam && pl.isKeeper);
+        const meteorUnstoppable =
+          this.ball.superType === 'meteor' && this.keeperMeteorSaves[defTeam] >= 1;
         if (
+          !meteorUnstoppable &&
           defGk &&
           defGk.koTimer <= 0 &&
           defGk.hp >= defGk.maxHp &&
@@ -2313,12 +2319,23 @@ export class GameEngine {
           // --- LÓGICA ESPECIAL DEL ARQUERO (Buen tapador con 3 rayas de resistencia) ---
           if (p.isKeeper && p.teamIndex !== this.ball.lastTouchTeam) {
             if (this.ball.superType) {
-              // ¡Si al arquero solo le queda 1 raya (<= 30 HP) -> el Súper Tiro LO LEVANTA POR LOS AIRES y SIGUE ADENTRO PARA GOL!
-              if (p.hp <= 30) {
-                p.vz = 205;
+              const isSecondMeteor =
+                this.ball.superType === 'meteor' && this.keeperMeteorSaves[p.teamIndex] >= 1;
+              // ¡Si al arquero solo le queda 1 raya (<= 30 HP) O es el 2do Tiro Meteorito desde el último gol -> LO LEVANTA CON ARQUERO Y TODO PARA GOL!
+              if (p.hp <= 30 || isSecondMeteor) {
+                p.vz = 215;
                 this.damagePlayer(p, p.maxHp, this.ball.vx, this.ball.vy, this.ball.lastTouchTeam);
-                this.showBanner('¡ARQUERO VOLANDO!', '¡ENTRA CON TODO!', 0.9, '#fde047');
+                this.showBanner(
+                  isSecondMeteor ? '☄️ ¡METEORITO IMPARABLE!' : '¡ARQUERO VOLANDO!',
+                  isSecondMeteor ? '¡2DO IMPACTO: CON ARQUERO Y TODO!' : '¡ENTRA CON TODO!',
+                  1.0,
+                  '#fde047'
+                );
                 continue; // el balón NO se frena -> gol!
+              }
+              // Si fue el 1er Meteorito desde el último gol, marcar que ya lo tapó 1 vez (el próximo entra!)
+              if (this.ball.superType === 'meteor') {
+                this.keeperMeteorSaves[p.teamIndex] += 1;
               }
               // Con 2 o 3 rayas: ataja heroicamente, pero queda AGOTADO (0 rayas / KO) volando y deja rebote vivo!
               p.vz = 155;
