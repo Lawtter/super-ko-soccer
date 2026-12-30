@@ -278,6 +278,8 @@ let bombExploded = false;
 let portalUsed = false;
 let meteorDiveStarted = false;
 let meteorCraters: MeteorCrater[] = [];
+let mirageRealLane: -1 | 0 | 1 = 0;
+let mirageSpread = 10;
 
 interface SimActor extends RenderablePlayer {
   vx: number;
@@ -440,6 +442,8 @@ function resetSim(): void {
   portalUsed = false;
   meteorDiveStarted = false;
   meteorCraters = [];
+  mirageRealLane = 0;
+  mirageSpread = 10;
   activeCutIn = {
     cosmetics: shooter.cosmetics,
     shotName: spec.name,
@@ -648,7 +652,13 @@ function update(dt: number): void {
         }
       }
     } else if (currentShot === 'mirage') {
-      ball.x += 210 * dt;
+      // ¡Se va abriendo progresivamente en 3 espejismos grandes y al llegar al área se cierra al arco!
+      ball.x += 205 * dt;
+      mirageSpread =
+        ball.x > 305
+          ? Math.max(6, mirageSpread - 110 * dt)
+          : Math.min(42, 10 + shotTime * 36);
+      ball.y = 132 + mirageRealLane * mirageSpread;
       ball.z = 10;
     } else if (currentShot === 'freeze') {
       ball.x += 205 * dt;
@@ -910,6 +920,16 @@ function update(dt: number): void {
           }
           spawnBurst(d.x, d.y, 8, SHOTS.find((s) => s.id === currentShot)!.color, 12);
           audio.ko();
+
+          // ¡En Tiro Espejismo x3: cada vez que golpea a un defensa, el balón real cambia de lugar a otro de los 3 espejismos!
+          if (currentShot === 'mirage') {
+            const others = ([-1, 0, 1] as const).filter((l) => l !== mirageRealLane);
+            mirageRealLane = others[Math.floor(Math.random() * others.length)];
+            for (const lane of [-1, 0, 1] as const) {
+              spawnBurst(ball.x, 132 + lane * mirageSpread, ball.z, '#f472b6', 6);
+            }
+            ball.y = 132 + mirageRealLane * mirageSpread;
+          }
 
           if (hitsTaken >= 3) {
             stopped = true;
@@ -1620,15 +1640,27 @@ function drawHdSuperBall(): void {
   }
 
   if (currentShot === 'mirage') {
-    const spread = Math.sin(Math.min(Math.PI, shotTime * 2.2)) * 34;
-    for (const off of [-spread, spread]) {
-      ctx.globalAlpha = 0.45;
-      ctx.fillStyle = '#f472b6';
+    // 3 espejismos GRANDES (radio 10.5px) abriéndose; el real cambia de carril al golpear cada defensa!
+    const centerY = 132 - bz;
+    for (const lane of [-1, 0, 1] as const) {
+      const ly = centerY + lane * mirageSpread;
+      const isReal = lane === mirageRealLane;
+      ctx.save();
+      ctx.globalAlpha = isReal ? 0.98 : 0.62;
+      const mGrad = ctx.createRadialGradient(bx - 2, ly - 2, 2, bx, ly, 12);
+      mGrad.addColorStop(0, '#ffffff');
+      mGrad.addColorStop(0.45, '#f472b6');
+      mGrad.addColorStop(1, 'rgba(168, 85, 247, 0.25)');
+      ctx.fillStyle = mGrad;
       ctx.beginPath();
-      ctx.arc(bx, drawY + off, 5.5, 0, Math.PI * 2);
+      ctx.arc(bx, ly, 10.5, 0, Math.PI * 2);
       ctx.fill();
-      ctx.globalAlpha = 1;
+      ctx.strokeStyle = isReal ? '#fde047' : '#f9a8d4';
+      ctx.lineWidth = isReal ? 2 : 1.4;
+      ctx.stroke();
+      ctx.restore();
     }
+    return;
   }
 
   // Estela suave brillante
