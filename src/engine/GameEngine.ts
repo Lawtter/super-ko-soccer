@@ -1905,7 +1905,9 @@ export class GameEngine {
     );
 
     // ¡ESTIRADA ACROBÁTICA DE PALO A PALO!
-    // Si viene un remate o Súper Tiro hacia un costado del arco, el arquero se lanza volando hacia ese palo!
+    // Solo se lanza volando si el remate va ESQUINADO hacia un palo (NO al centro!) y queda lejos de su posición actual.
+    const goalCenterY = (GAME_CONFIG.GOAL_TOP + GAME_CONFIG.GOAL_BOTTOM) / 2;
+    const aimedAtCorner = Math.abs(predictedY - goalCenterY) >= 14;
     const isIncomingShot =
       comingTowardsGoal &&
       this.ball.ownerId == null &&
@@ -1916,7 +1918,7 @@ export class GameEngine {
       predictedY <= GAME_CONFIG.GOAL_BOTTOM + 10;
 
     const lateralGap = targetY - gk.y;
-    if (isIncomingShot && Math.abs(lateralGap) >= 11 && gk.z <= 2) {
+    if (isIncomingShot && aimedAtCorner && Math.abs(lateralGap) >= 16 && gk.z <= 2) {
       const diveDirY = Math.sign(lateralGap);
       // Velocidad calibrada para cubrir desde la mitad del arco hasta el palo (o incluso de palo a palo!)
       const diveSpeed = clamp(
