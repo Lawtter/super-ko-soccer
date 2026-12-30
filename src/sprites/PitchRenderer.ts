@@ -21,6 +21,7 @@ export interface BallRenderState {
   vx?: number;
   spin: number;
   superType: SuperShotType | null;
+  portalUsed?: boolean;
   trail: Array<{ x: number; y: number; z: number }>;
 }
 
@@ -568,6 +569,312 @@ export function drawBall(
       ctx.ellipse(bx + sway, by - i * 3.5, rw, 2, 0, 0, Math.PI * 2);
       ctx.stroke();
     }
+    return;
+  }
+
+  // --- TIRO RINOCERONTE (cabeza gris acorazada + gran cuerno embistiendo con polvo!) ---
+  if (ball.superType === 'rhino') {
+    const dir = (ball.vx ?? 1) >= 0 ? 1 : -1;
+    const now = performance.now() / 1000;
+    const bob = Math.abs(Math.sin(now * 22)) * 2.5;
+    // Nube de polvo detrás
+    for (let i = 0; i < 3; i++) {
+      ctx.fillStyle = `rgba(226, 232, 240, ${(0.55 - i * 0.14).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(bx - dir * (11 + i * 6), by - 2 - i, 4 + i * 1.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.save();
+    ctx.translate(bx, by - bz - bob);
+    if (dir < 0) ctx.scale(-1, 1);
+    // Cuerpo/cabeza acorazada
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(-13, -10, 22, 13);
+    ctx.fillStyle = '#64748b';
+    ctx.fillRect(-11, -9, 19, 10);
+    // Oreja
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(-7, -13, 4, 4);
+    // Ojo furioso rojo
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(3, -7, 3, 2);
+    // ¡Gran cuerno frontal brillante!
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.moveTo(8, -2);
+    ctx.lineTo(17, -12);
+    ctx.lineTo(13, 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+
+  // --- TIRO T-REX (cabeza verde jurásica mordiendo con rugido!) ---
+  if (ball.superType === 'trex') {
+    const dir = (ball.vx ?? 1) >= 0 ? 1 : -1;
+    const chomp = Math.floor(performance.now() / 90) % 2 === 0 ? 3 : 0;
+    ctx.save();
+    ctx.translate(bx, by - bz);
+    if (dir < 0) ctx.scale(-1, 1);
+    // Cabeza superior verde T-Rex
+    ctx.fillStyle = '#14532d';
+    ctx.fillRect(-12, -11, 24, 10);
+    ctx.fillStyle = '#22c55e';
+    ctx.fillRect(-10, -10, 20, 8);
+    // Ojo amarillo reptil
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(1, -9, 4, 3);
+    ctx.fillStyle = '#111111';
+    ctx.fillRect(3, -9, 1, 3);
+    // Dientes blancos filosos
+    ctx.fillStyle = '#ffffff';
+    for (let t = 0; t < 4; t++) {
+      ctx.fillRect(-2 + t * 3, -2, 2, 3);
+    }
+    // Mandíbula inferior
+    ctx.fillStyle = '#15803d';
+    ctx.fillRect(-8, 1 + chomp, 18, 4);
+    ctx.restore();
+    return;
+  }
+
+  // --- TIRO UNICORNIO (estela arcoíris + cabeza blanca con cuerno dorado!) ---
+  if (ball.superType === 'unicorn') {
+    const rainbow = ['#ef4444', '#f97316', '#fde047', '#22c55e', '#38bdf8', '#a855f7'];
+    for (let i = 0; i < ball.trail.length; i++) {
+      const pt = ball.trail[i];
+      ctx.fillStyle = rainbow[i % rainbow.length];
+      ctx.globalAlpha = ((i + 1) / (ball.trail.length + 1)) * 0.85;
+      ctx.fillRect(Math.round(pt.x - camX - 3), Math.round(pt.y - camY - pt.z - 3), 6, 6);
+    }
+    ctx.globalAlpha = 1;
+    const dir = (ball.vx ?? 1) >= 0 ? 1 : -1;
+    ctx.save();
+    ctx.translate(bx, by - bz);
+    if (dir < 0) ctx.scale(-1, 1);
+    // Crin rosada
+    ctx.fillStyle = '#f472b6';
+    ctx.fillRect(-10, -9, 7, 10);
+    // Cabeza blanca
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(0, -3, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillRect(2, -4, 7, 5);
+    // Ojo tierno
+    ctx.fillStyle = '#1e1b4b';
+    ctx.fillRect(2, -6, 2, 2);
+    // Cuerno dorado brillante
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.moveTo(4, -8);
+    ctx.lineTo(13, -15);
+    ctx.lineTo(7, -5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+    return;
+  }
+
+  // --- TIRO FÉNIX (alas gigantes de fuego batiendo!) ---
+  if (ball.superType === 'phoenix') {
+    const now = performance.now() / 1000;
+    const flap = Math.sin(now * 24) * 8;
+    const drawY = by - bz;
+    ctx.save();
+    ctx.translate(bx, drawY);
+    // Alas de fuego
+    ctx.fillStyle = '#f97316';
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(-14, -10 + flap);
+    ctx.lineTo(-5, 5);
+    ctx.moveTo(0, 0);
+    ctx.lineTo(14, -10 + flap);
+    ctx.lineTo(5, 5);
+    ctx.fill();
+    // Núcleo incandescente
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.arc(0, 0, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(0, 0, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    return;
+  }
+
+  // --- TIRO PULPO (pulpo morado con tentáculos + gotas de tinta!) ---
+  if (ball.superType === 'octopus') {
+    const now = performance.now() / 1000;
+    const drawY = by - bz;
+    for (let i = 0; i < ball.trail.length; i += 2) {
+      const pt = ball.trail[i];
+      ctx.fillStyle = 'rgba(88, 28, 135, 0.55)';
+      ctx.beginPath();
+      ctx.arc(Math.round(pt.x - camX), Math.round(pt.y - camY), 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.save();
+    ctx.translate(bx, drawY);
+    // Tentáculos ondulando
+    ctx.strokeStyle = '#9333ea';
+    ctx.lineWidth = 2;
+    for (let t = -2; t <= 2; t++) {
+      ctx.beginPath();
+      ctx.moveTo(t * 2.5, 2);
+      ctx.lineTo(t * 3.5 + Math.sin(now * 16 + t) * 2.5, 10);
+      ctx.stroke();
+    }
+    // Cabeza redonda morada
+    ctx.fillStyle = '#a855f7';
+    ctx.beginPath();
+    ctx.arc(0, -3, 7.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(-4, -5, 3, 3);
+    ctx.fillRect(1, -5, 3, 3);
+    ctx.fillStyle = '#111111';
+    ctx.fillRect(-3, -4, 1.5, 1.5);
+    ctx.fillRect(2, -4, 1.5, 1.5);
+    ctx.restore();
+    return;
+  }
+
+  // --- TIRO OVNI (platillo volador con rayo verde abductor!) ---
+  if (ball.superType === 'ufo') {
+    const drawY = by - bz;
+    // Rayo verde abductor hacia el césped
+    ctx.fillStyle = 'rgba(74, 222, 128, 0.36)';
+    ctx.beginPath();
+    ctx.moveTo(bx - 5, drawY + 2);
+    ctx.lineTo(bx + 5, drawY + 2);
+    ctx.lineTo(bx + 15, by + 2);
+    ctx.lineTo(bx - 15, by + 2);
+    ctx.closePath();
+    ctx.fill();
+    // Platillo metálico
+    ctx.fillStyle = '#94a3b8';
+    ctx.beginPath();
+    ctx.ellipse(bx, drawY, 12, 4.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Cúpula verde alien
+    ctx.fillStyle = '#4ade80';
+    ctx.beginPath();
+    ctx.arc(bx, drawY - 2, 5.5, Math.PI, 0);
+    ctx.fill();
+    // Luces girando
+    const blink = Math.floor(performance.now() / 100) % 3;
+    for (let i = -1; i <= 1; i++) {
+      ctx.fillStyle = i + 1 === blink ? '#fde047' : '#38bdf8';
+      ctx.fillRect(bx + i * 6 - 1, drawY - 1, 2, 2);
+    }
+    return;
+  }
+
+  // --- TIRO BOLA DISCO (espejos brillantes + rayos láser de fiesta!) ---
+  if (ball.superType === 'disco') {
+    const now = performance.now() / 1000;
+    const drawY = by - bz;
+    const laserColors = ['#f472b6', '#38bdf8', '#fde047', '#4ade80'];
+    ctx.save();
+    ctx.translate(bx, drawY);
+    for (let i = 0; i < 4; i++) {
+      const ang = now * 6 + i * (Math.PI / 2);
+      ctx.strokeStyle = laserColors[i];
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(ang) * 18, Math.sin(ang) * 14);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#e2e8f0';
+    ctx.beginPath();
+    ctx.arc(0, 0, 7.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    // Cuadritos espejo brillando
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(-4, -4, 3, 3);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(1, -2, 3, 3);
+    ctx.fillStyle = '#f472b6';
+    ctx.fillRect(-2, 2, 3, 3);
+    ctx.restore();
+    return;
+  }
+
+  // --- TIRO PORTAL (anillo azul/naranja interdimensional!) ---
+  if (ball.superType === 'portal') {
+    const now = performance.now() / 1000;
+    const drawY = by - bz;
+    const color = ball.portalUsed ? '#f97316' : '#38bdf8';
+    ctx.save();
+    ctx.translate(bx, drawY);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 7, 11, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(Math.cos(now * 16) * 2, Math.sin(now * 16) * 2, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    return;
+  }
+
+  // --- TIRO ENJAMBRE DE ABEJAS ---
+  if (ball.superType === 'bees') {
+    const now = performance.now() / 1000;
+    const drawY = by - bz;
+    ctx.fillStyle = '#eab308';
+    ctx.beginPath();
+    ctx.arc(bx, drawY, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+    for (let i = 0; i < 6; i++) {
+      const ang = now * 14 + i * 1.05;
+      const rx = bx + Math.cos(ang) * 11;
+      const ry = drawY + Math.sin(ang * 1.4) * 8;
+      ctx.fillStyle = '#fde047';
+      ctx.fillRect(rx - 2, ry - 1.5, 4, 3);
+      ctx.fillStyle = '#111111';
+      ctx.fillRect(rx - 1, ry - 1.5, 1.5, 3);
+      ctx.fillStyle = 'rgba(255,255,255,0.85)';
+      ctx.fillRect(rx - 1, ry - 3, 2, 1.5);
+    }
+    return;
+  }
+
+  // --- TIRO CACTUS (bola giratoria con espinas!) ---
+  if (ball.superType === 'cactus') {
+    const now = performance.now() / 1000;
+    const drawY = by - bz;
+    ctx.save();
+    ctx.translate(bx, drawY);
+    ctx.rotate(now * 12);
+    ctx.fillStyle = '#16a34a';
+    ctx.beginPath();
+    ctx.arc(0, 0, 7.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 1.6;
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * 6, Math.sin(a) * 6);
+      ctx.lineTo(Math.cos(a) * 12, Math.sin(a) * 12);
+      ctx.stroke();
+    }
+    ctx.restore();
     return;
   }
 

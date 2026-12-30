@@ -14,10 +14,21 @@ import type { GameEngine } from '../engine/GameEngine';
 
 export type GameMode = 'quick' | 'cup';
 
+export interface CupBracketMatch {
+  teamA: number; // índice en TEAMS (-1 si aún por definir)
+  teamB: number;
+  scoreA?: number;
+  scoreB?: number;
+  winner?: number;
+}
+
 export interface CupProgress {
   round: 0 | 1 | 2; // 0 = Cuartos, 1 = Semifinal, 2 = Final
-  opponents: number[]; // índices en TEAMS
-  pitches: number[]; // índices en PITCHES
+  userTeamIdx: number;
+  qf: CupBracketMatch[]; // 4 partidos (8 selecciones)
+  sf: CupBracketMatch[]; // 2 partidos (4 selecciones)
+  final: CupBracketMatch; // 1 partido (2 selecciones)
+  pitches: number[]; // índices en PITCHES (Cuartos, Semifinal, Final)
 }
 
 export const CUP_ROUND_NAMES = ['CUARTOS DE FINAL', 'SEMIFINAL', 'GRAN FINAL'] as const;
@@ -322,15 +333,15 @@ function drawCupInfoCard(
 
   ctx.textAlign = 'center';
   ctx.fillStyle = '#fde047';
-  ctx.font = 'bold 10px monospace';
-  ctx.fillText('🏆 COPA SUPER KO', x + w / 2, y + 18);
+  ctx.font = 'bold 9.5px monospace';
+  ctx.fillText('🏆 COPA MUNDIAL (8 EQUIPOS)', x + w / 2, y + 18);
 
   ctx.textAlign = 'left';
   ctx.fillStyle = '#e2e8f0';
   ctx.font = 'bold 8px monospace';
-  ctx.fillText('• RONDA 1: CUARTOS (🌿)', x + 12, y + 38);
-  ctx.fillText('• RONDA 2: SEMIFINAL (❄️/🪨)', x + 12, y + 54);
-  ctx.fillText('• RONDA 3: GRAN FINAL (🏜️)', x + 12, y + 70);
+  ctx.fillText('• CUARTOS (8→4) · 🟡 Normal', x + 10, y + 38);
+  ctx.fillText('• SEMIFINAL (4→2) · 🔴 Difícil', x + 10, y + 54);
+  ctx.fillText('• GRAN FINAL (2→1) · 💀 Leyenda', x + 10, y + 70);
 
   ctx.fillStyle = '#1e293b';
   ctx.fillRect(x + 10, y + 82, w - 20, 22);
@@ -870,4 +881,192 @@ export function drawOverlayModal(
     ctx.font = 'bold 8.5px monospace';
     ctx.fillText('B — MENÚ   ·   🛒 TIENDA ARRIBA', W / 2, y + 151);
   }
+}
+
+/**
+ * Pantalla visual de llaves eliminatorias de la Copa Mundial (8 selecciones -> 4 -> 2 -> Campeón).
+ * Muestra los equipos eliminados tachados y los que avanzan en cada fase!
+ */
+export function drawCupBracketScreen(
+  ctx: CanvasRenderingContext2D,
+  cup: CupProgress,
+  time: number
+): void {
+  const W = GAME_CONFIG.CANVAS_W;
+  const H = GAME_CONFIG.CANVAS_H;
+
+  ctx.fillStyle = '#090f1d';
+  ctx.fillRect(0, 0, W, H);
+
+  // Encabezado Copa Mundial
+  ctx.fillStyle = '#111c33';
+  ctx.fillRect(0, 0, W, 28);
+  ctx.fillStyle = '#fde047';
+  ctx.fillRect(0, 27, W, 1.5);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#fde047';
+  ctx.font = 'bold 12px monospace';
+  ctx.fillText(`🏆 COPA MUNDIAL — ${CUP_ROUND_NAMES[cup.round]}`, W / 2, 18);
+
+  // Títulos de columnas
+  ctx.font = 'bold 7.5px monospace';
+  ctx.fillStyle = cup.round === 0 ? '#fde047' : '#64748b';
+  ctx.fillText('CUARTOS (8)', 64, 40);
+  ctx.fillStyle = cup.round === 1 ? '#fde047' : '#64748b';
+  ctx.fillText('SEMIFINAL (4)', 198, 40);
+  ctx.fillStyle = cup.round === 2 ? '#fde047' : '#64748b';
+  ctx.fillText('GRAN FINAL (2)', 334, 40);
+
+  const drawMatchBox = (
+    m: CupBracketMatch,
+    x: number,
+    y: number,
+    w: number,
+    isUserCurrent: boolean
+  ): void => {
+    const rowH = 14;
+    const h = rowH * 2 + 2;
+    ctx.fillStyle = '#111827';
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = isUserCurrent
+      ? Math.floor(time * 6) % 2 === 0
+        ? '#fde047'
+        : '#38bdf8'
+      : m.winner !== undefined
+        ? '#334155'
+        : '#1e293b';
+    ctx.lineWidth = isUserCurrent ? 1.8 : 1;
+    ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+
+    const drawRow = (teamIdx: number, score: number | undefined, ry: number): void => {
+      if (teamIdx < 0) {
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#475569';
+        ctx.font = 'bold 7.5px monospace';
+        ctx.fillText('Por definir...', x + 6, ry + 10);
+        return;
+      }
+      const t = TEAMS[teamIdx];
+      const isUser = teamIdx === cup.userTeamIdx;
+      const isEliminated = m.winner !== undefined && m.winner !== teamIdx;
+      const isWinner = m.winner !== undefined && m.winner === teamIdx;
+
+      if (isUser) {
+        ctx.fillStyle = 'rgba(250, 204, 21, 0.14)';
+        ctx.fillRect(x + 1, ry + 1, w - 2, rowH - 1);
+      }
+
+      drawMiniFlag(ctx, x + 4, ry + 3, t.flagColors);
+      ctx.textAlign = 'left';
+      ctx.font = 'bold 7.5px monospace';
+      ctx.fillStyle = isEliminated
+        ? '#64748b'
+        : isUser
+          ? '#fde047'
+          : isWinner
+            ? '#4ade80'
+            : '#e2e8f0';
+      ctx.fillText(t.code, x + 21, ry + 10);
+
+      // Tachado rojo si quedó eliminado!
+      if (isEliminated) {
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(x + 20, ry + 7.5);
+        ctx.lineTo(x + 48, ry + 7.5);
+        ctx.stroke();
+      }
+
+      if (score !== undefined) {
+        ctx.textAlign = 'right';
+        ctx.fillStyle = isWinner ? '#4ade80' : '#ef4444';
+        ctx.fillText(isEliminated ? `${score} ✕` : `${score}`, x + w - 5, ry + 10);
+      } else if (isUser && isUserCurrent) {
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillText('TÚ', x + w - 5, ry + 10);
+      }
+    };
+
+    drawRow(m.teamA, m.scoreA, y);
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(x + 2, y + rowH, w - 4, 1);
+    drawRow(m.teamB, m.scoreB, y + rowH + 1);
+  };
+
+  // Posiciones verticales de las llaves
+  const qfYs = [48, 84, 122, 158];
+  const sfYs = [66, 140];
+  const finalY = 103;
+  const boxW = 106;
+
+  // Líneas conectoras Cuartos -> Semis -> Final
+  ctx.strokeStyle = '#334155';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  // QF 0 & 1 -> SF 0
+  ctx.moveTo(11 + boxW, qfYs[0] + 15);
+  ctx.lineTo(131, qfYs[0] + 15);
+  ctx.lineTo(131, qfYs[1] + 15);
+  ctx.lineTo(11 + boxW, qfYs[1] + 15);
+  ctx.moveTo(131, sfYs[0] + 15);
+  ctx.lineTo(145, sfYs[0] + 15);
+  // QF 2 & 3 -> SF 1
+  ctx.moveTo(11 + boxW, qfYs[2] + 15);
+  ctx.lineTo(131, qfYs[2] + 15);
+  ctx.lineTo(131, qfYs[3] + 15);
+  ctx.lineTo(11 + boxW, qfYs[3] + 15);
+  ctx.moveTo(131, sfYs[1] + 15);
+  ctx.lineTo(145, sfYs[1] + 15);
+  // SF 0 & 1 -> Final
+  ctx.moveTo(145 + boxW, sfYs[0] + 15);
+  ctx.lineTo(266, sfYs[0] + 15);
+  ctx.lineTo(266, sfYs[1] + 15);
+  ctx.lineTo(145 + boxW, sfYs[1] + 15);
+  ctx.moveTo(266, finalY + 15);
+  ctx.lineTo(281, finalY + 15);
+  ctx.stroke();
+
+  // Dibujar los 4 Cuartos
+  cup.qf.forEach((m, i) => {
+    drawMatchBox(m, 11, qfYs[i], boxW, cup.round === 0 && i === 0);
+  });
+
+  // Dibujar las 2 Semifinales
+  cup.sf.forEach((m, i) => {
+    drawMatchBox(m, 145, sfYs[i], boxW, cup.round === 1 && i === 0);
+  });
+
+  // Dibujar la Gran Final + Trofeo encima
+  drawGoldenTrophy(ctx, 334, 72, time);
+  drawMatchBox(cup.final, 281, finalY, boxW, cup.round === 2);
+
+  // Barra inferior con info del próximo partido y botón Jugar
+  const pitch = PITCHES[cup.pitches[cup.round]] ?? PITCHES[0];
+  const diffLabel = cup.round === 0 ? '🟡 NORMAL' : cup.round === 1 ? '🔴 DIFÍCIL' : '💀 LEYENDA';
+  const curMatch = cup.round === 0 ? cup.qf[0] : cup.round === 1 ? cup.sf[0] : cup.final;
+  const oppIdx = curMatch.teamA === cup.userTeamIdx ? curMatch.teamB : curMatch.teamA;
+  const oppName = oppIdx >= 0 ? TEAMS[oppIdx].name : 'RIVAL';
+
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(0, H - 40, W, 40);
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(0, H - 40, W, 1);
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#cbd5e1';
+  ctx.font = 'bold 8px monospace';
+  ctx.fillText(`PRÓXIMO: vs ${oppName} · ${pitch.emoji} ${pitch.name} · ${diffLabel}`, 12, H - 24);
+
+  const pulse = Math.floor(time * 3) % 2 === 0;
+  ctx.fillStyle = pulse ? '#16a34a' : '#22c55e';
+  ctx.fillRect(W - 146, H - 33, 134, 24);
+  ctx.strokeStyle = '#fde047';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(W - 146, H - 33, 134, 24);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 9.5px monospace';
+  ctx.fillText('⚽ JUGAR (ENTER)', W - 79, H - 17);
 }

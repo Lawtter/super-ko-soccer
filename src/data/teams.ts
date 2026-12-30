@@ -9,7 +9,17 @@ export type SuperShotType =
   | 'rocket'
   | 'rubik'
   | 'tornado'
-  | 'heart';
+  | 'heart'
+  | 'rhino'
+  | 'trex'
+  | 'unicorn'
+  | 'phoenix'
+  | 'octopus'
+  | 'ufo'
+  | 'disco'
+  | 'portal'
+  | 'bees'
+  | 'cactus';
 
 export type HeadAccessory = 'none' | 'headband' | 'cap' | 'shades' | 'crown' | 'bow';
 
@@ -95,6 +105,16 @@ export const SUPER_SHOT_NAMES: Record<SuperShotType, string> = {
   rubik: 'TIRO CUBO DE RUBIK',
   tornado: 'TIRO TORNADO',
   heart: 'TIRO CORAZÓN',
+  rhino: 'TIRO RINOCERONTE',
+  trex: 'TIRO T-REX',
+  unicorn: 'TIRO UNICORNIO',
+  phoenix: 'TIRO FÉNIX',
+  octopus: 'TIRO PULPO',
+  ufo: 'TIRO OVNI',
+  disco: 'TIRO BOLA DISCO',
+  portal: 'TIRO PORTAL',
+  bees: 'TIRO ENJAMBRE',
+  cactus: 'TIRO CACTUS',
 };
 
 export const TEAMS: TeamDef[] = [
@@ -274,6 +294,138 @@ export const TEAMS: TeamDef[] = [
       hairColors: ['#18181b', '#3f2305', '#27272a', '#111111', '#451a03', '#18181b'],
     },
   },
+  {
+    id: 'francia',
+    code: 'FRA',
+    name: 'FRANCIA',
+    flagColors: ['#1d4ed8', '#ffffff', '#dc2626'],
+    superShot: 'rhino',
+    superShotName: 'TIRO RINOCERONTE',
+    stats: { speed: 5, power: 5, toughness: 4 },
+    kit: {
+      jerseyPrimary: '#1e3a8a',
+      jerseyAccent: '#ffffff',
+      shortsColor: '#ffffff',
+      socksColor: '#dc2626',
+      bootsColor: '#111827',
+      gkJersey: '#eab308',
+      gkShorts: '#111827',
+      captainAccessory: 'headband',
+      captainAccessoryColor: '#dc2626',
+      skins: ['#6b3e1b', '#8d5524', '#f1c27d', '#a66a3c', '#6b3e1b', '#d99b66'],
+      hairColors: ['#111111', '#18181b', '#78350f', '#111111', '#18181b', '#27272a'],
+    },
+  },
+  {
+    id: 'inglaterra',
+    code: 'ING',
+    name: 'INGLATERRA',
+    flagColors: ['#ffffff', '#dc2626', '#ffffff'],
+    superShot: 'phoenix',
+    superShotName: 'TIRO FÉNIX',
+    stats: { speed: 4, power: 5, toughness: 4 },
+    kit: {
+      jerseyPrimary: '#f8fafc',
+      jerseyAccent: '#1d4ed8',
+      shortsColor: '#1e3a8a',
+      socksColor: '#f8fafc',
+      bootsColor: '#111827',
+      gkJersey: '#22c55e',
+      gkShorts: '#14532d',
+      captainAccessory: 'headband',
+      captainAccessoryColor: '#dc2626',
+      skins: ['#f5cba7', '#8d5524', '#f1c27d', '#c68642', '#f5cba7', '#e0ac69'],
+      hairColors: ['#ca8a04', '#18181b', '#78350f', '#111111', '#eab308', '#3f2305'],
+    },
+  },
+  {
+    id: 'portugal',
+    code: 'POR',
+    name: 'PORTUGAL',
+    flagColors: ['#15803d', '#dc2626', '#facc15'],
+    superShot: 'trex',
+    superShotName: 'TIRO T-REX',
+    stats: { speed: 5, power: 5, toughness: 4 },
+    kit: {
+      jerseyPrimary: '#b91c1c',
+      jerseyAccent: '#15803d',
+      shortsColor: '#15803d',
+      socksColor: '#b91c1c',
+      bootsColor: '#111827',
+      gkJersey: '#06b6d4',
+      gkShorts: '#0f172a',
+      captainAccessory: 'shades',
+      captainAccessoryColor: '#facc15',
+      skins: ['#e0ac69', '#d99b66', '#8d5524', '#f1c27d', '#c68642', '#e0ac69'],
+      hairColors: ['#18181b', '#27272a', '#111111', '#3f2305', '#18181b', '#27272a'],
+    },
+  },
+  {
+    id: 'paises_bajos',
+    code: 'NED',
+    name: 'PAÍSES BAJOS',
+    flagColors: ['#dc2626', '#ffffff', '#1d4ed8'],
+    superShot: 'portal',
+    superShotName: 'TIRO PORTAL',
+    stats: { speed: 4, power: 5, toughness: 5 },
+    kit: {
+      jerseyPrimary: '#f97316',
+      jerseyAccent: '#111827',
+      shortsColor: '#f97316',
+      socksColor: '#f97316',
+      bootsColor: '#111827',
+      gkJersey: '#38bdf8',
+      gkShorts: '#0c4a6e',
+      captainAccessory: 'headband',
+      captainAccessoryColor: '#111827',
+      skins: ['#f5cba7', '#8d5524', '#f1c27d', '#a66a3c', '#f5cba7', '#e0ac69'],
+      hairColors: ['#eab308', '#111111', '#ca8a04', '#18181b', '#78350f', '#d97706'],
+    },
+  },
+  {
+    id: 'marruecos',
+    code: 'MAR',
+    name: 'MARRUECOS',
+    flagColors: ['#dc2626', '#15803d', '#dc2626'],
+    superShot: 'ufo',
+    superShotName: 'TIRO OVNI',
+    stats: { speed: 5, power: 4, toughness: 5 },
+    kit: {
+      jerseyPrimary: '#dc2626',
+      jerseyAccent: '#15803d',
+      shortsColor: '#15803d',
+      socksColor: '#dc2626',
+      bootsColor: '#111827',
+      gkJersey: '#fde047',
+      gkShorts: '#1e293b',
+      captainAccessory: 'cap',
+      captainAccessoryColor: '#15803d',
+      skins: ['#d99b66', '#c68642', '#e0ac69', '#a66a3c', '#d99b66', '#c68642'],
+      hairColors: ['#111111', '#18181b', '#27272a', '#111111', '#18181b', '#1c1917'],
+    },
+  },
+  {
+    id: 'croacia',
+    code: 'CRO',
+    name: 'CROACIA',
+    flagColors: ['#dc2626', '#ffffff', '#2563eb'],
+    superShot: 'disco',
+    superShotName: 'TIRO BOLA DISCO',
+    stats: { speed: 4, power: 4, toughness: 5 },
+    kit: {
+      jerseyPrimary: '#ef4444',
+      jerseyAccent: '#ffffff',
+      shortsColor: '#ffffff',
+      socksColor: '#2563eb',
+      bootsColor: '#111827',
+      gkJersey: '#14b8a6',
+      gkShorts: '#134e4a',
+      captainAccessory: 'headband',
+      captainAccessoryColor: '#ffffff',
+      skins: ['#f5cba7', '#f1c27d', '#e5b272', '#f5cba7', '#e0ac69', '#f1c27d'],
+      hairColors: ['#eab308', '#78350f', '#3f2305', '#ca8a04', '#27272a', '#d97706'],
+    },
+  },
 ];
 
 const TEAM_HAIRSTYLES: Record<string, HairStyle[]> = {
@@ -285,6 +437,12 @@ const TEAM_HAIRSTYLES: Record<string, HairStyle[]> = {
   espana: ['quiff', 'buzz', 'ponytail', 'receding', 'sidepart', 'quiff'],
   mexico: ['bald', 'mohawk', 'afro', 'receding', 'buzz', 'spiky'],
   italia: ['sidepart', 'ponytail', 'quiff', 'bald', 'mullet', 'ponytail'],
+  francia: ['buzz', 'dreads', 'afro', 'quiff', 'bald', 'buzz'],
+  inglaterra: ['quiff', 'sidepart', 'buzz', 'afro', 'spiky', 'receding'],
+  portugal: ['quiff', 'spiky', 'bald', 'sidepart', 'dreads', 'quiff'],
+  paises_bajos: ['dreads', 'ponytail', 'quiff', 'bald', 'buzz', 'spiky'],
+  marruecos: ['buzz', 'quiff', 'receding', 'bald', 'sidepart', 'spiky'],
+  croacia: ['long', 'quiff', 'buzz', 'sidepart', 'bald', 'mullet'],
 };
 
 const TEAM_BEARDS: Record<string, BeardStyle[]> = {
@@ -296,6 +454,12 @@ const TEAM_BEARDS: Record<string, BeardStyle[]> = {
   espana: ['stubble', 'full', 'none', 'goatee', 'stubble', 'full'],
   mexico: ['full', 'goatee', 'none', 'goatee', 'stubble', 'goatee'],
   italia: ['stubble', 'none', 'goatee', 'full', 'stubble', 'stubble'],
+  francia: ['stubble', 'full', 'none', 'goatee', 'full', 'stubble'],
+  inglaterra: ['stubble', 'none', 'full', 'stubble', 'none', 'goatee'],
+  portugal: ['stubble', 'goatee', 'full', 'none', 'stubble', 'none'],
+  paises_bajos: ['full', 'stubble', 'none', 'full', 'goatee', 'stubble'],
+  marruecos: ['full', 'full', 'stubble', 'goatee', 'full', 'stubble'],
+  croacia: ['stubble', 'none', 'full', 'stubble', 'goatee', 'none'],
 };
 
 const FEMALE_HAIRSTYLES: HairStyle[] = ['ponytail', 'long', 'bun', 'pigtails', 'braids', 'ponytail'];

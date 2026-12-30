@@ -12,14 +12,16 @@ import { ShopModal } from './ui/ShopModal';
 import { playerProfile, type MatchRewardBreakdown } from './state/PlayerProfile';
 import {
   CUP_ROUND_NAMES,
+  drawCupBracketScreen,
   drawOverlayModal,
   drawSelectScreen,
   drawTitleScreen,
+  type CupBracketMatch,
   type CupProgress,
   type SelectScreenState,
 } from './ui/MenuScreens';
 
-type AppScreen = 'title' | 'select' | 'match';
+type AppScreen = 'title' | 'select' | 'bracket' | 'match';
 
 const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
 const ctx = canvas.getContext('2d')!;
@@ -156,6 +158,11 @@ canvas.addEventListener('pointerdown', (e) => {
     return;
   }
 
+  if (screen === 'bracket' && cupProgress) {
+    launchCurrentCupMatch();
+    return;
+  }
+
   if (screen === 'match' && engine) {
     if (engine.phase === 'halftime') {
       engine.startSecondHalf();
@@ -167,20 +174,57 @@ canvas.addEventListener('pointerdown', (e) => {
   }
 });
 
+function simulateCpuMatch(m: CupBracketMatch): void {
+  const sA = 1 + Math.floor(Math.random() * 4);
+  let sB = Math.floor(Math.random() * 4);
+  if (sA === sB) sB = sA > 1 ? sA - 1 : sA + 1;
+  m.scoreA = sA;
+  m.scoreB = sB;
+  m.winner = sA > sB ? m.teamA : m.teamB;
+}
+
+function launchCurrentCupMatch(): void {
+  if (!cupProgress) return;
+  const curMatch =
+    cupProgress.round === 0
+      ? cupProgress.qf[0]
+      : cupProgress.round === 1
+        ? cupProgress.sf[0]
+        : cupProgress.final;
+  const oppIdx = curMatch.teamA === cupProgress.userTeamIdx ? curMatch.teamB : curMatch.teamA;
+  const diffId: DifficultyId =
+    cupProgress.round === 0 ? 'normal' : cupProgress.round === 1 ? 'hard' : 'legend';
+  launchMatch(oppIdx, cupProgress.pitches[cupProgress.round], diffId, CUP_ROUND_NAMES[cupProgress.round]);
+}
+
 function startSession(): void {
   if (selectState.mode === 'cup') {
     const others = TEAMS.map((_, i) => i).filter((i) => i !== selectState.userTeamIdx);
-    // Mezclar 3 rivales distintos para Cuartos -> Semifinal -> Final
     for (let i = others.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [others[i], others[j]] = [others[j], others[i]];
     }
+    const seed = others.slice(0, 7);
+    const r2Pitch = 1 + Math.floor(Math.random() * 3); // Piedras, Hielo o Arena
+    const r3Pitch = Math.random() < 0.5 ? 4 : 3; // Tormenta o Arena para la Gran Final!
     cupProgress = {
       round: 0,
-      opponents: others.slice(0, 3),
-      pitches: [0, Math.random() < 0.5 ? 1 : 2, 3], // Césped -> Piedras/Hielo -> Arena!
+      userTeamIdx: selectState.userTeamIdx,
+      qf: [
+        { teamA: selectState.userTeamIdx, teamB: seed[0] },
+        { teamA: seed[1], teamB: seed[2] },
+        { teamA: seed[3], teamB: seed[4] },
+        { teamA: seed[5], teamB: seed[6] },
+      ],
+      sf: [
+        { teamA: -1, teamB: -1 },
+        { teamA: -1, teamB: -1 },
+      ],
+      final: { teamA: -1, teamB: -1 },
+      pitches: [0, r2Pitch, r3Pitch],
     };
-    launchMatch(cupProgress.opponents[0], cupProgress.pitches[0], 'normal', CUP_ROUND_NAMES[0]);
+    audio.confirm();
+    screen = 'bracket';
   } else {
     cupProgress = null;
     const diffId = (DIFFICULTIES[selectState.difficultyIdx] ?? DIFFICULTIES[1]).id;
@@ -218,14 +262,26 @@ function handlePostMatchContinue(): void {
   if (!engine) return;
   const won = engine.score[0] > engine.score[1];
   if (cupProgress && won && cupProgress.round < 2) {
-    cupProgress.round = (cupProgress.round + 1) as 0 | 1 | 2;
-    const diffId: DifficultyId = cupProgress.round === 1 ? 'hard' : 'legend';
-    launchMatch(
-      cupProgress.opponents[cupProgress.round],
-      cupProgress.pitches[cupProgress.round],
-      diffId,
-      CUP_ROUND_NAMES[cupProgress.round]
-    );
+    if (cupProgress.round === 0) {
+      cupProgress.qf[0].scoreA = engine.score[0];
+      cupProgress.qf[0].scoreB = engine.score[1];
+      cupProgress.qf[0].winner = cupProgress.userTeamIdx;
+      simulateCpuMatch(cupProgress.qf[1]);
+      simulateCpuMatch(cupProgress.qf[2]);
+      simulateCpuMatch(cupProgress.qf[3]);
+      cupProgress.sf[0] = { teamA: cupProgress.qf[0].winner!, teamB: cupProgress.qf[1].winner! };
+      cupProgress.sf[1] = { teamA: cupProgress.qf[2].winner!, teamB: cupProgress.qf[3].winner! };
+      cupProgress.round = 1;
+    } else if (cupProgress.round === 1) {
+      cupProgress.sf[0].scoreA = engine.score[0];
+      cupProgress.sf[0].scoreB = engine.score[1];
+      cupProgress.sf[0].winner = cupProgress.userTeamIdx;
+      simulateCpuMatch(cupProgress.sf[1]);
+      cupProgress.final = { teamA: cupProgress.sf[0].winner!, teamB: cupProgress.sf[1].winner! };
+      cupProgress.round = 2;
+    }
+    audio.confirm();
+    screen = 'bracket';
   } else {
     startSession();
   }
@@ -284,6 +340,16 @@ function update(dt: number): void {
 
     if (inp.startJustPressed || inp.bJustPressed || inp.aJustPressed) {
       startSession();
+    }
+    return;
+  }
+
+  if (screen === 'bracket' && cupProgress) {
+    if (inp.startJustPressed || inp.aJustPressed) {
+      launchCurrentCupMatch();
+    } else if (inp.bJustPressed) {
+      audio.blip();
+      screen = 'select';
     }
     return;
   }
@@ -372,6 +438,12 @@ function render(): void {
 
   if (screen === 'select') {
     drawSelectScreen(ctx, selectState, appTime);
+    ctx.restore();
+    return;
+  }
+
+  if (screen === 'bracket' && cupProgress) {
+    drawCupBracketScreen(ctx, cupProgress, appTime);
     ctx.restore();
     return;
   }

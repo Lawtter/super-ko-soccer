@@ -1191,12 +1191,21 @@ export class GameEngine {
       let speed =
         superType === 'bowling'
           ? 215
-          : superType === 'rocket'
-            ? 125
+          : superType === 'rocket' || superType === 'rhino'
+            ? 120
             : superType === 'shark'
               ? 240
               : 250;
-      let vz = superType === 'shark' ? 0 : isAerial ? 75 : 55;
+      let vz =
+        superType === 'shark' || superType === 'rhino' || superType === 'trex'
+          ? 0
+          : superType === 'phoenix'
+            ? 145
+            : superType === 'ufo'
+              ? 95
+              : isAerial
+                ? 75
+                : 55;
 
       // ¡Tiro Meteorito con arco balístico exacto según la distancia al arco!
       if (superType === 'meteor') {
@@ -1212,26 +1221,31 @@ export class GameEngine {
       this.ball.superBaseDirY = dirY;
       this.ball.superTimer = 0;
       this.ball.superHitsRemaining = 3;
+      this.ball.portalUsed = false;
       this.keeperCutInTriggered = false;
       this.banner = null;
       this.shakeTimer = 0.22;
       const shotName = SUPER_SHOT_NAMES[superType];
       const accentColor =
-        superType === 'shark'
+        superType === 'shark' || superType === 'portal'
           ? '#38bdf8'
-          : superType === 'meteor' || superType === 'bomb'
+          : superType === 'meteor' || superType === 'bomb' || superType === 'phoenix'
             ? '#f97316'
-            : superType === 'lightning'
+            : superType === 'lightning' || superType === 'bees'
               ? '#fde047'
               : superType === 'freeze'
                 ? '#67e8f9'
                 : superType === 'rubik'
                   ? '#3b82f6'
-                  : superType === 'tornado'
-                    ? '#2dd4bf'
-                    : superType === 'heart'
+                  : superType === 'tornado' || superType === 'trex' || superType === 'cactus' || superType === 'ufo'
+                    ? '#22c55e'
+                    : superType === 'heart' || superType === 'unicorn' || superType === 'disco'
                       ? '#ec4899'
-                      : '#ef4444';
+                      : superType === 'octopus'
+                        ? '#a855f7'
+                        : superType === 'rhino'
+                          ? '#94a3b8'
+                          : '#ef4444';
       this.cutIn = {
         cosmetics: shooter.cosmetics,
         shotName,
@@ -2294,8 +2308,113 @@ export class GameEngine {
         const side = step === 1 ? -145 : step === 3 ? 145 : 0;
         this.ball.vx = this.ball.superBaseDirX * 225 + perpX * side * 0.5;
         this.ball.vy = this.ball.superBaseDirY * 225 + perpY * side * 0.5;
+      } else if (this.ball.superType === 'rhino') {
+        // ¡TIRO RINOCERONTE! Arranca lento pisando fuerte, luego embiste turbo buscando defensas delante como target para limpiar el camino!
+        this.ball.z = 0;
+        this.ball.vz = 0;
+        const charging = this.ball.superTimer > 0.42;
+        const spd = charging ? 285 : 115;
+        let aimX = this.ball.superBaseDirX;
+        let aimY = this.ball.superBaseDirY;
+        if (charging) {
+          const atkDir = this.getAttackDir(this.ball.lastTouchTeam);
+          let bestTarget: PlayerEntity | null = null;
+          let bestDist = 135;
+          for (const opp of this.players) {
+            if (opp.teamIndex === this.ball.lastTouchTeam || opp.isKeeper || this.isIncapacitated(opp)) continue;
+            const ahead = (opp.x - this.ball.x) * atkDir;
+            if (ahead > 4 && ahead < 130) {
+              const d = Math.hypot(opp.x - this.ball.x, opp.y - this.ball.y);
+              if (d < bestDist) {
+                bestDist = d;
+                bestTarget = opp;
+              }
+            }
+          }
+          if (bestTarget) {
+            const dx = bestTarget.x - this.ball.x;
+            const dy = bestTarget.y - this.ball.y;
+            const l = Math.hypot(dx, dy) || 1;
+            aimX = dx / l;
+            aimY = dy / l;
+          } else {
+            const gx = this.getTargetGoalX(this.ball.lastTouchTeam);
+            const gy = (GAME_CONFIG.GOAL_TOP + GAME_CONFIG.GOAL_BOTTOM) / 2;
+            const dx = gx - this.ball.x;
+            const dy = gy - this.ball.y;
+            const l = Math.hypot(dx, dy) || 1;
+            aimX = dx / l;
+            aimY = dy / l;
+          }
+        }
+        this.ball.vx = aimX * spd;
+        this.ball.vy = aimY * spd;
+      } else if (this.ball.superType === 'trex') {
+        this.ball.z = Math.abs(Math.sin(this.ball.superTimer * 10)) * 7;
+        this.ball.vz = 0;
+        this.ball.vx = this.ball.superBaseDirX * 240;
+        this.ball.vy = this.ball.superBaseDirY * 240;
+        if (Math.sin(this.ball.superTimer * 10) < -0.92) {
+          this.shakeTimer = Math.max(this.shakeTimer, 0.08);
+        }
+      } else if (this.ball.superType === 'unicorn') {
+        this.ball.vx = this.ball.superBaseDirX * 238;
+        this.ball.vy = this.ball.superBaseDirY * 238;
+        if (this.ball.z <= 1 && this.ball.vz <= 5) {
+          this.ball.vz = 115;
+        }
+      } else if (this.ball.superType === 'phoenix') {
+        const targetGoalX = this.getTargetGoalX(this.ball.lastTouchTeam);
+        const distG = Math.abs(targetGoalX - this.ball.x);
+        this.ball.vx = this.ball.superBaseDirX * 252;
+        this.ball.vy = this.ball.superBaseDirY * 252;
+        if (distG > 95) {
+          this.ball.z = Math.min(34, this.ball.z + 55 * dt);
+          this.ball.vz = 0;
+        } else {
+          this.ball.z = Math.max(4, this.ball.z - 120 * dt);
+          this.ball.vz = 0;
+        }
+      } else if (this.ball.superType === 'octopus') {
+        const perpX = -this.ball.superBaseDirY;
+        const perpY = this.ball.superBaseDirX;
+        const swim = Math.sin(this.ball.superTimer * 11) * 145;
+        this.ball.vx = this.ball.superBaseDirX * 235 + perpX * swim * 0.3;
+        this.ball.vy = this.ball.superBaseDirY * 235 + perpY * swim * 0.3;
+      } else if (this.ball.superType === 'ufo') {
+        this.ball.z = 18 + Math.sin(this.ball.superTimer * 8) * 3;
+        this.ball.vz = 0;
+        this.ball.vx = this.ball.superBaseDirX * 232;
+        this.ball.vy = this.ball.superBaseDirY * 232;
+        for (const opp of this.players) {
+          if (opp.teamIndex === this.ball.lastTouchTeam || opp.isKeeper || this.isIncapacitated(opp)) continue;
+          if (Math.hypot(opp.x - this.ball.x, opp.y - this.ball.y) < 34 && opp.z < 12) {
+            opp.vz = Math.max(opp.vz, 130);
+          }
+        }
+      } else if (this.ball.superType === 'portal') {
+        this.ball.vx = this.ball.superBaseDirX * 245;
+        this.ball.vy = this.ball.superBaseDirY * 245;
+        const targetGoalX = this.getTargetGoalX(this.ball.lastTouchTeam);
+        if (!this.ball.portalUsed && this.ball.superTimer >= 0.28 && Math.abs(targetGoalX - this.ball.x) > 130) {
+          this.ball.portalUsed = true;
+          this.ball.x += this.ball.superBaseDirX * 115;
+          this.ball.y = clamp(
+            this.ball.y + this.ball.superBaseDirY * 115,
+            GAME_CONFIG.FIELD_TOP + 18,
+            GAME_CONFIG.FIELD_BOTTOM - 18
+          );
+          this.ball.trail = [];
+          audio.jump();
+        }
+      } else if (this.ball.superType === 'bees') {
+        const perpX = -this.ball.superBaseDirY;
+        const perpY = this.ball.superBaseDirX;
+        const buzz = Math.sin(this.ball.superTimer * 28) * 165;
+        this.ball.vx = this.ball.superBaseDirX * 240 + perpX * buzz * 0.35;
+        this.ball.vy = this.ball.superBaseDirY * 240 + perpY * buzz * 0.35;
       } else {
-        // Bomba y Congelador: impulso constante garantizado hasta la portería!
+        // Bomba, Congelador, Bola Disco, Cactus: impulso constante garantizado hasta la portería!
         this.ball.vx = this.ball.superBaseDirX * 245;
         this.ball.vy = this.ball.superBaseDirY * 245;
       }
@@ -2438,14 +2557,27 @@ export class GameEngine {
             continue;
           }
 
-          // Si es Súper Tiro de rival contra jugador de campo: ¡LOS LEVANTA (o CONGELA)! 3 jugadores lo detienen.
+          // Si es Súper Tiro de rival contra jugador de campo: ¡LOS LEVANTA (o CONGELA / PONE A BAILAR)! 3 jugadores lo detienen.
           if (this.ball.superType && p.teamIndex !== this.ball.lastTouchTeam) {
             if (this.ball.superType === 'freeze') {
               p.frozenTimer = 3.5;
               p.hasBall = false;
               audio.ko();
+            } else if (this.ball.superType === 'disco') {
+              p.shockTimer = 2.2;
+              p.state = 'hurt';
+              p.stateTimer = 2.2;
+              p.vx = 0;
+              p.vy = 0;
+              p.hasBall = false;
+              audio.blip();
             } else {
-              p.vz = this.ball.superType === 'shark' ? 215 : 175;
+              p.vz =
+                this.ball.superType === 'rhino' || this.ball.superType === 'trex'
+                  ? 235
+                  : this.ball.superType === 'shark'
+                    ? 215
+                    : 175;
               this.damagePlayer(p, 999, this.ball.vx, this.ball.vy, this.ball.lastTouchTeam);
             }
             this.ball.superHitsRemaining -= 1;
