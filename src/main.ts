@@ -1,7 +1,7 @@
 import './styles.css';
 import { DIFFICULTIES, GAME_CONFIG, TACTICS, type DifficultyId } from './config/gameConfig';
 import { PITCHES } from './data/pitches';
-import { TEAMS } from './data/teams';
+import { buildPlayerCosmetics, TEAMS } from './data/teams';
 import { audio } from './audio/RetroAudio';
 import { InputManager } from './engine/InputManager';
 import { GameEngine } from './engine/GameEngine';
@@ -711,9 +711,9 @@ function update(dt: number): void {
       remoteP2Input.startJustPressed = false;
 
       netSendTimer += dt;
-      if (netSendTimer >= 0.02) {
+      if (netSendTimer >= 0.033) {
         netSendTimer = 0;
-        const includeStatic = hostSnapCount === 0 || hostSnapCount % 90 === 0;
+        const includeStatic = hostSnapCount < 5 || hostSnapCount % 90 === 0;
         hostSnapCount += 1;
         lanClient.sendSnapshot(
           engine.exportNetSnapshot(
@@ -730,7 +730,12 @@ function update(dt: number): void {
   }
 }
 
-const RENDER_SCALE = 3; // Canvas físico 1278x720 (3x) -> letras, HUD y skins 2D HD súper nítidos!
+const IS_MOBILE = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
+const RENDER_SCALE = IS_MOBILE ? 2 : 3; // 852x480 en celular (2.25x más rápido en Honor/Android!) y 1278x720 en PC
+if (IS_MOBILE) {
+  canvas.width = GAME_CONFIG.CANVAS_W * RENDER_SCALE;
+  canvas.height = GAME_CONFIG.CANVAS_H * RENDER_SCALE;
+}
 
 function render(): void {
   ctx.save();
@@ -819,12 +824,14 @@ function render(): void {
       drawDiscoStageLights(ctx, GAME_CONFIG.CANVAS_W, GAME_CONFIG.VIEW_H, appTime);
     }
 
-    drawStadiumFloodlights(
-      ctx,
-      GAME_CONFIG.CANVAS_W,
-      GAME_CONFIG.VIEW_H,
-      activeEngine.pitch.id === 'storm'
-    );
+    if (!IS_MOBILE) {
+      drawStadiumFloodlights(
+        ctx,
+        GAME_CONFIG.CANVAS_W,
+        GAME_CONFIG.VIEW_H,
+        activeEngine.pitch.id === 'storm'
+      );
+    }
 
     ctx.restore();
 
@@ -886,20 +893,27 @@ function render(): void {
       drawSurfaceParticles(ctx, snap.surfaceParticles, camX, camY);
 
       type DrawItem = { y: number; draw: () => void };
-      const items: DrawItem[] = snap.players
-        .filter((p) => Boolean(p.cosmetics))
-        .map((p) => ({
+      const items: DrawItem[] = snap.players.map((p, idx) => {
+        const team = p.teamIndex === 0 ? team0 : team1;
+        const cosmetics =
+          p.cosmetics ??
+          guestCosmeticsById.get(p.id) ??
+          buildPlayerCosmetics(team, idx % 6, p.isKeeper, p.isCaptain, 'male');
+        return {
           y: p.y,
           draw: () =>
             drawLayeredPlayer(
               ctx,
-              (p.teamIndex === 1 && p.isCaptain ? { ...p, isP2Captain: true } : p) as Parameters<
-                typeof drawLayeredPlayer
-              >[1],
+              {
+                ...p,
+                cosmetics,
+                isP2Captain: p.teamIndex === 1 && p.isCaptain,
+              },
               camX,
               camY
             ),
-        }));
+        };
+      });
       items.push({
         y: snap.ball.y + 0.5,
         draw: () => drawBall(ctx, snap.ball, camX, camY),
@@ -921,7 +935,9 @@ function render(): void {
       if (snap.ball.superType === 'disco') {
         drawDiscoStageLights(ctx, GAME_CONFIG.CANVAS_W, GAME_CONFIG.VIEW_H, appTime);
       }
-      drawStadiumFloodlights(ctx, GAME_CONFIG.CANVAS_W, GAME_CONFIG.VIEW_H, pitchDef.id === 'storm');
+      if (!IS_MOBILE) {
+        drawStadiumFloodlights(ctx, GAME_CONFIG.CANVAS_W, GAME_CONFIG.VIEW_H, pitchDef.id === 'storm');
+      }
       ctx.restore();
 
       // HUD sincronizado usando la misma función drawHud (incluyendo métodos requeridos!)
