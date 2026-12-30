@@ -7,15 +7,19 @@ export function drawHud(ctx: CanvasRenderingContext2D, engine: GameEngine): void
   const h = GAME_CONFIG.HUD_H;
   const w = GAME_CONFIG.CANVAS_W;
 
-  // Fondo negro clásico NES
-  ctx.fillStyle = '#000000';
+  // Fondo oscuro estilizado estilo Guilty Gear Strive con línea metálica superior
+  const bgGrad = ctx.createLinearGradient(0, y0, 0, y0 + h);
+  bgGrad.addColorStop(0, '#090d16');
+  bgGrad.addColorStop(1, '#111827');
+  ctx.fillStyle = bgGrad;
   ctx.fillRect(0, y0, w, h);
+  ctx.fillStyle = '#fde047';
+  ctx.fillRect(0, y0, w, 1.5);
 
-  // 4 cajas panorámicas (426px ancho total)
-  drawRetroBox(ctx, 4, y0 + 3, 124, h - 6);
-  drawRetroBox(ctx, 132, y0 + 3, 108, h - 6);
-  drawRetroBox(ctx, 244, y0 + 3, 106, h - 6);
-  drawRetroBox(ctx, 354, y0 + 3, 68, h - 6);
+  // Paneles inclinados con contorno de tinta + acento dorado/carmesí
+  drawAnimePanel(ctx, 4, y0 + 4, 124, h - 8, '#fde047');
+  drawAnimePanel(ctx, 132, y0 + 4, 108, h - 8, '#ef4444');
+  drawAnimePanel(ctx, 244, y0 + 4, 104, h - 8, '#38bdf8');
 
   const uTeam = engine.teams[0];
   const cTeam = engine.teams[1];
@@ -122,18 +126,44 @@ export function drawHud(ctx: CanvasRenderingContext2D, engine: GameEngine): void
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(Math.round(bx) - 1, Math.round(by) - 1, 3, 3);
 
-  // --- CAJA 4: TIME ---
+  // --- CAJA 4: EMBLEMA CIRCULAR DE RELOJ ESTILO GUILTY GEAR ---
+  const clockCx = 388;
+  const clockCy = y0 + h / 2 + 1;
+  // Alas/puntas de tinta oscuras laterales del emblema
+  ctx.fillStyle = '#1e293b';
+  ctx.beginPath();
+  ctx.moveTo(clockCx - 30, clockCy);
+  ctx.lineTo(clockCx - 16, clockCy - 10);
+  ctx.lineTo(clockCx + 16, clockCy - 10);
+  ctx.lineTo(clockCx + 30, clockCy);
+  ctx.lineTo(clockCx + 16, clockCy + 10);
+  ctx.lineTo(clockCx - 16, clockCy + 10);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#fde047';
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+
+  // Círculo metálico central del reloj
+  ctx.fillStyle = '#090d16';
+  ctx.beginPath();
+  ctx.arc(clockCx, clockCy, 17, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = engine.clockSec < 15 && !engine.isGoldenGoal ? '#ef4444' : '#fde047';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#cbd5e1';
-  ctx.font = 'bold 8px monospace';
-  ctx.fillText(engine.isGoldenGoal ? 'GOL ORO' : `TIME ${engine.half}T`, 388, y0 + 15);
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = 'bold 6.5px monospace';
+  ctx.fillText(engine.isGoldenGoal ? 'ORO' : `${engine.half}T`, clockCx, clockCy - 5);
 
   const mins = Math.floor(engine.clockSec / 60);
   const secs = Math.floor(engine.clockSec % 60);
   const timeStr = `${mins}:${secs.toString().padStart(2, '0')}`;
   ctx.fillStyle = engine.clockSec < 15 && !engine.isGoldenGoal ? '#f87171' : '#ffffff';
-  ctx.font = 'bold 13px monospace';
-  ctx.fillText(engine.isGoldenGoal ? '∞' : timeStr, 388, y0 + 32);
+  ctx.font = 'italic bold 11px monospace';
+  ctx.fillText(engine.isGoldenGoal ? '∞' : timeStr, clockCx, clockCy + 8);
 
   // --- CUENTA REGRESIVA FINAL (últimos 10 segundos de cada tiempo) ---
   if (
@@ -160,29 +190,52 @@ export function drawHud(ctx: CanvasRenderingContext2D, engine: GameEngine): void
     ctx.restore();
   }
 
-  // --- UN SOLO MODAL EN PANTALLA: Cut-In de Súper Tiro / Arquero, o Banner ---
+  // --- UN SOLO MODAL EN PANTALLA: Cut-In de Súper Tiro / Arquero, o Cartel Cómic Estilo Guilty Gear! ---
   if (engine.cutIn) {
     drawSuperCutIn(ctx, engine.cutIn, GAME_CONFIG.CANVAS_W);
   } else if (engine.banner) {
-    const bw = 224;
-    const bh = engine.banner.subtext ? 36 : 24;
-    const bx0 = Math.floor((GAME_CONFIG.CANVAS_W - bw) / 2);
-    const by0 = 16;
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.84)';
-    ctx.fillRect(bx0, by0, bw, bh);
-    ctx.strokeStyle = engine.banner.color;
-    ctx.lineWidth = 2;
-    ctx.strokeRect(bx0 + 1, by0 + 1, bw - 2, bh - 2);
+    const cx = GAME_CONFIG.CANVAS_W / 2;
+    const cy = 34;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(-0.04);
 
-    ctx.textAlign = 'center';
-    ctx.fillStyle = engine.banner.color;
-    ctx.font = 'bold 13px monospace';
-    ctx.fillText(engine.banner.text, GAME_CONFIG.CANVAS_W / 2, by0 + 16);
-    if (engine.banner.subtext) {
-      ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 8px monospace';
-      ctx.fillText(engine.banner.subtext, GAME_CONFIG.CANVAS_W / 2, by0 + 29);
+    // Estrella cómic puntiaguda detrás del cartel (como el "Go!" de Guilty Gear!)
+    ctx.fillStyle = '#090d16';
+    ctx.strokeStyle = engine.banner.color;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    const pts = 16;
+    for (let i = 0; i < pts; i++) {
+      const a = (i / pts) * Math.PI * 2;
+      const rx = i % 2 === 0 ? 116 : 96;
+      const ry = i % 2 === 0 ? 23 : 16;
+      const px = Math.cos(a) * rx;
+      const py = Math.sin(a) * ry;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
     }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Texto principal inclinado con doble contorno grueso estilo anime
+    ctx.textAlign = 'center';
+    ctx.font = 'italic bold 14px monospace';
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#000000';
+    ctx.strokeText(engine.banner.text, 0, engine.banner.subtext ? -1 : 5);
+    ctx.fillStyle = engine.banner.color;
+    ctx.fillText(engine.banner.text, 0, engine.banner.subtext ? -1 : 5);
+
+    if (engine.banner.subtext) {
+      ctx.font = 'bold 7.5px monospace';
+      ctx.lineWidth = 2.5;
+      ctx.strokeText(engine.banner.subtext, 0, 11);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(engine.banner.subtext, 0, 11);
+    }
+    ctx.restore();
   }
 }
 
@@ -233,18 +286,36 @@ function drawSuperBar(
   ctx.fillText(label, x + w / 2, y + 8);
 }
 
-function drawRetroBox(
+function drawAnimePanel(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
   w: number,
-  h: number
+  h: number,
+  accent: string
 ): void {
+  const cut = 5;
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(x + cut, y);
+  ctx.lineTo(x + w, y);
+  ctx.lineTo(x + w - cut, y + h);
+  ctx.lineTo(x, y + h);
+  ctx.closePath();
   ctx.fillStyle = '#0f172a';
-  ctx.fillRect(x, y, w, h);
-  ctx.strokeStyle = '#e2e8f0';
+  ctx.fill();
+  ctx.strokeStyle = '#334155';
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+
+  // Línea de acento brillante en el borde izquierdo inclinado (estilo Guilty Gear)
+  ctx.strokeStyle = accent;
   ctx.lineWidth = 2;
-  ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+  ctx.beginPath();
+  ctx.moveTo(x + cut, y);
+  ctx.lineTo(x, y + h);
+  ctx.stroke();
+  ctx.restore();
 }
 
 export function drawMiniFlag(

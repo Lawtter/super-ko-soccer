@@ -24,6 +24,7 @@ import {
 } from '../data/pitches';
 import type {
   BallRenderState,
+  ImpactEffect,
   LightningRenderState,
   SurfaceParticle,
 } from '../sprites/PitchRenderer';
@@ -122,6 +123,8 @@ export class GameEngine {
   public activePuddles: RainPuddle[] = [];
   public stormLightning: LightningRenderState | null = null;
   public surfaceParticles: SurfaceParticle[] = [];
+  public impactEffects: ImpactEffect[] = [];
+  private hitStopTimer = 0;
   private lightningCooldown = 8;
   public fieldTornado: FieldTornado | null = null;
   private tornadoSpawnTimer = 18;
@@ -632,6 +635,13 @@ export class GameEngine {
       }
     }
 
+    // Hit-stop estilo Guilty Gear: micro-pausa dramática en impactos fuertes mientras brilla el starburst!
+    this.updateImpactEffects(dt);
+    if (this.hitStopTimer > 0) {
+      this.hitStopTimer = Math.max(0, this.hitStopTimer - dt);
+      return;
+    }
+
     this.handleUserInput(dt, input);
     this.updateAI(dt);
     this.updatePlayers(dt);
@@ -641,6 +651,43 @@ export class GameEngine {
     this.updateSurfaceParticles(dt);
     this.checkGoalAndBounds();
     this.updateCamera(dt);
+  }
+
+  /** Efecto de impacto starburst estilo Guilty Gear + micro hit-stop opcional */
+  private spawnImpact(
+    x: number,
+    y: number,
+    z: number,
+    color: string,
+    accent: string,
+    scale = 1,
+    label?: string,
+    hitStop = 0
+  ): void {
+    if (this.impactEffects.length >= 16) this.impactEffects.shift();
+    this.impactEffects.push({
+      x,
+      y,
+      z,
+      color,
+      accent,
+      life: 0.34,
+      maxLife: 0.34,
+      scale,
+      label,
+    });
+    if (hitStop > 0) {
+      this.hitStopTimer = Math.max(this.hitStopTimer, hitStop);
+    }
+  }
+
+  private updateImpactEffects(dt: number): void {
+    for (let i = this.impactEffects.length - 1; i >= 0; i--) {
+      this.impactEffects[i].life -= dt;
+      if (this.impactEffects[i].life <= 0) {
+        this.impactEffects.splice(i, 1);
+      }
+    }
   }
 
   /** Partículas dinámicas según el terreno (salpicaduras de agua, arena, hielo y polvo en barridas!) */
@@ -1392,6 +1439,7 @@ export class GameEngine {
         timer: 1.35,
         duration: 1.35,
       };
+      this.spawnImpact(shooter.x, shooter.y, shooter.z, accentColor, '#fde047', 1.4, 'SUPER!', 0.075);
       audio.superShot();
     } else {
       const speed = shooter.power + (isAerial ? 42 : 0);
@@ -2216,6 +2264,7 @@ export class GameEngine {
               // ¡Bono de COMBO si encadenas un golpe DISTINTO al anterior dentro de 3.5s!
               if (!isAlly && p.comboTimer > 0 && p.lastCombatMove !== 'none' && p.lastCombatMove !== moveType) {
                 this.addSuperCharge(p.teamIndex, 15);
+                this.spawnImpact(other.x, other.y, other.z, '#38bdf8', '#fde047', 1.25, 'COMBO!', 0.06);
                 audio.confirm();
               }
               if (!isAlly) {
@@ -2348,6 +2397,7 @@ export class GameEngine {
       this.koCount[attackerTeam] += 1;
       // ¡KO del capitán O de cualquier compañero carga fuerte la barra de Súper Tiro!
       this.addSuperCharge(attackerTeam, GAME_CONFIG.SUPER_GAIN_KO);
+      this.spawnImpact(target.x, target.y, target.z, '#f97316', '#fde047', 1.35, 'KO!', 0.08);
       audio.ko();
     } else {
       // Perdió 1 raya -> animación de golpe y se queda quieto aturdido por 1 segundo!
@@ -2358,6 +2408,7 @@ export class GameEngine {
       target.stealCooldown = 0.65;
       // Cada golpe violento (barrida o codazo) también suma carga al Súper Tiro del equipo
       this.addSuperCharge(attackerTeam, GAME_CONFIG.SUPER_GAIN_HIT);
+      this.spawnImpact(target.x, target.y, target.z, '#ef4444', '#ffffff', 0.95, undefined, 0.042);
       audio.tackle();
     }
   }

@@ -8,6 +8,7 @@ import { GameEngine } from './engine/GameEngine';
 import {
   drawBall,
   drawFieldTornado,
+  drawImpactEffects,
   drawPitch,
   drawStadiumFloodlights,
   drawStormWeather,
@@ -500,6 +501,8 @@ function render(): void {
     }
     items.sort((a, b) => a.y - b.y);
     for (const item of items) item.draw();
+
+    drawImpactEffects(ctx, activeEngine.impactEffects, camX, camY);
 
     if (activeEngine.pitch.id === 'storm') {
       drawStormWeather(ctx, activeEngine.activePuddles, activeEngine.stormLightning, camX, camY);

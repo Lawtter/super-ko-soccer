@@ -24,6 +24,18 @@ export interface SurfaceParticle {
   color: string;
 }
 
+export interface ImpactEffect {
+  x: number;
+  y: number;
+  z: number;
+  color: string;
+  accent: string;
+  life: number;
+  maxLife: number;
+  scale: number;
+  label?: string;
+}
+
 export interface TornadoRenderState {
   x: number;
   y: number;
@@ -1209,4 +1221,82 @@ export function drawSurfaceParticles(
     ctx.fill();
   }
   ctx.restore();
+}
+
+/**
+ * Explosiones de impacto estilo GUILTY GEAR STRIVE:
+ * rayos radiales blancos/dorados, anillo de fuego cel-shaded y cartel cómic inclinado ("KO!", "COMBO!", "SUPER!").
+ */
+export function drawImpactEffects(
+  ctx: CanvasRenderingContext2D,
+  effects: ImpactEffect[],
+  camX: number,
+  camY: number
+): void {
+  if (effects.length === 0) return;
+  for (const ef of effects) {
+    const t = 1 - ef.life / Math.max(0.01, ef.maxLife); // 0 -> 1
+    const alpha = Math.max(0, 1 - t * t);
+    const sx = ef.x - camX;
+    const sy = ef.y - camY - ef.z - 8;
+    const baseR = (10 + t * 22) * ef.scale;
+
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.globalAlpha = alpha;
+
+    // 1. Anillo exterior de fuego/energía cel-shaded con borde de tinta
+    ctx.strokeStyle = '#090d16';
+    ctx.lineWidth = (5.2 - t * 2.5) * ef.scale;
+    ctx.beginPath();
+    ctx.arc(0, 0, baseR * 0.72, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = ef.color;
+    ctx.lineWidth = (3.4 - t * 1.8) * ef.scale;
+    ctx.beginPath();
+    ctx.arc(0, 0, baseR * 0.72, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // 2. Rayos radiales puntiagudos (starburst estilo anime Guilty Gear!)
+    const spikes = 10;
+    for (let i = 0; i < spikes; i++) {
+      const ang = (i / spikes) * Math.PI * 2 + 0.25;
+      const len = (i % 2 === 0 ? 1.45 : 0.95) * baseR;
+      const inner = baseR * 0.24;
+      ctx.strokeStyle = i % 2 === 0 ? '#ffffff' : ef.accent;
+      ctx.lineWidth = i % 2 === 0 ? 2.1 : 1.3;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(ang) * inner, Math.sin(ang) * inner);
+      ctx.lineTo(Math.cos(ang) * len, Math.sin(ang) * len);
+      ctx.stroke();
+    }
+
+    // 3. Núcleo blanco explosivo en los primeros instantes
+    if (t < 0.45) {
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(0, 0, baseR * 0.34 * (1 - t * 1.8), 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 4. Palabra cómic inclinada estilo "Go!" / "KO!" con contorno grueso de tinta
+    if (ef.label) {
+      ctx.save();
+      ctx.translate(0, -14 - t * 10);
+      ctx.rotate(-0.14);
+      const pop = t < 0.2 ? 0.7 + (t / 0.2) * 0.45 : 1.05;
+      ctx.scale(pop, pop);
+      ctx.textAlign = 'center';
+      ctx.font = 'italic bold 11px monospace';
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = '#090d16';
+      ctx.strokeText(ef.label, 0, 0);
+      ctx.fillStyle = ef.accent;
+      ctx.fillText(ef.label, 0, 0);
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
 }
