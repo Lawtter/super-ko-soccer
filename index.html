@@ -1,38 +1,46 @@
 <!DOCTYPE html>
 <html lang="es">
-  <head>
-    <meta charset="UTF-8" />
-    <meta
-      name="viewport"
-      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
-    />
-    <meta name="theme-color" content="#090c10" />
-    <title>Super KO Soccer — LAW Games</title>
-  </head>
-  <body>
-    <div id="app">
-      <div class="stage-wrap">
-        <canvas id="game-canvas" width="1278" height="720"></canvas>
 
-        <!-- Barra flotante discreta arriba a la derecha -->
-        <div class="top-utility">
-          <button id="btn-home" type="button" title="Volver al Menú Principal">🏠</button>
-          <button id="btn-shop" class="btn-shop-pill" type="button" title="Abrir Avatar Maker y Tienda">🎨 Avatar / Tienda</button>
-          <button id="btn-mute" type="button" title="Silenciar / Activar sonido">🔊</button>
-          <button id="btn-pause" type="button" title="Pausar (Enter)">⏸</button>
-          <button id="btn-touch-toggle" type="button" title="Mostrar / Ocultar controles">🎮</button>
-        </div>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport"
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#090c10" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Super KO" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <title>Super KO Soccer — LAW Games</title>
+</head>
 
-        <!-- Controles móviles (Joystick clásico + 3 botones de cristal estilo arcade) -->
-        <div id="touch-controls" class="touch-controls visible" aria-hidden="false">
-          <div class="dpad" id="touch-dpad">
-            <div class="dpad-ring"></div>
-            <div class="dpad-cross">
-              <div class="dpad-arm dpad-h"></div>
-              <div class="dpad-arm dpad-v"></div>
-            </div>
-            <div class="dpad-thumb" id="dpad-thumb"></div>
+<body>
+  <div id="app">
+    <div class="stage-wrap">
+      <canvas id="game-canvas" width="1278" height="720"></canvas>
+
+      <!-- Barra flotante discreta arriba a la derecha -->
+      <div class="top-utility">
+        <button id="btn-home" type="button" title="Volver al Menú Principal">🏠</button>
+        <button id="btn-shop" class="btn-shop-pill" type="button" title="Abrir Avatar Maker y Tienda">🎨 Avatar /
+          Tienda</button>
+        <button id="btn-mute" type="button" title="Silenciar / Activar sonido">🔊</button>
+        <button id="btn-pause" type="button" title="Pausar (Enter)">⏸</button>
+        <button id="btn-touch-toggle" type="button" title="Mostrar / Ocultar controles">🎮</button>
+      </div>
+
+      <!-- Controles móviles (Joystick clásico + 3 botones de cristal estilo arcade) -->
+      <div id="touch-controls" class="touch-controls visible" aria-hidden="false">
+        <div class="dpad" id="touch-dpad">
+          <div class="dpad-ring"></div>
+          <div class="dpad-cross">
+            <div class="dpad-arm dpad-h"></div>
+            <div class="dpad-arm dpad-v"></div>
           </div>
+          <div class="dpad-thumb" id="dpad-thumb"></div>
+        </div>
 
           <div class="action-pad">
             <div class="btn-wrap">
@@ -59,6 +67,18 @@
         </div>
       </div>
     </div>
-    <script type="module" src="/src/main.ts"></script>
-  </body>
+  </div>
+
+  <!-- Aviso para girar el iPhone / Android a horizontal -->
+  <div id="rotate-overlay" class="rotate-overlay" aria-hidden="true">
+    <div class="rotate-card">
+      <div class="rotate-icon">📱↻</div>
+      <h2>GIRA TU CELULAR</h2>
+      <p>Super KO Soccer se juega en horizontal (pantalla completa)</p>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+
 </html>

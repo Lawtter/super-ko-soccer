@@ -1,0 +1,27 @@
+{
+  "name": "Super KO Soccer — LAW Games",
+  "short_name": "Super KO",
+  "description": "Fútbol arcade 6 vs 6 estilo retro 8-bit y 2D HD con Súper Tiros épicos",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "background_color": "#06090d",
+  "theme_color": "#090c10",
+  "categories": ["games", "sports"],
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

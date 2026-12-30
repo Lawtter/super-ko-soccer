@@ -12,6 +12,9 @@ body {
   width: 100%;
   height: 100%;
   overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: none;
+  -webkit-touch-callout: none;
   background: #06090d;
   color: #f3f4f6;
   font-family: ui-monospace, 'Cascadia Mono', 'Segoe UI Mono', Consolas, monospace;
@@ -49,11 +52,11 @@ body {
   image-rendering: crisp-edges;
 }
 
-/* Utilidades discretas arriba a la derecha */
+/* Utilidades discretas arriba a la derecha (respetando notch / Dynamic Island en iPhone) */
 .top-utility {
   position: absolute;
-  top: 10px;
-  right: 12px;
+  top: max(10px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
   z-index: 20;
   display: flex;
   gap: 6px;
@@ -452,7 +455,8 @@ body {
   inset: 0;
   z-index: 15;
   pointer-events: none;
-  padding: 18px 24px 26px;
+  padding: 18px max(24px, env(safe-area-inset-right)) max(22px, env(safe-area-inset-bottom))
+    max(24px, env(safe-area-inset-left));
   justify-content: space-between;
   align-items: flex-end;
 }
@@ -652,5 +656,52 @@ body {
   }
   .btn-caption {
     font-size: 9px;
+  }
+}
+
+/* Pantalla de aviso para girar el celular a horizontal en iPhone/Android */
+.rotate-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: rgba(6, 9, 13, 0.94);
+  backdrop-filter: blur(8px);
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  text-align: center;
+}
+
+.rotate-card {
+  background: #0f172a;
+  border: 2px solid #facc15;
+  border-radius: 18px;
+  padding: 24px 22px;
+  max-width: 300px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+}
+
+.rotate-icon {
+  font-size: 46px;
+  margin-bottom: 10px;
+}
+
+.rotate-card h2 {
+  font-size: 18px;
+  font-weight: 900;
+  color: #fde047;
+  margin-bottom: 8px;
+}
+
+.rotate-card p {
+  font-size: 13px;
+  color: #cbd5e1;
+  line-height: 1.45;
+}
+
+@media (orientation: portrait) and (max-width: 760px) {
+  .rotate-overlay {
+    display: flex;
   }
 }
