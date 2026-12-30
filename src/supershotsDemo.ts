@@ -280,6 +280,8 @@ let meteorDiveStarted = false;
 let meteorCraters: MeteorCrater[] = [];
 let mirageRealLane: -1 | 0 | 1 = 0;
 let mirageSpread = 10;
+let blackholeAbsorb = 0; // 0 = viajando, >0 = animación final de absorción e implosión!
+let blackholeAbsorbPos = { x: 325, y: 132 };
 
 interface SimActor extends RenderablePlayer {
   vx: number;
@@ -444,6 +446,7 @@ function resetSim(): void {
   meteorCraters = [];
   mirageRealLane = 0;
   mirageSpread = 10;
+  blackholeAbsorb = 0;
   activeCutIn = {
     cosmetics: shooter.cosmetics,
     shotName: spec.name,
@@ -781,17 +784,45 @@ function update(dt: number): void {
         audio.wallBounce();
       }
     } else if (currentShot === 'blackhole') {
-      ball.x += 165 * dt;
-      ball.z = 12;
-      for (const d of defenders) {
-        if (!d.hit) {
-          const dx = ball.x - d.x;
-          const dy = ball.y - d.y;
+      if (blackholeAbsorb > 0) {
+        // Fase final de ABSORCIÓN e IMPLOSIÓN en el arco!
+        blackholeAbsorb = Math.max(0.001, blackholeAbsorb - dt);
+        ball.x = blackholeAbsorbPos.x;
+        ball.y = blackholeAbsorbPos.y;
+        // Chupa al arquero y a los defensas cercanos en espiral hacia el centro negro!
+        for (const actor of [keeper, ...defenders]) {
+          const dx = ball.x - actor.x;
+          const dy = ball.y - actor.y;
           const dist = Math.hypot(dx, dy);
-          if (dist < 75 && dist > 6) {
-            d.x += (dx / dist) * 95 * dt;
-            d.y += (dy / dist) * 95 * dt;
+          if (dist < 110 && dist > 3) {
+            const pull = (1 - dist / 110) * 165 * dt;
+            actor.x += (dx / dist) * pull - (dy / dist) * 55 * dt;
+            actor.y += (dy / dist) * pull + (dx / dist) * 55 * dt;
           }
+        }
+        if (blackholeAbsorb <= 0.01) {
+          blackholeAbsorb = 0;
+          ball.x = 370; // ¡Al colapsar entra para GOL!
+        }
+      } else {
+        ball.x += 165 * dt;
+        ball.z = 12;
+        for (const d of defenders) {
+          if (!d.hit) {
+            const dx = ball.x - d.x;
+            const dy = ball.y - d.y;
+            const dist = Math.hypot(dx, dy);
+            if (dist < 82 && dist > 6) {
+              d.x += (dx / dist) * 115 * dt;
+              d.y += (dy / dist) * 115 * dt;
+            }
+          }
+        }
+        if (ball.x >= 322) {
+          blackholeAbsorb = 0.95;
+          blackholeAbsorbPos = { x: ball.x, y: ball.y };
+          shake = 0.4;
+          audio.superShot();
         }
       }
     } else if (currentShot === 'quake') {
@@ -1577,15 +1608,49 @@ function drawHdSuperBall(): void {
   }
 
   if (currentShot === 'blackhole') {
-    const bhGrad = ctx.createRadialGradient(bx, drawY, 2, bx, drawY, 17);
+    const absorbing = blackholeAbsorb > 0;
+    const absorbProg = absorbing ? 1 - blackholeAbsorb / 0.95 : 0; // 0 -> 1
+    // Durante la absorción: crece hasta 42px succionando todo, luego implosiona a 0!
+    const outerR = absorbing
+      ? absorbProg < 0.68
+        ? 17 + (absorbProg / 0.68) * 26
+        : Math.max(2, 43 * (1 - (absorbProg - 0.68) / 0.32))
+      : 17;
+
+    const bhGrad = ctx.createRadialGradient(bx, drawY, 2, bx, drawY, outerR);
     bhGrad.addColorStop(0, '#000000');
     bhGrad.addColorStop(0.55, '#581c87');
     bhGrad.addColorStop(1, 'rgba(168, 85, 247, 0)');
     ctx.fillStyle = bhGrad;
-    ctx.beginPath(); ctx.arc(bx, drawY, 17, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#c084fc';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.arc(bx, drawY, 9 + Math.sin(t * 20) * 2, t * 8, t * 8 + Math.PI * 1.4); ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(bx, drawY, outerR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Brazos espirales de luz entrando hacia el centro del agujero negro!
+    ctx.save();
+    ctx.translate(bx, drawY);
+    const armCount = absorbing ? 8 : 4;
+    for (let i = 0; i < armCount; i++) {
+      const a0 = t * (absorbing ? 14 : 8) + (i * Math.PI * 2) / armCount;
+      const startR = outerR * (absorbing ? 1.15 : 0.85);
+      ctx.strokeStyle = i % 2 === 0 ? '#e9d5ff' : '#a855f7';
+      ctx.lineWidth = absorbing ? 1.8 : 1.3;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a0) * startR, Math.sin(a0) * startR);
+      ctx.quadraticCurveTo(
+        Math.cos(a0 + 0.7) * (startR * 0.45),
+        Math.sin(a0 + 0.7) * (startR * 0.45),
+        0,
+        0
+      );
+      ctx.stroke();
+    }
+    // Núcleo negro absoluto + destello blanco de singularidad al implosionar
+    ctx.fillStyle = absorbProg > 0.82 ? '#ffffff' : '#000000';
+    ctx.beginPath();
+    ctx.arc(0, 0, Math.max(2, outerR * 0.34), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
     return;
   }
 
