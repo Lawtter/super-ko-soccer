@@ -900,7 +900,14 @@ function update(dt: number): void {
       for (const d of defenders) {
         if (d.hit) continue;
         const dist = Math.hypot(d.x - ball.x, d.y - ball.y);
-        if (dist < (currentShot === 'bowling' || currentShot === 'tornado' || currentShot === 'blackhole' ? 24 : 18)) {
+        if (
+          dist <
+          (currentShot === 'freeze'
+            ? 30
+            : currentShot === 'bowling' || currentShot === 'tornado' || currentShot === 'blackhole'
+              ? 24
+              : 18)
+        ) {
           d.hit = true;
           d.hp = 0;
           d.koTimer = 4;
@@ -1577,6 +1584,7 @@ function drawHdSuperBall(): void {
     currentShot === 'lightning' ||
     currentShot === 'bowling' ||
     currentShot === 'tornado' ||
+    currentShot === 'freeze' ||
     currentShot === 'rhino' ||
     currentShot === 'trex' ||
     currentShot === 'unicorn' ||

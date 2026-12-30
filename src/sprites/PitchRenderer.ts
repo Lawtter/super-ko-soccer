@@ -591,6 +591,72 @@ export function drawBall(
     return;
   }
 
+  // --- TIRO CONGELADOR (PARED GIGANTE de cristales de hielo avanzando y congelando a los cercanos!) ---
+  if (ball.superType === 'freeze') {
+    const now = performance.now() / 1000;
+    const dir = (ball.vx ?? 1) >= 0 ? 1 : -1;
+    const drawY = by - bz;
+
+    // Estela de escarcha congelada en el piso
+    for (let i = 0; i < ball.trail.length; i++) {
+      const pt = ball.trail[i];
+      const a = (i + 1) / (ball.trail.length + 1);
+      ctx.fillStyle = 'rgba(186, 230, 253, 0.35)';
+      ctx.globalAlpha = a * 0.65;
+      ctx.fillRect(Math.round(pt.x - camX - 4), Math.round(pt.y - camY - 22), 8, 44);
+    }
+    ctx.globalAlpha = 1;
+
+    ctx.save();
+    ctx.translate(bx, drawY);
+    if (dir < 0) ctx.scale(-1, 1);
+
+    // Aura helada grande
+    const fGrad = ctx.createRadialGradient(0, 0, 4, 0, 0, 28);
+    fGrad.addColorStop(0, 'rgba(186, 230, 253, 0.65)');
+    fGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    ctx.fillStyle = fGrad;
+    ctx.beginPath();
+    ctx.arc(0, 0, 28, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Pared vertical de 5 grandes cristales / picos de hielo (~46px de alto!)
+    const wallGrad = ctx.createLinearGradient(-10, -24, 12, 24);
+    wallGrad.addColorStop(0, '#e0f2fe');
+    wallGrad.addColorStop(0.5, '#67e8f9');
+    wallGrad.addColorStop(1, '#0284c7');
+    ctx.fillStyle = wallGrad;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-7, -23);
+    ctx.lineTo(9, -18);
+    ctx.lineTo(4, -10);
+    ctx.lineTo(13, -3);
+    ctx.lineTo(5, 4);
+    ctx.lineTo(11, 12);
+    ctx.lineTo(4, 18);
+    ctx.lineTo(8, 23);
+    ctx.lineTo(-7, 23);
+    ctx.lineTo(-10, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Brillos internos cristalinos + copos
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+    ctx.fillRect(-4, -17, 3, 14);
+    ctx.fillRect(-2, 3, 3, 13);
+    for (let k = 0; k < 4; k++) {
+      const sy = -18 + k * 12 + Math.sin(now * 12 + k) * 2;
+      const sx = -12 - ((now * 28 + k * 9) % 14);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(sx, sy, 2, 2);
+    }
+    ctx.restore();
+    return;
+  }
+
   // --- TIRO TORNADO (embudo ALTO derecho con vórtice de succión en el césped!) ---
   if (ball.superType === 'tornado') {
     const now = performance.now() / 1000;

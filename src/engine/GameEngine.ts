@@ -2836,16 +2836,19 @@ export class GameEngine {
         const dist = Math.hypot(p.x - this.ball.x, p.y - this.ball.y);
         const jumpingIntoMeteor = this.ball.superType === 'meteor' && p.z > 2;
         const isGiantBowling = this.ball.superType === 'bowling';
+        const isIceWall = this.ball.superType === 'freeze';
         const reach =
           p.state === 'hurricane'
             ? 22
-            : isGiantBowling
-              ? 21
-              : p.isKeeper
-                ? 19
-                : jumpingIntoMeteor
-                  ? 16
-                  : 11;
+            : isIceWall
+              ? 28
+              : isGiantBowling
+                ? 21
+                : p.isKeeper
+                  ? 19
+                  : jumpingIntoMeteor
+                    ? 16
+                    : 11;
         const zReach = p.state === 'hurricane' ? 30 : p.isKeeper ? 30 : jumpingIntoMeteor ? 28 : 16;
         if (dist < reach && Math.abs(this.ball.z - p.z) < zReach) {
           // --- LÓGICA ESPECIAL DEL ARQUERO (Buen tapador con 3 rayas de resistencia) ---
