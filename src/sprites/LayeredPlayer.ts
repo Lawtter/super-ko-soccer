@@ -37,6 +37,7 @@ export interface RenderablePlayer {
   koMaxDuration: number;
   frozenTimer?: number;
   shockTimer?: number;
+  keeperMarked?: boolean;
   cosmetics: PlayerCosmetics;
 }
 
@@ -124,6 +125,29 @@ export function drawLayeredPlayer(
       ctx.fillStyle = 'rgba(250, 204, 21, 0.35)';
       ctx.fillRect(sx - 8, drawY - 28, 16, 28);
     }
+  }
+
+  // ¡Mancha / marca visible en el arquero tras tapar 1 vez Meteorito o Portal (el 2do entra con arquero y todo)!
+  if (p.isKeeper && p.keeperMarked && p.koTimer <= 0) {
+    const pulse = 0.65 + Math.sin(p.animTime * 10) * 0.35;
+    ctx.save();
+    ctx.globalAlpha = pulse;
+    // Mancha/aura quemada morado-naranja en el pecho del arquero
+    ctx.fillStyle = '#f97316';
+    ctx.beginPath();
+    ctx.arc(sx, drawY - 13, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#7e22ce';
+    ctx.beginPath();
+    ctx.arc(sx, drawY - 13, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+    // Anillo pulsante alrededor de los pies avisando que está marcado
+    ctx.strokeStyle = '#f97316';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.ellipse(sx, sy, 10, 4.5, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
   }
 
   // --- INDICADOR DE RESISTENCIA (3 segmentos) o RECUPERACIÓN KO ---

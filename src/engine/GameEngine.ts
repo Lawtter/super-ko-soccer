@@ -441,6 +441,7 @@ export class GameEngine {
       p.koTimer = 0;
       p.frozenTimer = 0;
       p.shockTimer = 0;
+      p.keeperMarked = false;
       p.flashTimer = 0;
       p.rockCooldown = 0;
     });
@@ -491,6 +492,7 @@ export class GameEngine {
       p.koTimer = 0;
       p.frozenTimer = 0;
       p.shockTimer = 0;
+      p.keeperMarked = false;
       p.flashTimer = 0;
       p.rockCooldown = 0;
       p.hasBall = false;
@@ -2235,10 +2237,12 @@ export class GameEngine {
       if (!this.keeperCutInTriggered && this.ball.superTimer > 0.35) {
         const defTeam: 0 | 1 = this.ball.lastTouchTeam === 0 ? 1 : 0;
         const defGk = this.players.find((pl) => pl.teamIndex === defTeam && pl.isKeeper);
-        const meteorUnstoppable =
-          this.ball.superType === 'meteor' && this.keeperMeteorSaves[defTeam] >= 1;
+        const markableShot =
+          this.ball.superType === 'meteor' || this.ball.superType === 'portal';
+        const unstoppableMarked =
+          markableShot && (this.keeperMeteorSaves[defTeam] >= 1 || Boolean(defGk?.keeperMarked));
         if (
-          !meteorUnstoppable &&
+          !unstoppableMarked &&
           defGk &&
           defGk.koTimer <= 0 &&
           defGk.hp >= defGk.maxHp &&
@@ -2487,23 +2491,27 @@ export class GameEngine {
           // --- LÓGICA ESPECIAL DEL ARQUERO (Buen tapador con 3 rayas de resistencia) ---
           if (p.isKeeper && p.teamIndex !== this.ball.lastTouchTeam) {
             if (this.ball.superType) {
-              const isSecondMeteor =
-                this.ball.superType === 'meteor' && this.keeperMeteorSaves[p.teamIndex] >= 1;
-              // ¡Si al arquero solo le queda 1 raya (<= 30 HP) O es el 2do Tiro Meteorito desde el último gol -> LO LEVANTA CON ARQUERO Y TODO PARA GOL!
-              if (p.hp <= 30 || isSecondMeteor) {
+              const isMarkableShot =
+                this.ball.superType === 'meteor' || this.ball.superType === 'portal';
+              const isSecondMarkedHit =
+                isMarkableShot && (this.keeperMeteorSaves[p.teamIndex] >= 1 || Boolean(p.keeperMarked));
+              // ¡Si al arquero solo le queda 1 raya (<= 30 HP) O ya tiene la marca de Meteorito/Portal -> LO LEVANTA CON ARQUERO Y TODO PARA GOL!
+              if (p.hp <= 30 || isSecondMarkedHit) {
                 p.vz = 215;
                 this.damagePlayer(p, p.maxHp, this.ball.vx, this.ball.vy, this.ball.lastTouchTeam);
+                const shotLabel = this.ball.superType === 'portal' ? '🌀 ¡PORTAL IMPARABLE!' : '☄️ ¡METEORITO IMPARABLE!';
                 this.showBanner(
-                  isSecondMeteor ? '☄️ ¡METEORITO IMPARABLE!' : '¡ARQUERO VOLANDO!',
-                  isSecondMeteor ? '¡2DO IMPACTO: CON ARQUERO Y TODO!' : '¡ENTRA CON TODO!',
+                  isSecondMarkedHit ? shotLabel : '¡ARQUERO VOLANDO!',
+                  isSecondMarkedHit ? '¡ESTABA MARCADO: CON ARQUERO Y TODO!' : '¡ENTRA CON TODO!',
                   1.0,
                   '#fde047'
                 );
                 continue; // el balón NO se frena -> gol!
               }
-              // Si fue el 1er Meteorito desde el último gol, marcar que ya lo tapó 1 vez (el próximo entra!)
-              if (this.ball.superType === 'meteor') {
+              // Si fue el 1er Meteorito o Portal desde el último gol/tiempo, queda CON LA MANCHA/MARCA (el próximo entra!)
+              if (isMarkableShot) {
                 this.keeperMeteorSaves[p.teamIndex] += 1;
+                p.keeperMarked = true;
               }
               // Con 2 o 3 rayas: ataja heroicamente, pero queda AGOTADO (0 rayas / KO) volando y deja rebote vivo!
               p.vz = 155;
@@ -2515,7 +2523,12 @@ export class GameEngine {
               this.ball.vy = (Math.random() - 0.5) * 90;
               this.ball.vz = 95;
               this.ball.pickupCooldown = 0.28;
-              this.showBanner('¡ATAJADÓN! ARQUERO KO', '¡REMATA EL REBOTE!', 1.0, '#f97316');
+              this.showBanner(
+                isMarkableShot ? '¡ATAJADÓN! ARQUERO MARCADO' : '¡ATAJADÓN! ARQUERO KO',
+                isMarkableShot ? '¡EL PRÓXIMO METEORITO/PORTAL ENTRA!' : '¡REMATA EL REBOTE!',
+                1.05,
+                '#f97316'
+              );
               break;
             }
 
