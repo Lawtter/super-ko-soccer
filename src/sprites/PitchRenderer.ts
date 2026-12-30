@@ -1072,51 +1072,8 @@ export function drawSharkBall(
   const jawGap = chompOpen ? 4 : 1;
   const drawY = by - bz;
 
-  // ¡Agua azul en V abriéndose a ambos lados del tiburón + olas de espuma salpicando!
-  ctx.save();
-  ctx.translate(bx, by);
-  if (dir < 0) ctx.scale(-1, 1);
-
-  // Estela de agua profunda abriéndose hacia atrás y a los lados
-  ctx.fillStyle = 'rgba(2, 132, 199, 0.58)';
-  ctx.beginPath();
-  ctx.moveTo(10, 0);
-  ctx.quadraticCurveTo(-8, -11, -30, -14);
-  ctx.lineTo(-26, 0);
-  ctx.lineTo(-30, 14);
-  ctx.quadraticCurveTo(-8, 11, 10, 0);
-  ctx.closePath();
-  ctx.fill();
-
-  // Olas espumosas celestes/blancas abriéndose a ambos lados del tiburón
-  for (const side of [-1, 1]) {
-    const waveShift = Math.sin(now * 18 + side) * 2.2;
-    ctx.strokeStyle = 'rgba(186, 230, 253, 0.9)';
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.moveTo(7, side * 3);
-    ctx.quadraticCurveTo(-4, side * (10 + waveShift * 0.5), -24, side * (13 + waveShift));
-    ctx.stroke();
-
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.moveTo(4, side * 2);
-    ctx.quadraticCurveTo(-6, side * (7 + waveShift * 0.4), -18, side * (9 + waveShift));
-    ctx.stroke();
-
-    // Gotas de agua salpicando a los costados
-    for (let g = 0; g < 3; g++) {
-      const phase = ((now * 5 + g * 0.35 + (side > 0 ? 0.5 : 0)) % 1);
-      const gx = 2 - phase * 22;
-      const gy = side * (5 + phase * 11) - Math.sin(phase * Math.PI) * 5;
-      ctx.fillStyle = g % 2 === 0 ? '#ffffff' : '#7dd3fc';
-      ctx.beginPath();
-      ctx.arc(gx, gy, 1.8 * (1 - phase * 0.4), 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-  ctx.restore();
+  // ¡Humedad de agua en el césped + olas espumosas saliendo a ambos lados + aleta dorsal atrás en el agua!
+  drawSharkWaterWake(ctx, bx, by, dir, now);
 
   ctx.save();
   ctx.translate(bx, drawY);
@@ -1181,6 +1138,91 @@ export function drawSharkBall(
   ctx.fillRect(2, lowerY - 2, 2, 3);
   ctx.fillRect(6, lowerY - 2, 2, 3);
   ctx.fillRect(10, lowerY - 2, 2, 3);
+
+  ctx.restore();
+}
+
+/**
+ * Estela húmeda de océano + olas espumosas abriéndose a ambos lados + aleta dorsal cortando el agua atrás!
+ */
+export function drawSharkWaterWake(
+  ctx: CanvasRenderingContext2D,
+  bx: number,
+  by: number,
+  dir: number,
+  now: number
+): void {
+  ctx.save();
+  ctx.translate(bx, by);
+  if (dir < 0) ctx.scale(-1, 1);
+
+  // 1. Humedad / charco alargado azul profundo detrás del tiburón
+  const wetGrad = ctx.createLinearGradient(12, 0, -48, 0);
+  wetGrad.addColorStop(0, 'rgba(14, 165, 233, 0.72)');
+  wetGrad.addColorStop(0.55, 'rgba(2, 132, 199, 0.56)');
+  wetGrad.addColorStop(1, 'rgba(3, 105, 161, 0)');
+  ctx.fillStyle = wetGrad;
+  ctx.beginPath();
+  ctx.moveTo(12, 0);
+  ctx.quadraticCurveTo(-8, -14, -46, -15);
+  ctx.lineTo(-42, 0);
+  ctx.lineTo(-46, 15);
+  ctx.quadraticCurveTo(-8, 14, 12, 0);
+  ctx.closePath();
+  ctx.fill();
+
+  // 2. Olas espumosas celestes y blancas abriéndose fuerte a AMBOS LADOS
+  for (const side of [-1, 1]) {
+    const wave = Math.sin(now * 18 + side) * 2.4;
+    ctx.strokeStyle = 'rgba(186, 230, 253, 0.95)';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(9, side * 4);
+    ctx.quadraticCurveTo(-6, side * (12 + wave * 0.5), -32, side * (16 + wave));
+    ctx.stroke();
+
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(6, side * 3);
+    ctx.quadraticCurveTo(-8, side * (9 + wave * 0.4), -24, side * (11 + wave));
+    ctx.stroke();
+
+    // Gotas de agua salpicando hacia los costados
+    for (let g = 0; g < 4; g++) {
+      const phase = (now * 4.5 + g * 0.25 + (side > 0 ? 0.5 : 0)) % 1;
+      const gx = 4 - phase * 28;
+      const gy = side * (6 + phase * 13) - Math.sin(phase * Math.PI) * 5;
+      ctx.fillStyle = g % 2 === 0 ? '#ffffff' : '#7dd3fc';
+      ctx.beginPath();
+      ctx.arc(gx, gy, 2.0 * (1 - phase * 0.35), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // 3. Aleta dorsal trasera saliendo de la humedad detrás de la cabeza del tiburón!
+  const finBob = Math.sin(now * 14) * 1.4;
+  ctx.fillStyle = '#0f172a';
+  ctx.beginPath();
+  ctx.moveTo(-26, 1);
+  ctx.lineTo(-14, 1);
+  ctx.lineTo(-22, -13 + finBob);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#0284c7';
+  ctx.beginPath();
+  ctx.moveTo(-24, 0);
+  ctx.lineTo(-15.5, 0);
+  ctx.lineTo(-21.5, -11 + finBob);
+  ctx.closePath();
+  ctx.fill();
+  // Espuma blanca en la base de la aleta trasera
+  ctx.strokeStyle = '#e0f2fe';
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  ctx.moveTo(-28, 2);
+  ctx.lineTo(-12, 2);
+  ctx.stroke();
 
   ctx.restore();
 }

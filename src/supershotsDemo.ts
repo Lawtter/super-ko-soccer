@@ -5,6 +5,7 @@ import {
   drawHeartShape,
   drawMeteorCraters,
   drawSharkBall,
+  drawSharkWaterWake,
   type MeteorCrater,
 } from './sprites/PitchRenderer';
 import { drawSuperCutIn, getShoutForShot, type SuperCutInState } from './ui/SuperCutIn';
@@ -1382,14 +1383,8 @@ function drawHdSuperBall(): void {
     const chompOpen = Math.floor(performance.now() / 85) % 2 === 0;
     const jaw = chompOpen ? 5.5 : 1.5;
 
-    // Aura de agua brillante
-    const wGrad = ctx.createRadialGradient(bx, drawY, 4, bx, drawY, 24);
-    wGrad.addColorStop(0, 'rgba(56, 189, 248, 0.55)');
-    wGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
-    ctx.fillStyle = wGrad;
-    ctx.beginPath();
-    ctx.arc(bx, drawY, 24, 0, Math.PI * 2);
-    ctx.fill();
+    // ¡Humedad de agua + olas espumosas abriéndose a los lados + aleta dorsal atrás en el agua!
+    drawSharkWaterWake(ctx, bx, by, 1, t);
 
     ctx.save();
     ctx.translate(bx, drawY);
