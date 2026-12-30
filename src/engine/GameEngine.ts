@@ -80,6 +80,7 @@ export interface PlayerEntity extends RenderablePlayer {
   hurricaneReady: boolean;
   lastCombatMove: 'none' | 'slide' | 'shoulder' | 'hurricane' | 'dive';
   comboTimer: number;
+  cactusThornsPending: boolean;
   tornadoCooldown: number;
   cosmetics: PlayerCosmetics;
 }
@@ -387,6 +388,7 @@ export class GameEngine {
           hurricaneReady: false,
           lastCombatMove: 'none',
           comboTimer: 0,
+          cactusThornsPending: false,
           tornadoCooldown: 0,
           cosmetics,
         };
@@ -466,6 +468,7 @@ export class GameEngine {
       p.keeperMarked = false;
       p.hurricaneCharge = 0;
       p.hurricaneReady = false;
+      p.cactusThornsPending = false;
       p.flashTimer = 0;
       p.rockCooldown = 0;
     });
@@ -516,6 +519,7 @@ export class GameEngine {
       p.keeperMarked = false;
       p.hurricaneCharge = 0;
       p.hurricaneReady = false;
+      p.cactusThornsPending = false;
       p.flashTimer = 0;
       p.rockCooldown = 0;
       p.hasBall = false;
@@ -2026,8 +2030,19 @@ export class GameEngine {
         }
         if (p.koTimer <= 0) {
           p.hp = p.isKeeper ? p.maxHp : p.maxHp * 0.7;
-          p.state = 'idle';
           p.flashTimer = 0.8;
+          // ¡Si fue golpeado por el Tiro Cactus, al pararse queda pegado 1 segundo más sacándose las espinas!
+          if (p.cactusThornsPending) {
+            p.cactusThornsPending = false;
+            p.state = 'hurt';
+            p.stateTimer = 1.0;
+            p.vx = 0;
+            p.vy = 0;
+            this.spawnImpact(p.x, p.y, p.z, '#16a34a', '#fde047', 0.85, '🌵¡ESPINAS!');
+            audio.tackle();
+          } else {
+            p.state = 'idle';
+          }
         }
         continue;
       }
@@ -2967,6 +2982,10 @@ export class GameEngine {
                 if (this.meteorCraters.length >= 4) this.meteorCraters.shift();
                 this.meteorCraters.push({ x: this.ball.x, y: this.ball.y, life: 5.5, maxLife: 5.5, kind: 'bomb' });
                 this.spawnImpact(this.ball.x, this.ball.y, 2, '#ef4444', '#fde047', 1.4, 'TNT!', 0.06);
+              }
+              // Si es Tiro Cactus -> al pararse del KO queda pegado 1 segundo extra por las espinas!
+              if (this.ball.superType === 'cactus') {
+                p.cactusThornsPending = true;
               }
               // Incluso si el Meteorito está subiendo vertical (vx=0, vy=0), los manda a volar lejos!
               const hasHoriz = Math.abs(this.ball.vx) + Math.abs(this.ball.vy) > 5;
