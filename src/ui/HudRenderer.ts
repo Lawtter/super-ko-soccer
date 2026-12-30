@@ -76,9 +76,9 @@ export function drawHud(ctx: CanvasRenderingContext2D, engine: GameEngine): void
   ctx.textAlign = 'left';
   ctx.fillText(cTeam.code, 154, y0 + 16);
 
-  ctx.fillStyle = '#94a3b8';
+  ctx.fillStyle = engine.p2Controlled ? '#38bdf8' : '#94a3b8';
   ctx.font = 'bold 8px monospace';
-  ctx.fillText('CPU', 180, y0 + 16);
+  ctx.fillText(engine.p2Controlled ? 'J2' : 'CPU', 180, y0 + 16);
 
   ctx.fillStyle = '#f87171';
   ctx.font = 'bold 14px monospace';

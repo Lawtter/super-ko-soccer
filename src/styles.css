@@ -111,9 +111,23 @@ body {
   filter: brightness(1.1);
 }
 
-/* En celulares horizontales anchos (iPhone), apilar discretamente en el borde derecho para NO tapar el menú */
+/* Durante el partido: ocultar Wi-Fi/Tienda y poner los 4 botones chiquitos arriba a la izquierda para NO tapar C/A/B */
+body.in-match .top-utility {
+  flex-direction: row;
+  top: max(5px, env(safe-area-inset-top));
+  left: max(8px, env(safe-area-inset-left));
+  right: auto;
+  gap: 5px;
+}
+
+body.in-match .btn-shop-pill,
+body.in-match .btn-wifi-pill {
+  display: none;
+}
+
+/* En celulares horizontales anchos (iPhone), apilar discretamente en el borde derecho en menús */
 @media (max-height: 500px) and (orientation: landscape) {
-  .top-utility {
+  body:not(.in-match) .top-utility {
     flex-direction: column;
     align-items: flex-end;
     top: 8px;

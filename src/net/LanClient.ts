@@ -35,6 +35,7 @@ export interface NetPlayerState {
   shockTimer: number;
   keeperMarked: boolean;
   hurricaneReady: boolean;
+  hurricaneCharge: number;
   cosmetics: PlayerCosmetics;
 }
 
@@ -49,6 +50,7 @@ export interface NetMatchSnapshot {
   isGoldenGoal: boolean;
   phase: string;
   score: [number, number];
+  koCount: [number, number];
   superCharge: [number, number];
   superFlashTimer: [number, number];
   team0Index: number;

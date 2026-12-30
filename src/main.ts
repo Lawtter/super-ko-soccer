@@ -807,10 +807,15 @@ function render(): void {
       drawStadiumFloodlights(ctx, GAME_CONFIG.CANVAS_W, GAME_CONFIG.VIEW_H, pitchDef.id === 'storm');
       ctx.restore();
 
-      // HUD sincronizado usando la misma función drawHud
+      // HUD sincronizado usando la misma función drawHud (incluyendo métodos requeridos!)
+      const p1Cap =
+        snap.players.find((p) => p.teamIndex === 0 && p.isCaptain) ?? snap.players[0];
       drawHud(ctx, {
         teams: [team0, team1],
+        p2Controlled: true,
+        phase: snap.phase,
         score: snap.score,
+        koCount: snap.koCount ?? [0, 0],
         half: snap.half,
         clockSec: snap.clockSec,
         isGoldenGoal: snap.isGoldenGoal,
@@ -820,6 +825,12 @@ function render(): void {
         ball: snap.ball,
         banner: snap.banner ? { ...snap.banner, timer: 1 } : null,
         cutIn: snap.cutIn,
+        getUserCaptain: () => p1Cap,
+        isInAttackingHalf: (pl: { teamIndex: 0 | 1; x: number }) => {
+          const midX = GAME_CONFIG.WORLD_W / 2;
+          const atkDir = snap.half === 1 ? (pl.teamIndex === 0 ? 1 : -1) : pl.teamIndex === 0 ? -1 : 1;
+          return atkDir === 1 ? pl.x >= midX : pl.x <= midX;
+        },
       } as unknown as GameEngine);
     }
   }
@@ -833,6 +844,7 @@ function syncTouchVisibility(): void {
   if (!touchControlsEl) return;
   const inMatch = screen === 'match' || screen === 'wifi-guest';
   touchControlsEl.classList.toggle('menu-hidden', !inMatch);
+  document.body.classList.toggle('in-match', inMatch);
 }
 
 let lastTs = performance.now();
