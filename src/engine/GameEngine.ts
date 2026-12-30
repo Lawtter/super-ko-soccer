@@ -1330,6 +1330,20 @@ export class GameEngine {
       }
     }
 
+    // Si el arquero quedó inhabilitado (ej. dañado por un Súper Tiro), el defensa más cercano corre a cubrir la portería!
+    const emergencyGoalieId: [number | null, number | null] = [null, null];
+    ([0, 1] as const).forEach((teamIdx) => {
+      if (!keeperDownByTeam[teamIdx]) return;
+      const gX = this.getDefendGoalX(teamIdx);
+      const gY = (GAME_CONFIG.GOAL_TOP + GAME_CONFIG.GOAL_BOTTOM) / 2;
+      const defs = this.players
+        .filter((d) => d.teamIndex === teamIdx && d.role === 'def' && !this.isIncapacitated(d))
+        .sort((a, b) => Math.hypot(a.x - gX, a.y - gY) - Math.hypot(b.x - gX, b.y - gY));
+      if (defs.length > 0) {
+        emergencyGoalieId[teamIdx] = defs[0].id;
+      }
+    });
+
     for (const p of this.players) {
       if (p.teamIndex === 0 && p.isCaptain) continue;
       if (this.isIncapacitated(p) || p.state === 'slide' || p.state === 'shoulder' || p.state === 'grabHold') {
@@ -1424,7 +1438,22 @@ export class GameEngine {
         continue;
       }
 
-      // ¡Emergencia: si el arquero propio está caído y el balón anda suelto cerca del área, el defensa corre a despejarlo!
+      // ¡Emergencia: si un Súper Tiro (o golpe) dejó al arquero inhabilitado, un defensa corre a la portería a defenderla!
+      if (ownKeeperDown && p.id === emergencyGoalieId[p.teamIndex]) {
+        const goalLineX = ownGoalX + attackDir * 14;
+        const ballRightInFront =
+          owner === null && Math.hypot(this.ball.x - p.x, this.ball.y - p.y) < 42 && Math.abs(this.ball.x - ownGoalX) < 85;
+        if (ballRightInFront) {
+          this.steerTowards(p, this.ball.x, this.ball.y, p.speed * 1.2);
+        } else {
+          const coverY = clamp(this.ball.y, GAME_CONFIG.GOAL_TOP + 8, GAME_CONFIG.GOAL_BOTTOM - 8);
+          this.steerTowards(p, goalLineX, coverY, p.speed * 1.18);
+        }
+        p.facing = attackDir;
+        continue;
+      }
+
+      // El otro defensa, si el balón anda suelto cerca del área con arquero caído, corre a despejarlo lejos!
       if (ownKeeperDown && p.role === 'def' && owner === null && Math.abs(ownGoalX - this.ball.x) < 190) {
         this.steerTowards(p, this.ball.x, this.ball.y, p.speed * 1.12);
         continue;
@@ -1580,20 +1609,33 @@ export class GameEngine {
       }
     }
 
+    const defendGoalX = this.getDefendGoalX(gk.teamIndex);
+    const ballInPenaltyBox =
+      Math.abs(this.ball.x - defendGoalX) <= 72 &&
+      this.ball.y >= GAME_CONFIG.GOAL_TOP - 28 &&
+      this.ball.y <= GAME_CONFIG.GOAL_BOTTOM + 28;
+
+    // ¡Si el balón anda suelto dentro de su área (y no es Súper Tiro rival), el arquero SALE a cogerlo con la mano!
+    const isEnemySuper = Boolean(this.ball.superType && this.ball.lastTouchTeam !== gk.teamIndex);
+    if (ballInPenaltyBox && this.ball.ownerId == null && !isEnemySuper && this.ball.z < 36) {
+      const rushX = clamp(
+        this.ball.x,
+        Math.min(defendGoalX + attackDir * 8, defendGoalX + attackDir * 68),
+        Math.max(defendGoalX + attackDir * 8, defendGoalX + attackDir * 68)
+      );
+      const rushY = clamp(this.ball.y, GAME_CONFIG.GOAL_TOP - 24, GAME_CONFIG.GOAL_BOTTOM + 24);
+      this.steerTowards(gk, rushX, rushY, gk.speed * 1.25);
+      gk.facing = attackDir;
+      return;
+    }
+
     const targetY = clamp(
       predictedY,
       GAME_CONFIG.GOAL_TOP + 8,
       GAME_CONFIG.GOAL_BOTTOM - 8
     );
-    const ballNearBox =
-      Math.abs(this.ball.x - goalLineX) < 42 &&
-      this.ball.ownerId == null &&
-      Math.hypot(this.ball.vx, this.ball.vy) < 80;
-    const targetX = ballNearBox
-      ? clamp(this.ball.x, Math.min(goalLineX, goalLineX + attackDir * 20), Math.max(goalLineX, goalLineX + attackDir * 20))
-      : goalLineX;
 
-    this.steerTowards(gk, targetX, targetY, gk.speed * 1.15);
+    this.steerTowards(gk, goalLineX, targetY, gk.speed * 1.15);
     gk.facing = attackDir;
   }
 
@@ -2445,7 +2487,10 @@ export class GameEngine {
           }
 
           this.giveBallTo(p);
-          if (p.isKeeper) p.aiThinkTimer = 0.75;
+          if (p.isKeeper) {
+            p.aiThinkTimer = 1.65;
+            this.showBanner('🧤 ¡ARQUERO CON LA MANO!', '', 0.6, '#38bdf8');
+          }
           audio.pass();
           break;
         }
