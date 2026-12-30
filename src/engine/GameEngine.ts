@@ -1595,7 +1595,13 @@ export class GameEngine {
 
     for (const p of this.players) {
       if (p.teamIndex === 0 && p.isCaptain) continue;
-      if (this.isIncapacitated(p) || p.state === 'slide' || p.state === 'shoulder' || p.state === 'grabHold') {
+      if (
+        this.isIncapacitated(p) ||
+        p.state === 'slide' ||
+        p.state === 'shoulder' ||
+        p.state === 'grabHold' ||
+        p.state === 'dive'
+      ) {
         continue;
       }
 
@@ -1875,9 +1881,12 @@ export class GameEngine {
     const comingTowardsGoal =
       (attackDir === 1 && this.ball.vx < -25) ||
       (attackDir === -1 && this.ball.vx > 25);
+    const ballSpeed = Math.hypot(this.ball.vx, this.ball.vy);
+    const distXToGoal = Math.abs(goalLineX - this.ball.x);
+    let timeToGoal = 99;
 
     if (comingTowardsGoal && this.ball.ownerId == null) {
-      const timeToGoal = Math.abs(goalLineX - this.ball.x) / Math.max(40, Math.abs(this.ball.vx));
+      timeToGoal = distXToGoal / Math.max(40, Math.abs(this.ball.vx));
       if (timeToGoal < 1.8) {
         predictedY = this.ball.y + this.ball.vy * timeToGoal;
       }
@@ -1888,6 +1897,42 @@ export class GameEngine {
       Math.abs(this.ball.x - defendGoalX) <= 72 &&
       this.ball.y >= GAME_CONFIG.GOAL_TOP - 28 &&
       this.ball.y <= GAME_CONFIG.GOAL_BOTTOM + 28;
+
+    const targetY = clamp(
+      predictedY,
+      GAME_CONFIG.GOAL_TOP + 6,
+      GAME_CONFIG.GOAL_BOTTOM - 6
+    );
+
+    // ¡ESTIRADA ACROBÁTICA DE PALO A PALO!
+    // Si viene un remate o Súper Tiro hacia un costado del arco, el arquero se lanza volando hacia ese palo!
+    const isIncomingShot =
+      comingTowardsGoal &&
+      this.ball.ownerId == null &&
+      (ballSpeed > 110 || Boolean(this.ball.superType)) &&
+      timeToGoal < 0.78 &&
+      distXToGoal < 210 &&
+      predictedY >= GAME_CONFIG.GOAL_TOP - 10 &&
+      predictedY <= GAME_CONFIG.GOAL_BOTTOM + 10;
+
+    const lateralGap = targetY - gk.y;
+    if (isIncomingShot && Math.abs(lateralGap) >= 11 && gk.z <= 2) {
+      const diveDirY = Math.sign(lateralGap);
+      // Velocidad calibrada para cubrir desde la mitad del arco hasta el palo (o incluso de palo a palo!)
+      const diveSpeed = clamp(
+        Math.abs(lateralGap) / Math.max(0.22, Math.min(0.42, timeToGoal)),
+        145,
+        235
+      );
+      gk.state = 'dive';
+      gk.stateTimer = 0.56;
+      gk.vx = clamp((goalLineX - gk.x) * 2.4, -45, 45);
+      gk.vy = diveDirY * diveSpeed;
+      gk.vz = 92;
+      gk.facing = attackDir;
+      audio.jump();
+      return;
+    }
 
     // ¡Si el balón anda suelto dentro de su área (y no es Súper Tiro rival), el arquero SALE a cogerlo con la mano!
     const isEnemySuper = Boolean(this.ball.superType && this.ball.lastTouchTeam !== gk.teamIndex);
@@ -1903,13 +1948,7 @@ export class GameEngine {
       return;
     }
 
-    const targetY = clamp(
-      predictedY,
-      GAME_CONFIG.GOAL_TOP + 8,
-      GAME_CONFIG.GOAL_BOTTOM - 8
-    );
-
-    this.steerTowards(gk, goalLineX, targetY, gk.speed * 1.15);
+    this.steerTowards(gk, goalLineX, targetY, gk.speed * 1.22);
     gk.facing = attackDir;
   }
 
@@ -2183,12 +2222,18 @@ export class GameEngine {
         continue;
       }
 
-      // Timers de barrida / agarrón / patada / golpe recibido / recuperación por fallo (1s)
+      // Timers de barrida / agarrón / patada / estirada de arquero / golpe recibido / recuperación por fallo (1s)
       if (p.stateTimer > 0) {
         p.stateTimer -= dt;
         if (p.state === 'slide' || p.state === 'shoulder') {
           p.vx *= 0.93;
           p.vy *= 0.93;
+        } else if (p.state === 'dive') {
+          p.vx *= 0.95;
+          p.vy *= 0.965;
+          if (p.isKeeper) {
+            p.y = clamp(p.y, GAME_CONFIG.GOAL_TOP - 4, GAME_CONFIG.GOAL_BOTTOM + 4);
+          }
         } else if (p.state === 'hurt' || p.state === 'recover') {
           p.vx *= 0.76;
           p.vy *= 0.76;
@@ -2228,6 +2273,7 @@ export class GameEngine {
           p.state === 'jump' ||
           p.state === 'bicycle' ||
           p.state === 'header' ||
+          p.state === 'dive' ||
           p.state === 'volley' ||
           p.state === 'hurricane';
         let g = isActiveJump ? GAME_CONFIG.PLAYER_JUMP_GRAVITY : GAME_CONFIG.GRAVITY;
@@ -2932,7 +2978,9 @@ export class GameEngine {
                 : isGiantBowling
                   ? 21
                   : p.isKeeper
-                    ? 19
+                    ? p.state === 'dive'
+                      ? 25
+                      : 19
                     : jumpingIntoMeteor
                       ? 16
                       : 11;
@@ -2940,7 +2988,9 @@ export class GameEngine {
           p.state === 'hurricane'
             ? 30
             : p.isKeeper
-              ? 30
+              ? p.state === 'dive'
+                ? 36
+                : 30
               : jumpingIntoMeteor
                 ? 28
                 : isDragon

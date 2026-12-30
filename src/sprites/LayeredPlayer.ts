@@ -89,6 +89,8 @@ export function drawLayeredPlayer(
     drawBicyclePose(ctx, p);
   } else if (p.state === 'volley') {
     drawVolleyPose(ctx, p);
+  } else if (p.state === 'dive' && p.isKeeper) {
+    drawKeeperDivePose(ctx, p, isHdSkin);
   } else if (p.state === 'header' || p.state === 'dive') {
     drawHeaderPose(ctx, p);
   } else if (p.state === 'hurricane') {
@@ -403,6 +405,67 @@ function drawVolleyPose(ctx: CanvasRenderingContext2D, p: RenderablePlayer): voi
   drawHair(ctx, c, headY);
   drawBeard(ctx, c, headY);
   drawAccessory(ctx, c, headY);
+}
+
+function drawKeeperDivePose(
+  ctx: CanvasRenderingContext2D,
+  p: RenderablePlayer,
+  isHdSkin: boolean
+): void {
+  const c = p.cosmetics;
+  // ¡Estirada acrobática de palo a palo con ambos guantes blancos extendidos!
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+  ctx.fillRect(-16, -15, 7, 2);
+  ctx.fillRect(-18, -10, 8, 2);
+
+  if (isHdSkin) {
+    // Versión 2D HD: cuerpo estirado volando + guantes blancos adelante
+    hdRect(ctx, -15, -13, 5.5, 3.2, 1.3, c.bootsColor, '#0f172a', 0.9);
+    hdRect(ctx, -11, -13.5, 5.5, 3.6, 1.3, c.socksColor, '#0f172a', 0.9);
+    hdRect(ctx, -6.5, -15, 6.5, 6.2, 2, c.shortsColor, '#0f172a', 1.0);
+    hdRect(ctx, -1, -16, 10, 7.2, 2.5, c.jerseyPrimary, '#0f172a', 1.1);
+    ctx.fillStyle = c.jerseyAccent;
+    ctx.fillRect(2, -14.8, 3, 4.8);
+    // Brazos y guantes blancos extendidos al frente
+    hdRect(ctx, 7, -19.5, 7.5, 3.2, 1.3, c.jerseyPrimary, '#0f172a', 0.9);
+    hdRect(ctx, 13.5, -20.5, 4.5, 4.5, 1.8, '#f8fafc', '#0f172a', 1.0);
+    hdRect(ctx, 7, -11.5, 7.5, 3.2, 1.3, c.jerseyPrimary, '#0f172a', 0.9);
+    hdRect(ctx, 13.5, -12.2, 4.5, 4.5, 1.8, '#f8fafc', '#0f172a', 1.0);
+    // Cabeza concentrada
+    ctx.fillStyle = c.skin;
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.arc(9, -15, 5.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#111827';
+    ctx.fillRect(10.5, -16.2, 2, 2);
+    return;
+  }
+
+  // Versión 8-bit: cuerpo horizontal + guantes blancos estirados
+  px(ctx, -15, -12, 5, 3, c.bootsColor);
+  px(ctx, -11, -13, 5, 4, c.socksColor);
+  px(ctx, -6, -15, 6, 6, c.shortsColor, true);
+  px(ctx, -1, -16, 9, 7, c.jerseyPrimary, true);
+  px(ctx, 1, -14, 5, 2, c.jerseyAccent);
+  // Brazos estirados con guantes blancos
+  px(ctx, 8, -19, 6, 3, c.jerseyPrimary, true);
+  px(ctx, 13, -20, 4, 4, '#f8fafc', true);
+  px(ctx, 8, -11, 6, 3, c.jerseyPrimary, true);
+  px(ctx, 13, -12, 4, 4, '#f8fafc', true);
+  // Cabeza
+  const headY = -18;
+  px(ctx, 5, headY, 9, 8, c.skin, true);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(10, headY + 2, 3, 3);
+  ctx.fillStyle = '#111111';
+  ctx.fillRect(11, headY + 3, 2, 2);
+  if (c.hairStyle !== 'bald') {
+    ctx.fillStyle = c.hairColor;
+    ctx.fillRect(5, headY - 2, 7, 3);
+  }
 }
 
 function drawHeaderPose(ctx: CanvasRenderingContext2D, p: RenderablePlayer): void {
