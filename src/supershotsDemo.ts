@@ -1036,9 +1036,40 @@ function update(dt: number): void {
         ball.y = 132 + Math.sin(shotTime * 24) * 12;
         ball.z = 10;
       }
-    } else if (currentShot === 'disco' || currentShot === 'cactus') {
+    } else if (currentShot === 'disco') {
       ball.x += 215 * dt;
       ball.z = 6;
+    } else if (currentShot === 'cactus') {
+      // Fase 1 (0..1.30s): ¡El cactus brota rompiendo el suelo! -> Fase 2: ¡sale disparado girando con espinas!
+      if (shotTime < 1.3) {
+        ball.vx = 0;
+        ball.vy = 0;
+        ball.z = 0;
+        if (shotTime > 0.15 && Math.random() < 0.4) {
+          particles.push({
+            x: ball.x + (Math.random() - 0.5) * 18,
+            y: ball.y + 2,
+            z: 2,
+            vx: (Math.random() - 0.5) * 45,
+            vy: (Math.random() - 0.5) * 20,
+            vz: 65,
+            life: 0.35,
+            maxLife: 0.35,
+            color: Math.random() < 0.5 ? '#78350f' : '#a16207',
+            size: 2.5,
+          });
+        }
+      } else {
+        if (!portalUsed) {
+          portalUsed = true;
+          shake = 0.25;
+          spawnBurst(ball.x, ball.y, 8, '#fde047', 14);
+          audio.superShot();
+        }
+        ball.vx = 240;
+        ball.x += 240 * dt;
+        ball.z = 6;
+      }
     }
 
     const canHitDefenders =

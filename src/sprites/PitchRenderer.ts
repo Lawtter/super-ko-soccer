@@ -1843,24 +1843,131 @@ export function drawBall(
     return;
   }
 
-  // --- TIRO CACTUS (bola giratoria con espinas!) ---
+  // --- TIRO CACTUS (Fase 1: ¡Un cactus saguaro gigante brota rompiendo el suelo con tierra y flor! -> Fase 2: bola gigante de espinas!) ---
   if (ball.superType === 'cactus') {
     const now = performance.now() / 1000;
+    const st = ball.superTimer ?? 1.5;
     const drawY = by - bz;
+
+    // FASE 1 (0..1.30s): ¡EL CACTUS BROTA DEL SUELO ROMPIENDO LA TIERRA!
+    if (st < 1.3) {
+      const grow = Math.min(1, Math.max(0, (st - 0.15) / 0.85)); // 0 -> 1 subiendo del suelo
+      const rumble = st < 0.35 || st > 1.05 ? Math.sin(now * 48) * 2.2 : 0;
+      const h = 36 * grow;
+
+      // Grieta y montículo de tierra levantada en el suelo
+      ctx.fillStyle = '#451a03';
+      ctx.beginPath();
+      ctx.ellipse(bx, by + 3, 18, 6.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#92400e';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      // Terrones de tierra saltando mientras brota
+      for (let d = 0; d < 5; d++) {
+        const ph = (now * 4 + d * 0.2) % 1;
+        const dx = bx + Math.cos(d * 1.4) * (8 + ph * 14);
+        const dy = by + 1 - Math.sin(ph * Math.PI) * 14;
+        ctx.fillStyle = d % 2 === 0 ? '#78350f' : '#a16207';
+        ctx.fillRect(dx, dy, 2.5, 2.5);
+      }
+
+      if (grow > 0.05) {
+        ctx.save();
+        ctx.translate(bx + rumble, by + 2);
+        // Recorte para que salga literalmente DESDE abajo del suelo!
+        ctx.beginPath();
+        ctx.rect(-28, -48, 56, 48);
+        ctx.clip();
+
+        // Tronco principal verde estriado del cactus saguaro
+        const cGrad = ctx.createLinearGradient(-7, 0, 7, 0);
+        cGrad.addColorStop(0, '#14532d');
+        cGrad.addColorStop(0.4, '#22c55e');
+        cGrad.addColorStop(1, '#15803d');
+        ctx.fillStyle = cGrad;
+        ctx.strokeStyle = '#052e16';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(-6.5, -h, 13, h + 4, 6);
+        ctx.fill();
+        ctx.stroke();
+
+        // Brazos laterales del cactus cuando ya salió más de la mitad
+        if (grow > 0.45) {
+          const armH = (grow - 0.45) * 24;
+          ctx.beginPath();
+          ctx.roundRect(-15, -h * 0.65 - armH * 0.6, 8, armH + 5, 4);
+          ctx.fill();
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.roundRect(7, -h * 0.55 - armH * 0.5, 8, armH + 4, 4);
+          ctx.fill();
+          ctx.stroke();
+        }
+
+        // Espinas doradas brillando a los lados
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 1.1;
+        for (let s = 1; s <= 4; s++) {
+          const sy = -h * (s / 5);
+          ctx.beginPath();
+          ctx.moveTo(-6, sy);
+          ctx.lineTo(-10, sy - 1.5);
+          ctx.moveTo(6, sy);
+          ctx.lineTo(10, sy - 1.5);
+          ctx.stroke();
+        }
+
+        // Flor rosada brillante en la punta del cactus!
+        if (grow > 0.75) {
+          ctx.fillStyle = '#f472b6';
+          ctx.beginPath();
+          ctx.arc(0, -h - 2, 4, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#fde047';
+          ctx.beginPath();
+          ctx.arc(0, -h - 2, 1.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Destello verde-dorado antes de salir disparado (1.05..1.30s)
+        if (st > 1.05) {
+          ctx.fillStyle = 'rgba(253, 224, 71, 0.45)';
+          ctx.beginPath();
+          ctx.arc(0, -h * 0.5, 18, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+      return;
+    }
+
+    // FASE 2 (1.30s+): ¡Bola gigante de cactus girando furiosa disparando espinas doradas!
     ctx.save();
     ctx.translate(bx, drawY);
-    ctx.rotate(now * 12);
-    ctx.fillStyle = '#16a34a';
+    ctx.rotate(now * 14);
+    const cGrad = ctx.createRadialGradient(-3, -3, 2, 0, 0, 11);
+    cGrad.addColorStop(0, '#4ade80');
+    cGrad.addColorStop(0.6, '#16a34a');
+    cGrad.addColorStop(1, '#14532d');
+    ctx.fillStyle = cGrad;
+    ctx.strokeStyle = '#052e16';
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.arc(0, 0, 7.5, 0, Math.PI * 2);
+    ctx.arc(0, 0, 10.5, 0, Math.PI * 2);
     ctx.fill();
+    ctx.stroke();
+
+    // 10 grandes espinas doradas afiladas sobresaliendo
     ctx.strokeStyle = '#fde047';
-    ctx.lineWidth = 1.6;
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2;
+    ctx.lineWidth = 1.8;
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
       ctx.beginPath();
-      ctx.moveTo(Math.cos(a) * 6, Math.sin(a) * 6);
-      ctx.lineTo(Math.cos(a) * 12, Math.sin(a) * 12);
+      ctx.moveTo(Math.cos(a) * 8, Math.sin(a) * 8);
+      ctx.lineTo(Math.cos(a) * 16, Math.sin(a) * 16);
       ctx.stroke();
     }
     ctx.restore();

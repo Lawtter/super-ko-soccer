@@ -2807,8 +2807,26 @@ export class GameEngine {
           this.ball.vx = this.ball.superBaseDirX * 245 + perpX * buzz * 0.3;
           this.ball.vy = this.ball.superBaseDirY * 245 + perpY * buzz * 0.3;
         }
+      } else if (this.ball.superType === 'cactus') {
+        // Fase 1 (0..1.30s): ¡El cactus gigante brota rompiendo el suelo! -> Fase 2: ¡sale disparado girando con espinas!
+        if (this.ball.superTimer < 1.3) {
+          this.ball.vx = 0;
+          this.ball.vy = 0;
+          this.ball.vz = 0;
+          this.ball.z = 0;
+        } else {
+          if (!this.ball.portalUsed) {
+            this.ball.portalUsed = true;
+            this.shakeTimer = Math.max(this.shakeTimer, 0.2);
+            this.spawnImpact(this.ball.x, this.ball.y, 6, '#16a34a', '#fde047', 1.25, '🌵¡ESPINAS!', 0.05);
+            audio.superShot();
+          }
+          this.ball.z = 6;
+          this.ball.vx = this.ball.superBaseDirX * 255;
+          this.ball.vy = this.ball.superBaseDirY * 255;
+        }
       } else {
-        // Bomba, Congelador, Bola Disco, Cactus: impulso constante garantizado hasta la portería!
+        // Bomba, Congelador, Bola Disco: impulso constante garantizado hasta la portería!
         this.ball.vx = this.ball.superBaseDirX * 245;
         this.ball.vy = this.ball.superBaseDirY * 245;
       }
