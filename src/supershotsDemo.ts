@@ -425,7 +425,7 @@ function resetSim(): void {
         : currentShot === 'rocket' || currentShot === 'rhino'
           ? 85
           : currentShot === 'bowling'
-            ? 175
+            ? 135
             : 210,
     vy: 0,
     vz: currentShot === 'meteor' ? 84 : currentShot === 'kangaroo' ? 230 : 0,
@@ -1547,6 +1547,7 @@ function drawHdSuperBall(): void {
   if (
     currentShot === 'meteor' ||
     currentShot === 'lightning' ||
+    currentShot === 'bowling' ||
     currentShot === 'rhino' ||
     currentShot === 'trex' ||
     currentShot === 'unicorn' ||
@@ -1641,13 +1642,13 @@ function drawHdSuperBall(): void {
     ctx.globalAlpha = a * 0.55;
     ctx.fillStyle = spec.color;
     ctx.beginPath();
-    ctx.arc(pt.x, pt.y - pt.z, (currentShot === 'bowling' ? 8 : 6) * a, 0, Math.PI * 2);
+    ctx.arc(pt.x, pt.y - pt.z, 6 * a, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.globalAlpha = 1;
 
   // Esfera 2D HD con glow y reflejo especular
-  const r = currentShot === 'bowling' ? 8.5 : 5.5;
+  const r = 5.5;
   ctx.save();
   const glowColor = SHOTS.find((s) => s.id === currentShot)!.color;
   ctx.shadowColor = glowColor;

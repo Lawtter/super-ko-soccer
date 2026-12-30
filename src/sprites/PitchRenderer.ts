@@ -532,6 +532,65 @@ export function drawBall(
     return;
   }
 
+  // --- TIRO APLANADORA (bola metálica GIGANTE pesada rodando imparable con surco en el césped!) ---
+  if (ball.superType === 'bowling') {
+    const now = performance.now() / 1000;
+    const drawY = by - bz;
+    const R = 14.5;
+
+    // Surco aplastado oscuro detrás de la aplanadora
+    for (let i = 0; i < ball.trail.length; i++) {
+      const pt = ball.trail[i];
+      const a = (i + 1) / (ball.trail.length + 1);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
+      ctx.globalAlpha = a * 0.6;
+      ctx.beginPath();
+      ctx.ellipse(Math.round(pt.x - camX), Math.round(pt.y - camY + 3), R * 0.85, R * 0.42, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Sombra pesada debajo
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.52)';
+    ctx.beginPath();
+    ctx.ellipse(bx, by + 4, R * 1.08, R * 0.46, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Esfera metálica gigante con brillo de acero y remaches girando
+    ctx.save();
+    ctx.translate(bx, drawY - 4);
+    const steelGrad = ctx.createRadialGradient(-5, -5, 2, 0, 0, R);
+    steelGrad.addColorStop(0, '#f8fafc');
+    steelGrad.addColorStop(0.35, '#94a3b8');
+    steelGrad.addColorStop(0.75, '#334155');
+    steelGrad.addColorStop(1, '#0f172a');
+    ctx.fillStyle = steelGrad;
+    ctx.beginPath();
+    ctx.arc(0, 0, R, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#090d16';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Banda roja + remaches metálicos rotando pesado
+    ctx.rotate(now * 6);
+    ctx.strokeStyle = '#ef4444';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-R + 2, 0);
+    ctx.lineTo(R - 2, 0);
+    ctx.stroke();
+    ctx.fillStyle = '#e2e8f0';
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * (R * 0.65), Math.sin(a) * (R * 0.65), 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+    return;
+  }
+
   // --- TIRO TORNADO ---
   if (ball.superType === 'tornado') {
     const now = performance.now() / 1000;
@@ -935,14 +994,14 @@ export function drawBall(
       const alpha = (i + 1) / (ball.trail.length + 1);
       ctx.fillStyle = trailColor;
       ctx.globalAlpha = alpha * 0.65;
-      const r = ball.superType === 'bowling' ? 6 : Math.max(2, Math.round(4 * alpha));
+      const r = Math.max(2, Math.round(4 * alpha));
       ctx.fillRect(Math.round(t.x - camX - r), Math.round(t.y - camY - t.z - r), r * 2, r * 2);
     }
     ctx.globalAlpha = 1;
   }
 
   // Sombra en el césped
-  const shadowSize = Math.max(4, Math.round((ball.superType === 'bowling' ? 12 : 8) - bz * 0.05));
+  const shadowSize = Math.max(4, Math.round(8 - bz * 0.05));
   ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
   ctx.fillRect(bx - Math.floor(shadowSize / 2), by - 1, shadowSize, 3);
 
@@ -950,7 +1009,7 @@ export function drawBall(
 
   // Balón (especial si es Súper Tiro)
   if (ball.superType) {
-    const size = ball.superType === 'bowling' ? 13 : 9;
+    const size = 9;
     const half = Math.floor(size / 2);
     ctx.fillStyle = '#111111';
     ctx.fillRect(bx - half - 1, drawY - half - 1, size + 2, size + 2);

@@ -1372,7 +1372,7 @@ export class GameEngine {
       const superType: SuperShotType = customShot ?? this.teams[shooter.teamIndex].superShot;
       let speed =
         superType === 'bowling'
-          ? 215
+          ? 155
           : superType === 'rocket' || superType === 'rhino'
             ? 120
             : superType === 'shark'
@@ -2589,10 +2589,11 @@ export class GameEngine {
           audio.superShot();
         }
       } else if (this.ball.superType === 'bowling') {
+        // ¡Aplanadora gigante: pesada y más lenta (155 px/s), pero imparable hasta llegar al arco!
         this.ball.z = Math.min(this.ball.z, 2);
         this.ball.vz = 0;
-        this.ball.vx = this.ball.superBaseDirX * 230;
-        this.ball.vy = this.ball.superBaseDirY * 230;
+        this.ball.vx = this.ball.superBaseDirX * 155;
+        this.ball.vy = this.ball.superBaseDirY * 155;
       } else if (this.ball.superType === 'dragon' || this.ball.superType === 'tornado') {
         const perpX = -this.ball.superBaseDirY;
         const perpY = this.ball.superBaseDirX;
@@ -2816,7 +2817,17 @@ export class GameEngine {
         if (this.isIncapacitated(p) || p.stealCooldown > 0) continue;
         const dist = Math.hypot(p.x - this.ball.x, p.y - this.ball.y);
         const jumpingIntoMeteor = this.ball.superType === 'meteor' && p.z > 2;
-        const reach = p.state === 'hurricane' ? 22 : p.isKeeper ? 19 : jumpingIntoMeteor ? 16 : 11;
+        const isGiantBowling = this.ball.superType === 'bowling';
+        const reach =
+          p.state === 'hurricane'
+            ? 22
+            : isGiantBowling
+              ? 21
+              : p.isKeeper
+                ? 19
+                : jumpingIntoMeteor
+                  ? 16
+                  : 11;
         const zReach = p.state === 'hurricane' ? 30 : p.isKeeper ? 30 : jumpingIntoMeteor ? 28 : 16;
         if (dist < reach && Math.abs(this.ball.z - p.z) < zReach) {
           // --- LÓGICA ESPECIAL DEL ARQUERO (Buen tapador con 3 rayas de resistencia) ---
