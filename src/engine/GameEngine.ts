@@ -121,6 +121,7 @@ export class GameEngine {
   public surfaceParticles: SurfaceParticle[] = [];
   public impactEffects: ImpactEffect[] = [];
   private hitStopTimer = 0;
+  private userDribbleHoldTime = 0;
   private lightningCooldown = 8;
   public fieldTornado: FieldTornado | null = null;
   private tornadoSpawnTimer = 18;
@@ -978,10 +979,14 @@ export class GameEngine {
         cap.facing = input.dx > 0 ? 1 : -1;
       }
 
-      // Regateando con balón se carga poco a poco la barra de Súper Tiro
+      // Regateando con balón: ¡entre más tiempo lo lleves dominado, más rápido sube la carga del Súper Tiro!
       const spd = Math.hypot(cap.vx, cap.vy);
       if (cap.hasBall && spd > 20 && cap.z <= 0.1) {
-        this.addSuperCharge(0, GAME_CONFIG.SUPER_GAIN_DRIBBLE_PER_SEC * dt);
+        this.userDribbleHoldTime += dt;
+        const escalate = 1 + Math.min(2.5, this.userDribbleHoldTime * 0.45); // 1x -> hasta 3.5x!
+        this.addSuperCharge(0, GAME_CONFIG.SUPER_GAIN_DRIBBLE_PER_SEC * escalate * dt);
+      } else if (!cap.hasBall) {
+        this.userDribbleHoldTime = 0;
       }
     }
 
