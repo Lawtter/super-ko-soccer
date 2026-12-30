@@ -591,17 +591,32 @@ export function drawBall(
     return;
   }
 
-  // --- TIRO TORNADO ---
+  // --- TIRO TORNADO (embudo ALTO derecho con vórtice de succión en el césped!) ---
   if (ball.superType === 'tornado') {
     const now = performance.now() / 1000;
-    for (let i = 0; i < 6; i++) {
-      const rw = 5 + i * 2.4;
-      const sway = Math.sin(now * 26 + i) * 2.5;
-      ctx.strokeStyle = i % 2 === 0 ? '#2dd4bf' : '#ffffff';
-      ctx.lineWidth = 1.6;
+    // Zona de succión en el piso
+    ctx.fillStyle = 'rgba(45, 212, 191, 0.22)';
+    ctx.beginPath();
+    ctx.ellipse(bx, by + 2, 20, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // 11 anillos altos subiendo ~48px
+    for (let i = 0; i < 11; i++) {
+      const rw = 4.5 + i * 2.1;
+      const sway = Math.sin(now * 24 + i * 0.75) * (1.8 + i * 0.28);
+      const ry = by - i * 4.4;
+      ctx.strokeStyle = i % 2 === 0 ? '#2dd4bf' : '#e0f2fe';
+      ctx.lineWidth = 2.0;
       ctx.beginPath();
-      ctx.ellipse(bx + sway, by - i * 3.5, rw, 2, 0, 0, Math.PI * 2);
+      ctx.ellipse(bx + sway, ry, rw, 2.4 + i * 0.14, 0, 0, Math.PI * 2);
       ctx.stroke();
+    }
+    // Partículas de viento girando alrededor del embudo alto
+    for (let k = 0; k < 5; k++) {
+      const a = now * 14 + (k * Math.PI * 2) / 5;
+      const px = bx + Math.cos(a) * (9 + k * 3);
+      const py = by - 6 - k * 8 + Math.sin(a) * 3;
+      ctx.fillStyle = k % 2 === 0 ? '#ffffff' : '#5eead4';
+      ctx.fillRect(px, py, 2.2, 2.2);
     }
     return;
   }

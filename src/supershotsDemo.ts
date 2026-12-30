@@ -630,9 +630,22 @@ function update(dt: number): void {
       ball.x += 170 * dt;
       ball.z = 2;
     } else if (currentShot === 'tornado') {
-      ball.x += 185 * dt;
-      ball.y = 132 + Math.sin(shotTime * 14) * 16;
-      ball.z = 12 + Math.cos(shotTime * 14) * 4;
+      // Va DERECHO al arco y chupa hacia adentro a los defensas cercanos!
+      ball.x += 200 * dt;
+      ball.y = 132;
+      ball.z = 0;
+      for (const d of defenders) {
+        if (!d.hit) {
+          const dx = ball.x - d.x;
+          const dy = ball.y - d.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < 72 && dist > 6) {
+            const pull = (1 - dist / 72) * 195 * dt;
+            d.x += (dx / dist) * pull;
+            d.y += (dy / dist) * pull;
+          }
+        }
+      }
     } else if (currentShot === 'mirage') {
       ball.x += 210 * dt;
       ball.z = 10;
@@ -1548,6 +1561,7 @@ function drawHdSuperBall(): void {
     currentShot === 'meteor' ||
     currentShot === 'lightning' ||
     currentShot === 'bowling' ||
+    currentShot === 'tornado' ||
     currentShot === 'rhino' ||
     currentShot === 'trex' ||
     currentShot === 'unicorn' ||
@@ -1619,18 +1633,6 @@ function drawHdSuperBall(): void {
       ctx.arc(bx, drawY + off, 5.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.globalAlpha = 1;
-    }
-  }
-
-  if (currentShot === 'tornado') {
-    for (let i = 0; i < 7; i++) {
-      const rw = 5 + i * 2.8;
-      const sway = Math.sin(t * 28 + i) * 3;
-      ctx.strokeStyle = i % 2 === 0 ? 'rgba(45, 212, 191, 0.85)' : 'rgba(255, 255, 255, 0.85)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.ellipse(bx + sway, by - i * 4, rw, 2.2, 0, 0, Math.PI * 2);
-      ctx.stroke();
     }
   }
 

@@ -2594,12 +2594,30 @@ export class GameEngine {
         this.ball.vz = 0;
         this.ball.vx = this.ball.superBaseDirX * 155;
         this.ball.vy = this.ball.superBaseDirY * 155;
-      } else if (this.ball.superType === 'dragon' || this.ball.superType === 'tornado') {
+      } else if (this.ball.superType === 'dragon') {
         const perpX = -this.ball.superBaseDirY;
         const perpY = this.ball.superBaseDirX;
         const wave = Math.sin(this.ball.superTimer * 13) * 185;
         this.ball.vx = this.ball.superBaseDirX * 235 + perpX * wave * 0.35;
         this.ball.vy = this.ball.superBaseDirY * 235 + perpY * wave * 0.35;
+      } else if (this.ball.superType === 'tornado') {
+        // ¡Tiro Tornado alto que va DERECHO al arco y CHUPA hacia adentro a los rivales cercanos!
+        this.ball.z = 0;
+        this.ball.vz = 0;
+        this.ball.vx = this.ball.superBaseDirX * 220;
+        this.ball.vy = this.ball.superBaseDirY * 220;
+        const pullR = 68;
+        for (const opp of this.players) {
+          if (opp.teamIndex === this.ball.lastTouchTeam || opp.isKeeper || this.isIncapacitated(opp)) continue;
+          const dx = this.ball.x - opp.x;
+          const dy = this.ball.y - opp.y;
+          const d = Math.hypot(dx, dy);
+          if (d > 6 && d < pullR) {
+            const pull = (1 - d / pullR) * 210 * dt;
+            opp.x += (dx / d) * pull;
+            opp.y += (dy / d) * pull;
+          }
+        }
       } else if (this.ball.superType === 'rocket') {
         const turbo = this.ball.superTimer > 0.32 ? 320 : 140;
         this.ball.vx = this.ball.superBaseDirX * turbo;
