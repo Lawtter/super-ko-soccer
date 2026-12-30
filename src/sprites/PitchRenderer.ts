@@ -526,6 +526,12 @@ export function drawBall(
     return;
   }
 
+  // --- TIRO RELÁMPAGO (trueno cayendo al disparo + rayo principal con venas eléctricas ramificadas a los lados!) ---
+  if (ball.superType === 'lightning') {
+    drawLightningBall(ctx, bx, by, bz, ball.trail, camX, camY);
+    return;
+  }
+
   // --- TIRO TORNADO ---
   if (ball.superType === 'tornado') {
     const now = performance.now() / 1000;
@@ -923,29 +929,16 @@ export function drawBall(
 
   // Estela de Súper Tiro
   if (ball.superType && ball.trail.length > 0) {
-    if (ball.superType === 'lightning') {
-      ctx.strokeStyle = '#fde047';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      for (let i = 0; i < ball.trail.length; i++) {
-        const t = ball.trail[i];
-        if (i === 0) ctx.moveTo(Math.round(t.x - camX), Math.round(t.y - camY - t.z));
-        else ctx.lineTo(Math.round(t.x - camX), Math.round(t.y - camY - t.z));
-      }
-      ctx.stroke();
-    } else {
-      const trailColor = ball.superType === 'freeze' ? '#67e8f9' : '#ef4444';
-
-      for (let i = 0; i < ball.trail.length; i++) {
-        const t = ball.trail[i];
-        const alpha = (i + 1) / (ball.trail.length + 1);
-        ctx.fillStyle = trailColor;
-        ctx.globalAlpha = alpha * 0.65;
-        const r = ball.superType === 'bowling' ? 6 : Math.max(2, Math.round(4 * alpha));
-        ctx.fillRect(Math.round(t.x - camX - r), Math.round(t.y - camY - t.z - r), r * 2, r * 2);
-      }
-      ctx.globalAlpha = 1;
+    const trailColor = ball.superType === 'freeze' ? '#67e8f9' : '#ef4444';
+    for (let i = 0; i < ball.trail.length; i++) {
+      const t = ball.trail[i];
+      const alpha = (i + 1) / (ball.trail.length + 1);
+      ctx.fillStyle = trailColor;
+      ctx.globalAlpha = alpha * 0.65;
+      const r = ball.superType === 'bowling' ? 6 : Math.max(2, Math.round(4 * alpha));
+      ctx.fillRect(Math.round(t.x - camX - r), Math.round(t.y - camY - t.z - r), r * 2, r * 2);
     }
+    ctx.globalAlpha = 1;
   }
 
   // Sombra en el césped
@@ -961,12 +954,7 @@ export function drawBall(
     const half = Math.floor(size / 2);
     ctx.fillStyle = '#111111';
     ctx.fillRect(bx - half - 1, drawY - half - 1, size + 2, size + 2);
-    ctx.fillStyle =
-      ball.superType === 'lightning'
-        ? '#fde047'
-        : ball.superType === 'freeze'
-          ? '#67e8f9'
-          : '#dc2626';
+    ctx.fillStyle = ball.superType === 'freeze' ? '#67e8f9' : '#dc2626';
     ctx.fillRect(bx - half, drawY - half, size, size);
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(bx - 2, drawY - 2, 4, 4);
@@ -1120,6 +1108,122 @@ export function drawSharkBall(
   ctx.fillRect(6, lowerY - 2, 2, 3);
   ctx.fillRect(10, lowerY - 2, 2, 3);
 
+  ctx.restore();
+}
+
+/**
+ * Tiro Relámpago: bola de plasma eléctrico con estela de rayo principal y venas ramificadas a ambos lados.
+ */
+export function drawLightningBall(
+  ctx: CanvasRenderingContext2D,
+  bx: number,
+  by: number,
+  bz: number,
+  trail: Array<{ x: number; y: number; z: number }>,
+  camX: number,
+  camY: number
+): void {
+  const now = performance.now() / 1000;
+  const drawY = by - bz;
+  const flick = Math.floor(now * 24) % 2 === 0;
+
+  ctx.save();
+  // Destello inicial de trueno cayendo del cielo cuando apenas arranca el tiro!
+  if (trail.length > 0 && trail.length < 5) {
+    const startX = Math.round(trail[0].x - camX);
+    const startY = Math.round(trail[0].y - camY - trail[0].z);
+    ctx.strokeStyle = '#7dd3fc';
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.moveTo(startX + 8, 0);
+    ctx.lineTo(startX - 7, startY * 0.35);
+    ctx.lineTo(startX + 6, startY * 0.7);
+    ctx.lineTo(startX, startY);
+    ctx.stroke();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+  }
+
+  // Rayo principal zigzagueando por la estela + VENAS eléctricas ramificadas a ambos lados!
+  if (trail.length > 1) {
+    const pts = trail.map((pt, idx) => ({
+      x: Math.round(pt.x - camX) + Math.sin(now * 55 + idx * 3.1) * 2.2,
+      y: Math.round(pt.y - camY - pt.z) + Math.cos(now * 48 + idx * 2.7) * 2.2,
+    }));
+    pts.push({ x: bx, y: drawY });
+
+    // Resplandor cyan exterior
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.75)';
+    ctx.lineWidth = 4.2;
+    ctx.beginPath();
+    pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+    ctx.stroke();
+
+    // Rayo amarillo eléctrico
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+
+    // Núcleo blanco brillante
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // ¡Pequeñas VENAS / ramificaciones de relámpago saliendo a los lados!
+    for (let i = 1; i < pts.length; i++) {
+      const p = pts[i];
+      const side = (i + (flick ? 1 : 0)) % 2 === 0 ? -1 : 1;
+      const veinLen = 10 + ((i * 7) % 10);
+      const midX = p.x - 4 + Math.sin(now * 40 + i) * 3;
+      const midY = p.y + side * (veinLen * 0.55);
+      const endX = midX - 5 + Math.cos(now * 35 + i) * 4;
+      const endY = midY + side * (veinLen * 0.6);
+
+      ctx.strokeStyle = i % 2 === 0 ? '#7dd3fc' : '#fef08a';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(midX, midY);
+      ctx.lineTo(endX, endY);
+      // Sub-venita secundaria bifurcada
+      ctx.moveTo(midX, midY);
+      ctx.lineTo(midX + 4, midY + side * 5);
+      ctx.stroke();
+    }
+  }
+
+  // Aura de plasma alrededor de la bola eléctrica
+  const grad = ctx.createRadialGradient(bx, drawY, 2, bx, drawY, 15);
+  grad.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
+  grad.addColorStop(0.45, 'rgba(253, 224, 71, 0.8)');
+  grad.addColorStop(0.8, 'rgba(56, 189, 248, 0.4)');
+  grad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(bx, drawY, 15, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Chispas radiales cortas saliendo del balón
+  ctx.strokeStyle = flick ? '#ffffff' : '#fde047';
+  ctx.lineWidth = 1.2;
+  for (let k = 0; k < 5; k++) {
+    const a = now * 16 + (k * Math.PI * 2) / 5;
+    const mx = bx + Math.cos(a) * 8;
+    const my = drawY + Math.sin(a) * 8;
+    const ex = bx + Math.cos(a + 0.35) * 14;
+    const ey = drawY + Math.sin(a + 0.35) * 14;
+    ctx.beginPath();
+    ctx.moveTo(bx, drawY);
+    ctx.lineTo(mx, my);
+    ctx.lineTo(ex, ey);
+    ctx.stroke();
+  }
+
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(bx, drawY, 4.5, 0, Math.PI * 2);
+  ctx.fill();
   ctx.restore();
 }
 

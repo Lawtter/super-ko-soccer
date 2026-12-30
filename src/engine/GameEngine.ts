@@ -1443,7 +1443,11 @@ export class GameEngine {
         duration: 1.35,
       };
       this.spawnImpact(shooter.x, shooter.y, shooter.z, accentColor, '#fde047', 1.4, 'SUPER!', 0.075);
-      audio.superShot();
+      if (superType === 'lightning') {
+        audio.thunder();
+      } else {
+        audio.superShot();
+      }
     } else {
       const speed = shooter.power + (isAerial ? 42 : 0);
       const vz = isAerial ? 88 : 68;

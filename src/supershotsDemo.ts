@@ -1546,6 +1546,7 @@ function drawHdSuperBall(): void {
 
   if (
     currentShot === 'meteor' ||
+    currentShot === 'lightning' ||
     currentShot === 'rhino' ||
     currentShot === 'trex' ||
     currentShot === 'unicorn' ||
@@ -1632,33 +1633,18 @@ function drawHdSuperBall(): void {
     }
   }
 
-  if (currentShot === 'lightning') {
-    ctx.save();
-    ctx.shadowColor = '#38bdf8';
-    ctx.shadowBlur = 10;
-    ctx.strokeStyle = '#fde047';
-    ctx.lineWidth = 2.6;
+  // Estela suave brillante
+  const spec = SHOTS.find((s) => s.id === currentShot)!;
+  for (let i = 0; i < ball.trail.length; i++) {
+    const pt = ball.trail[i];
+    const a = (i + 1) / (ball.trail.length + 1);
+    ctx.globalAlpha = a * 0.55;
+    ctx.fillStyle = spec.color;
     ctx.beginPath();
-    ball.trail.forEach((pt, i) => {
-      if (i === 0) ctx.moveTo(pt.x, pt.y - pt.z);
-      else ctx.lineTo(pt.x, pt.y - pt.z);
-    });
-    ctx.stroke();
-    ctx.restore();
-  } else {
-    // Estela suave brillante
-    const spec = SHOTS.find((s) => s.id === currentShot)!;
-    for (let i = 0; i < ball.trail.length; i++) {
-      const pt = ball.trail[i];
-      const a = (i + 1) / (ball.trail.length + 1);
-      ctx.globalAlpha = a * 0.55;
-      ctx.fillStyle = spec.color;
-      ctx.beginPath();
-      ctx.arc(pt.x, pt.y - pt.z, (currentShot === 'bowling' ? 8 : 6) * a, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.globalAlpha = 1;
+    ctx.arc(pt.x, pt.y - pt.z, (currentShot === 'bowling' ? 8 : 6) * a, 0, Math.PI * 2);
+    ctx.fill();
   }
+  ctx.globalAlpha = 1;
 
   // Esfera 2D HD con glow y reflejo especular
   const r = currentShot === 'bowling' ? 8.5 : 5.5;
