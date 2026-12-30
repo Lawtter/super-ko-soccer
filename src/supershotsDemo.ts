@@ -744,8 +744,8 @@ function update(dt: number): void {
       });
     } else if (currentShot === 'dragon') {
       ball.x += 205 * dt;
-      ball.y = 132 + Math.sin(shotTime * 11) * 20;
-      ball.z = 16 + Math.cos(shotTime * 11) * 4;
+      ball.y = 132 + Math.sin(shotTime * 11) * 11;
+      ball.z = 8 + Math.cos(shotTime * 11) * 2;
       if (Math.random() < 0.8) {
         particles.push({
           x: ball.x - 8,
@@ -1013,8 +1013,11 @@ function update(dt: number): void {
           dist <
           (currentShot === 'freeze'
             ? 30
-            : currentShot === 'bowling' || currentShot === 'tornado' || currentShot === 'blackhole'
-              ? 24
+            : currentShot === 'bowling' ||
+                currentShot === 'tornado' ||
+                currentShot === 'blackhole' ||
+                currentShot === 'dragon'
+              ? 26
               : 18)
         ) {
           d.hit = true;

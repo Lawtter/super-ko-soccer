@@ -2619,9 +2619,11 @@ export class GameEngine {
       } else if (this.ball.superType === 'dragon') {
         const perpX = -this.ball.superBaseDirY;
         const perpY = this.ball.superBaseDirX;
-        const wave = Math.sin(this.ball.superTimer * 13) * 185;
-        this.ball.vx = this.ball.superBaseDirX * 235 + perpX * wave * 0.35;
-        this.ball.vy = this.ball.superBaseDirY * 235 + perpY * wave * 0.35;
+        const wave = Math.sin(this.ball.superTimer * 13) * 115;
+        this.ball.vx = this.ball.superBaseDirX * 235 + perpX * wave * 0.25;
+        this.ball.vy = this.ball.superBaseDirY * 235 + perpY * wave * 0.25;
+        this.ball.z = Math.min(this.ball.z, 10);
+        this.ball.vz = 0;
       } else if (this.ball.superType === 'tornado') {
         // ¡Tiro Tornado alto que va DERECHO al arco y CHUPA hacia adentro a los rivales cercanos!
         this.ball.z = 0;
@@ -2867,19 +2869,31 @@ export class GameEngine {
         const jumpingIntoMeteor = this.ball.superType === 'meteor' && p.z > 2;
         const isGiantBowling = this.ball.superType === 'bowling';
         const isIceWall = this.ball.superType === 'freeze';
+        const isDragon = this.ball.superType === 'dragon';
         const reach =
           p.state === 'hurricane'
             ? 22
             : isIceWall
               ? 28
-              : isGiantBowling
-                ? 21
-                : p.isKeeper
-                  ? 19
-                  : jumpingIntoMeteor
-                    ? 16
-                    : 11;
-        const zReach = p.state === 'hurricane' ? 30 : p.isKeeper ? 30 : jumpingIntoMeteor ? 28 : 16;
+              : isDragon
+                ? 22
+                : isGiantBowling
+                  ? 21
+                  : p.isKeeper
+                    ? 19
+                    : jumpingIntoMeteor
+                      ? 16
+                      : 11;
+        const zReach =
+          p.state === 'hurricane'
+            ? 30
+            : p.isKeeper
+              ? 30
+              : jumpingIntoMeteor
+                ? 28
+                : isDragon
+                  ? 24
+                  : 16;
         if (dist < reach && Math.abs(this.ball.z - p.z) < zReach) {
           // --- LÓGICA ESPECIAL DEL ARQUERO (Buen tapador con 3 rayas de resistencia) ---
           if (p.isKeeper && p.teamIndex !== this.ball.lastTouchTeam) {
