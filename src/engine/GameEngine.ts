@@ -1526,9 +1526,13 @@ export class GameEngine {
     });
 
     const keeperDownByTeam: [boolean, boolean] = [false, false];
+    const keeperMarkedByTeam: [boolean, boolean] = [false, false];
     for (const k of this.players) {
       if (k.isKeeper && this.isIncapacitated(k)) {
         keeperDownByTeam[k.teamIndex] = true;
+      }
+      if (k.isKeeper && k.keeperMarked) {
+        keeperMarkedByTeam[k.teamIndex] = true;
       }
     }
 
@@ -1638,6 +1642,31 @@ export class GameEngine {
           }
         }
         continue;
+      }
+
+      // ¡Defensa heroica contra TIRO METEORITO!
+      // 1) Quien esté cerca mientras sube corre y salta a intentar frenarlo arriba.
+      // 2) Si el arquero está MARCADO (morado), los defensas/medios corren a unirse con él en el punto de caída del meteorito para frenarlo entre 3!
+      if (this.ball.superType === 'meteor' && this.ball.lastTouchTeam !== p.teamIndex) {
+        const distToMeteor = Math.hypot(p.x - this.ball.x, p.y - this.ball.y);
+        if (!this.ball.meteorDiveStarted && distToMeteor < 72) {
+          this.steerTowards(p, this.ball.x, this.ball.y, p.speed * 1.2);
+          if (distToMeteor < 26 && p.z <= 0.5 && this.ball.z > 8 && this.ball.z < 46) {
+            p.vz = GAME_CONFIG.PLAYER_JUMP_VEL;
+            p.state = 'jump';
+            audio.jump();
+          }
+          continue;
+        }
+        if (keeperMarkedByTeam[p.teamIndex] && (p.role === 'def' || p.role === 'mid')) {
+          const tx = this.ball.meteorTargetX ?? ownGoalX + attackDir * 16;
+          const ty = this.ball.meteorTargetY ?? (GAME_CONFIG.GOAL_TOP + GAME_CONFIG.GOAL_BOTTOM) / 2;
+          // Se agrupan justo delante del arquero marcado en el punto de impacto para formar barrera de 3!
+          const offsetX = attackDir * (p.role === 'def' ? 4 : 12);
+          const offsetY = ((p.id % 3) - 1) * 7;
+          this.steerTowards(p, tx + offsetX, ty + offsetY, p.speed * 1.25);
+          continue;
+        }
       }
 
       // ¡Emergencia: si un Súper Tiro (o golpe) dejó al arquero inhabilitado, un defensa corre a la portería a defenderla!
