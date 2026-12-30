@@ -282,6 +282,8 @@ let mirageRealLane: -1 | 0 | 1 = 0;
 let mirageSpread = 10;
 let blackholeAbsorb = 0; // 0 = viajando, >0 = animación final de absorción e implosión!
 let blackholeAbsorbPos = { x: 325, y: 132 };
+let trexChompTimer = 0; // Cuando el T-Rex llega al arco, se come al arquero y luego lo escupe KO!
+let trexChomped = false;
 
 interface SimActor extends RenderablePlayer {
   vx: number;
@@ -447,6 +449,8 @@ function resetSim(): void {
   mirageRealLane = 0;
   mirageSpread = 10;
   blackholeAbsorb = 0;
+  trexChompTimer = 0;
+  trexChomped = false;
   activeCutIn = {
     cosmetics: shooter.cosmetics,
     shotName: spec.name,
@@ -802,6 +806,8 @@ function update(dt: number): void {
         }
         if (blackholeAbsorb <= 0.01) {
           blackholeAbsorb = 0;
+  trexChompTimer = 0;
+  trexChomped = false;
           ball.x = 370; // ¡Al colapsar entra para GOL!
         }
       } else {
@@ -887,9 +893,35 @@ function update(dt: number): void {
       ball.y += ball.vy * dt;
       ball.z = 0;
     } else if (currentShot === 'trex') {
-      ball.x += 215 * dt;
-      ball.z = Math.abs(Math.sin(shotTime * 10)) * 7;
-      if (Math.sin(shotTime * 10) < -0.92) shake = Math.max(shake, 0.08);
+      if (trexChompTimer > 0) {
+        // ¡El T-Rex muerde y se come al arquero en la línea de gol, luego lo escupe inhabilitado (KO)!
+        trexChompTimer -= dt;
+        ball.x = keeper.x - 10;
+        ball.z = 0;
+        keeper.z = 4;
+        if (trexChompTimer <= 0) {
+          keeper.hp = 0;
+          keeper.koTimer = 4.5;
+          keeper.state = 'ko';
+          keeper.vx = -55;
+          keeper.vz = 175;
+          spawnBurst(keeper.x, keeper.y, 10, '#22c55e', 18);
+          shake = 0.35;
+          audio.ko();
+          ball.x = 370; // ¡GOL tras comerse al arquero!
+        }
+      } else {
+        ball.x += 205 * dt;
+        ball.z = Math.abs(Math.sin(shotTime * 10)) * 5;
+        if (Math.sin(shotTime * 10) < -0.92) shake = Math.max(shake, 0.08);
+        if (!trexChomped && ball.x >= keeper.x - 16) {
+          trexChomped = true;
+          trexChompTimer = 0.65;
+          shake = 0.35;
+          spawnBurst(keeper.x, keeper.y, 10, '#fde047', 12);
+          audio.tackle();
+        }
+      }
     } else if (currentShot === 'unicorn') {
       ball.x += 210 * dt;
       ball.z = Math.abs(Math.sin(shotTime * 8)) * 22;

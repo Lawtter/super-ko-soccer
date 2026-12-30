@@ -2858,6 +2858,10 @@ export class GameEngine {
                 this.ball.superType === 'meteor' || this.ball.superType === 'portal';
               const isSecondMarkedHit =
                 isMarkableShot && (this.keeperMeteorSaves[p.teamIndex] >= 1 || Boolean(p.keeperMarked));
+              // ¡Si es TIRO T-REX: el T-Rex muerde/se come al arquero y lo escupe inhabilitado (KO)!
+              if (this.ball.superType === 'trex') {
+                this.spawnImpact(p.x, p.y, p.z, '#22c55e', '#fde047', 1.5, '¡ÑAM!', 0.1);
+              }
               // ¡Si al arquero solo le queda 1 raya (<= 30 HP) O ya tiene la marca de Meteorito/Portal -> LO LEVANTA CON ARQUERO Y TODO PARA GOL!
               if (p.hp <= 30 || isSecondMarkedHit) {
                 p.vz = 215;

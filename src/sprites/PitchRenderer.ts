@@ -1189,31 +1189,160 @@ export function drawBall(
     return;
   }
 
-  // --- TIRO T-REX (cabeza verde jurásica mordiendo con rugido!) ---
+  // --- TIRO T-REX (T-REX COMPLETO GIGANTE CORRIENDO A PISOTONES CON COLA, PATAS MUSCULOSAS, BRACITOS Y MANDÍBULA MORDIENDO!) ---
   if (ball.superType === 'trex') {
     const dir = (ball.vx ?? 1) >= 0 ? 1 : -1;
-    const chomp = Math.floor(performance.now() / 90) % 2 === 0 ? 3 : 0;
+    const now = performance.now() / 1000;
+    const stride = now * 16;
+    const bob = Math.abs(Math.sin(stride)) * 3.5;
+    const chomp = Math.floor(now * 10) % 2 === 0 ? 5.5 : 1;
+    const drawY = by - bz;
+
+    // Polvo sísmico bajo las pisadas gigantes
+    for (let i = 0; i < 4; i++) {
+      const ph = (now * 4 + i * 0.25) % 1;
+      ctx.fillStyle = `rgba(214, 180, 130, ${(0.55 * (1 - ph)).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(bx - dir * (10 + ph * 26), by + 5 - ph * 8, 3 + ph * 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Sombra gigante en el césped
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+    ctx.beginPath();
+    ctx.ellipse(bx - dir * 3, by + 6, 24, 7.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
     ctx.save();
-    ctx.translate(bx, by - bz);
+    ctx.translate(bx, drawY - 12 - bob);
     if (dir < 0) ctx.scale(-1, 1);
-    // Cabeza superior verde T-Rex
+
+    // 1. Pata trasera lejana (sombreada)
+    const legA = Math.sin(stride) * 7;
+    const legB = Math.sin(stride + Math.PI) * 7;
     ctx.fillStyle = '#14532d';
-    ctx.fillRect(-12, -11, 24, 10);
+    ctx.strokeStyle = '#052e16';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.roundRect(-9 + legB * 0.7, 3, 7, 13, 3);
+    ctx.fill();
+    ctx.stroke();
+
+    // 2. Cola larga jurásica ondeando atrás
+    const tailWag = Math.sin(stride * 0.8) * 3;
+    ctx.fillStyle = '#15803d';
+    ctx.strokeStyle = '#052e16';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-10, -4);
+    ctx.quadraticCurveTo(-22, -6 + tailWag * 0.4, -34, -2 + tailWag);
+    ctx.quadraticCurveTo(-22, 4 + tailWag * 0.5, -9, 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // 3. Cuerpo musculoso inclinado hacia adelante + panza clara + rayas de tigre/jurásicas
+    const bodyGrad = ctx.createLinearGradient(0, -14, 0, 8);
+    bodyGrad.addColorStop(0, '#22c55e');
+    bodyGrad.addColorStop(0.55, '#16a34a');
+    bodyGrad.addColorStop(1, '#14532d');
+    ctx.fillStyle = bodyGrad;
+    ctx.beginPath();
+    ctx.ellipse(-2, -3, 14, 10, -0.22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Panza crema amarillenta
+    ctx.fillStyle = '#fef08a';
+    ctx.beginPath();
+    ctx.ellipse(-1, 3, 10, 4.5, -0.15, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Rayas oscuras en el lomo
+    ctx.fillStyle = '#14532d';
+    ctx.fillRect(-10, -11, 3, 5);
+    ctx.fillRect(-4, -12, 3, 6);
+    ctx.fillRect(2, -11, 3, 5);
+
+    // 4. Pata trasera cercana musculosa con 3 garras blancas!
+    ctx.fillStyle = '#16a34a';
+    ctx.strokeStyle = '#052e16';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(-5 + legA * 0.6, 2, 6, 7, 0.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.roundRect(-7 + legA, 6, 6.5, 11, 2);
+    ctx.fill();
+    ctx.stroke();
+    // Garritas del pie
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(-1 + legA, 14.5, 4, 2.5);
+
+    // 5. ¡Bracitos chiquitos típicos de T-Rex moviéndose!
     ctx.fillStyle = '#22c55e';
-    ctx.fillRect(-10, -10, 20, 8);
-    // Ojo amarillo reptil
-    ctx.fillStyle = '#fde047';
-    ctx.fillRect(1, -9, 4, 3);
-    ctx.fillStyle = '#111111';
-    ctx.fillRect(3, -9, 1, 3);
-    // Dientes blancos filosos
+    ctx.strokeStyle = '#052e16';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(7, -1 + Math.sin(stride) * 1.5, 6, 3, 1);
+    ctx.fill();
+    ctx.stroke();
+
+    // 6. ¡CABEZA GIGANTE DE T-REX con mandíbula enorme mordiendo!
+    // Cráneo superior
+    ctx.fillStyle = '#22c55e';
+    ctx.strokeStyle = '#052e16';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(4, -15);
+    ctx.quadraticCurveTo(14, -18, 26, -13);
+    ctx.lineTo(27, -6);
+    ctx.lineTo(9, -5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Interior rojo de la boca abierta
+    ctx.fillStyle = '#991b1b';
+    ctx.fillRect(10, -6, 15, chomp + 3);
+
+    // Dientes superiores filosos
     ctx.fillStyle = '#ffffff';
     for (let t = 0; t < 4; t++) {
-      ctx.fillRect(-2 + t * 3, -2, 2, 3);
+      ctx.beginPath();
+      ctx.moveTo(12 + t * 3.5, -6);
+      ctx.lineTo(13.5 + t * 3.5, -2.5);
+      ctx.lineTo(15 + t * 3.5, -6);
+      ctx.closePath();
+      ctx.fill();
     }
-    // Mandíbula inferior
+
+    // Mandíbula inferior abriendo y cerrando!
     ctx.fillStyle = '#15803d';
-    ctx.fillRect(-8, 1 + chomp, 18, 4);
+    ctx.strokeStyle = '#052e16';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(8, -5 + chomp);
+    ctx.lineTo(25, -4 + chomp);
+    ctx.lineTo(22, 1 + chomp);
+    ctx.lineTo(8, 0 + chomp);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Dientes inferiores
+    ctx.fillStyle = '#ffffff';
+    for (let t = 0; t < 3; t++) {
+      ctx.fillRect(13 + t * 3.8, -6.5 + chomp, 2, 2.5);
+    }
+
+    // Ojo amarillo reptil feroz con pupila vertical
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(11, -14, 4.5, 3.5);
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(13, -14, 1.4, 3.5);
+
     ctx.restore();
     return;
   }
