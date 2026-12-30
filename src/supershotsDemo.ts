@@ -154,11 +154,11 @@ const SHOTS: ShotSpec[] = [
   },
   {
     id: 'quake',
-    emoji: '🦖',
+    emoji: '🌋',
     name: 'TIRO TERREMOTO',
-    short: 'Golpea el suelo y hace temblar la cancha',
-    detail: 'Da pisotones sísmicos al avanzar generando ondas en el césped que hacen tropezar y caer a los defensas cercanos.',
-    color: '#84cc16',
+    short: 'Fisura que parte el campo en dos con lava ardiente',
+    detail: 'Abre una enorme fisura tectónica que parte el campo en dos revelando lava incandescente en el centro y lanzando a los rivales.',
+    color: '#f97316',
   },
   {
     id: 'heart',
@@ -838,26 +838,35 @@ function update(dt: number): void {
         }
       }
     } else if (currentShot === 'quake') {
-      ball.x += 175 * dt;
-      ball.z += ball.vz * dt;
-      ball.vz -= 520 * dt;
-      if (ball.z <= 0) {
-        ball.z = 0;
-        ball.vz = 155;
-        shake = 0.25;
-        explosionTimer = 0.28;
-        spawnBurst(ball.x, ball.y, 2, '#84cc16', 10);
-        audio.tackle();
-        for (const d of defenders) {
-          if (!d.hit && Math.hypot(d.x - ball.x, d.y - ball.y) < 62) {
-            d.hit = true;
-            d.hp = 0;
-            d.koTimer = 4;
-            d.state = 'ko';
-            d.vz = 135;
-            d.vx = 30;
-            hitsTaken += 1;
-          }
+      // ¡Fisura tectónica abriéndose paso a través de la cancha con temblor constante y rocas/lava saltando!
+      ball.x += 165 * dt;
+      ball.z = 0;
+      shake = Math.max(shake, 0.14);
+      if (Math.random() < 0.75) {
+        particles.push({
+          x: ball.x + (Math.random() - 0.5) * 14,
+          y: ball.y + (Math.random() - 0.5) * 14,
+          z: 2,
+          vx: (Math.random() - 0.5) * 55,
+          vy: (Math.random() - 0.5) * 35,
+          vz: 75 + Math.random() * 55,
+          life: 0.4,
+          maxLife: 0.4,
+          color: Math.random() < 0.45 ? '#fde047' : Math.random() < 0.8 ? '#f97316' : '#57534e',
+          size: 3,
+        });
+      }
+      for (const d of defenders) {
+        if (!d.hit && Math.hypot(d.x - ball.x, d.y - ball.y) < 34) {
+          d.hit = true;
+          d.hp = 0;
+          d.koTimer = 4;
+          d.state = 'ko';
+          d.vz = 175;
+          d.vx = 45;
+          d.vy = (d.y < ball.y ? -1 : 1) * 55;
+          hitsTaken += 1;
+          audio.ko();
         }
       }
     } else if (currentShot === 'heart') {
@@ -1231,6 +1240,76 @@ function render(): void {
 
   // Cráter animado del Meteorito en la cancha
   drawMeteorCraters(ctx, meteorCraters, 0, 0);
+
+  // ¡Fisura gigante con LAVA partiendo el campo en dos durante el Tiro Terremoto!
+  if (currentShot === 'quake' && (ball.active || goalScored || stopped)) {
+    const startX = 92;
+    const endX = Math.max(startX + 8, Math.min(360, ball.x));
+    const cy = 132;
+    const segs = Math.max(4, Math.floor((endX - startX) / 14));
+    const topPts: Array<{ x: number; y: number }> = [];
+    const botPts: Array<{ x: number; y: number }> = [];
+    const midPts: Array<{ x: number; y: number }> = [];
+    for (let i = 0; i <= segs; i++) {
+      const frac = i / segs;
+      const x = startX + (endX - startX) * frac;
+      const jag = i === 0 || i === segs ? 0 : Math.sin(i * 2.9) * 5.5;
+      // Ancho de la fisura: ancha en el cuerpo (~16px) y afilada en la punta que va abriendo el campo!
+      const halfW = i === segs ? 2 : 6 + Math.sin(Math.min(Math.PI, frac * Math.PI)) * 10;
+      midPts.push({ x, y: cy + jag });
+      topPts.push({ x, y: cy + jag - halfW });
+      botPts.push({ x, y: cy + jag + halfW });
+    }
+
+    ctx.save();
+    // 1. Borde de tierra y roca fracturada levantada
+    ctx.fillStyle = '#291509';
+    ctx.beginPath();
+    topPts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y - 3) : ctx.lineTo(p.x, p.y - 3)));
+    for (let i = botPts.length - 1; i >= 0; i--) ctx.lineTo(botPts[i].x, botPts[i].y + 3);
+    ctx.closePath();
+    ctx.fill();
+
+    // 2. Abismo oscuro central partiendo el campo en dos
+    ctx.fillStyle = '#090d16';
+    ctx.beginPath();
+    topPts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+    for (let i = botPts.length - 1; i >= 0; i--) ctx.lineTo(botPts[i].x, botPts[i].y);
+    ctx.closePath();
+    ctx.fill();
+
+    // 3. ¡Río de LAVA INCANDESCENTE latiendo en el centro de la fisura!
+    const lavaPulse = 0.78 + Math.sin(t * 14) * 0.22;
+    ctx.strokeStyle = `rgba(220, 38, 38, ${lavaPulse.toFixed(2)})`;
+    ctx.lineWidth = 8;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    midPts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+    ctx.stroke();
+
+    ctx.strokeStyle = '#f97316';
+    ctx.lineWidth = 4.5;
+    ctx.stroke();
+
+    ctx.strokeStyle = '#fef08a';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Grietas secundarias saliendo a los lados de la fisura
+    ctx.strokeStyle = '#451a03';
+    ctx.lineWidth = 1.4;
+    for (let i = 1; i < midPts.length - 1; i += 2) {
+      const p = topPts[i];
+      const b = botPts[i];
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(p.x - 6, p.y - 9);
+      ctx.moveTo(b.x, b.y);
+      ctx.lineTo(b.x + 5, b.y + 9);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
 
   // Luces disco cubriendo todo el escenario mientras vuela el Tiro Bola Disco!
   if (currentShot === 'disco' && ball.active) {
