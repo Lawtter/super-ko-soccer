@@ -1005,15 +1005,56 @@ export function drawSharkBall(
   bz: number,
   dir: number
 ): void {
+  const now = performance.now() / 1000;
   const chompOpen = Math.floor(performance.now() / 85) % 2 === 0;
   const jawGap = chompOpen ? 4 : 1;
   const drawY = by - bz;
 
-  // Espuma / estela en el césped
-  ctx.fillStyle = 'rgba(147, 197, 253, 0.65)';
-  ctx.fillRect(bx - dir * 18, by - 2, 18, 4);
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
-  ctx.fillRect(bx - dir * 12, by - 1, 10, 2);
+  // ¡Agua azul en V abriéndose a ambos lados del tiburón + olas de espuma salpicando!
+  ctx.save();
+  ctx.translate(bx, by);
+  if (dir < 0) ctx.scale(-1, 1);
+
+  // Estela de agua profunda abriéndose hacia atrás y a los lados
+  ctx.fillStyle = 'rgba(2, 132, 199, 0.58)';
+  ctx.beginPath();
+  ctx.moveTo(10, 0);
+  ctx.quadraticCurveTo(-8, -11, -30, -14);
+  ctx.lineTo(-26, 0);
+  ctx.lineTo(-30, 14);
+  ctx.quadraticCurveTo(-8, 11, 10, 0);
+  ctx.closePath();
+  ctx.fill();
+
+  // Olas espumosas celestes/blancas abriéndose a ambos lados del tiburón
+  for (const side of [-1, 1]) {
+    const waveShift = Math.sin(now * 18 + side) * 2.2;
+    ctx.strokeStyle = 'rgba(186, 230, 253, 0.9)';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(7, side * 3);
+    ctx.quadraticCurveTo(-4, side * (10 + waveShift * 0.5), -24, side * (13 + waveShift));
+    ctx.stroke();
+
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(4, side * 2);
+    ctx.quadraticCurveTo(-6, side * (7 + waveShift * 0.4), -18, side * (9 + waveShift));
+    ctx.stroke();
+
+    // Gotas de agua salpicando a los costados
+    for (let g = 0; g < 3; g++) {
+      const phase = ((now * 5 + g * 0.35 + (side > 0 ? 0.5 : 0)) % 1);
+      const gx = 2 - phase * 22;
+      const gy = side * (5 + phase * 11) - Math.sin(phase * Math.PI) * 5;
+      ctx.fillStyle = g % 2 === 0 ? '#ffffff' : '#7dd3fc';
+      ctx.beginPath();
+      ctx.arc(gx, gy, 1.8 * (1 - phase * 0.4), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
 
   ctx.save();
   ctx.translate(bx, drawY);
