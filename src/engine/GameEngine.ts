@@ -460,6 +460,8 @@ export class GameEngine {
       p.frozenTimer = 0;
       p.shockTimer = 0;
       p.keeperMarked = false;
+      p.hurricaneCharge = 0;
+      p.hurricaneReady = false;
       p.flashTimer = 0;
       p.rockCooldown = 0;
     });
@@ -508,6 +510,8 @@ export class GameEngine {
       p.frozenTimer = 0;
       p.shockTimer = 0;
       p.keeperMarked = false;
+      p.hurricaneCharge = 0;
+      p.hurricaneReady = false;
       p.flashTimer = 0;
       p.rockCooldown = 0;
       p.hasBall = false;
@@ -1691,8 +1695,8 @@ export class GameEngine {
           const aggr = p.teamIndex === 0 ? tactic.pressAggression : this.difficulty.pressAggression;
           if (dOwner < 36 && Math.random() < aggr) {
             p.aiThinkTimer = p.teamIndex === 1 ? this.difficulty.thinkMin + 0.35 : 0.95;
-            if (p.teamIndex === 1 && dOwner < 28 && p.z <= 0.5 && Math.random() < this.difficulty.skillRate * 0.45) {
-              // ¡La CPU también salta y suelta Patada Batidora en Difícil/Leyenda!
+            if (p.teamIndex === 1 && p.hurricaneReady && dOwner < 28 && p.z <= 0.5 && Math.random() < this.difficulty.skillRate * 0.45) {
+              // ¡La CPU solo puede lanzar Patada Batidora cuando TAMBIÉN la ha cargado con 3 golpes o combo!
               p.vz = GAME_CONFIG.PLAYER_JUMP_VEL;
               p.z = 10;
               this.startHurricaneKick(p, owner.x - p.x, owner.y - p.y);
