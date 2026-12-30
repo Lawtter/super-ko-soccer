@@ -1208,15 +1208,15 @@ export function drawBall(
       ctx.fill();
     }
 
-    // Sombra gigante en el césped
+    // Sombra gigante en el césped (2x)
     ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
     ctx.beginPath();
-    ctx.ellipse(bx - dir * 3, by + 6, 24, 7.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(bx - dir * 6, by + 8, 44, 13, 0, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.save();
-    ctx.translate(bx, drawY - 12 - bob);
-    if (dir < 0) ctx.scale(-1, 1);
+    ctx.translate(bx, drawY - 26 - bob * 1.6);
+    ctx.scale(dir * 2, 2);
 
     // 1. Pata trasera lejana (sombreada)
     const legA = Math.sin(stride) * 7;

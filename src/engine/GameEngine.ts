@@ -2902,7 +2902,7 @@ export class GameEngine {
         const dist = Math.hypot(p.x - this.ball.x, p.y - this.ball.y);
         const jumpingIntoMeteor = this.ball.superType === 'meteor' && p.z > 2;
         const isGiantBowling = this.ball.superType === 'bowling';
-        const isIceWall = this.ball.superType === 'freeze';
+        const isIceWall = this.ball.superType === 'freeze' || this.ball.superType === 'trex';
         const isDragon = this.ball.superType === 'dragon';
         const reach =
           p.state === 'hurricane'

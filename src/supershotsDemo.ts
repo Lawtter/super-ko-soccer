@@ -1050,7 +1050,7 @@ function update(dt: number): void {
         const dist = Math.hypot(d.x - ball.x, d.y - ball.y);
         if (
           dist <
-          (currentShot === 'freeze'
+          (currentShot === 'freeze' || currentShot === 'trex'
             ? 30
             : currentShot === 'bowling' ||
                 currentShot === 'tornado' ||
