@@ -2406,6 +2406,61 @@ export function drawStormWeather(
 }
 
 /**
+ * Luces de discoteca cubriendo TODO el escenario mientras vuela el Tiro Bola Disco!
+ */
+export function drawDiscoStageLights(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  now: number
+): void {
+  const palette = [
+    'rgba(236, 72, 153, 0.20)', // magenta
+    'rgba(56, 189, 248, 0.20)', // cyan
+    'rgba(250, 204, 21, 0.18)', // dorado
+    'rgba(168, 85, 247, 0.22)', // violeta
+    'rgba(74, 222, 128, 0.18)', // verde neón
+  ];
+  const beat = Math.floor(now * 6) % palette.length;
+
+  ctx.save();
+  // 1. Baño de color disco cambiando al ritmo en todo el escenario
+  ctx.fillStyle = palette[beat];
+  ctx.fillRect(0, 0, W, H);
+
+  // 2. Cuatro haces de reflectores de colores barriendo la cancha desde arriba!
+  const beamColors = ['#f472b6', '#38bdf8', '#fde047', '#4ade80'];
+  for (let i = 0; i < 4; i++) {
+    const originX = (W / 5) * (i + 1);
+    const sweep = Math.sin(now * 4.5 + i * 1.6) * 0.55;
+    ctx.save();
+    ctx.translate(originX, 0);
+    ctx.rotate(sweep);
+    ctx.fillStyle = beamColors[(i + beat) % beamColors.length];
+    ctx.globalAlpha = 0.16;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(-26, H * 1.2);
+    ctx.lineTo(26, H * 1.2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // 3. Destellos / puntos de bola de espejos girando por toda la cancha
+  for (let k = 0; k < 18; k++) {
+    const sx = ((k * 59 + now * 45) % (W - 20)) + 10;
+    const sy = ((k * 37 + Math.sin(now * 5 + k) * 24) % (H - 16)) + 8;
+    ctx.fillStyle = beamColors[(k + beat) % beamColors.length];
+    ctx.globalAlpha = 0.65;
+    ctx.beginPath();
+    ctx.arc(sx, sy, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/**
  * Dibuja partículas dinámicas de superficie (salpicaduras de agua, polvo, arena y chispas de hielo).
  */
 export function drawSurfaceParticles(

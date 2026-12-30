@@ -7,6 +7,7 @@ import { InputManager } from './engine/InputManager';
 import { GameEngine } from './engine/GameEngine';
 import {
   drawBall,
+  drawDiscoStageLights,
   drawFieldTornado,
   drawImpactEffects,
   drawMeteorCraters,
@@ -508,6 +509,9 @@ function render(): void {
 
     if (activeEngine.pitch.id === 'storm') {
       drawStormWeather(ctx, activeEngine.activePuddles, activeEngine.stormLightning, camX, camY);
+    }
+    if (activeEngine.ball.superType === 'disco') {
+      drawDiscoStageLights(ctx, GAME_CONFIG.CANVAS_W, GAME_CONFIG.VIEW_H, appTime);
     }
 
     drawStadiumFloodlights(

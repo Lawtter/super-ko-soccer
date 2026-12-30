@@ -2,6 +2,7 @@ import { TEAMS, buildPlayerCosmetics, type PlayerCosmetics, type SuperShotType }
 import { drawLayeredPlayer, type RenderablePlayer } from './sprites/LayeredPlayer';
 import {
   drawBall,
+  drawDiscoStageLights,
   drawHeartShape,
   drawMeteorCraters,
   drawSharkBall,
@@ -1158,6 +1159,11 @@ function render(): void {
 
   // Cráter animado del Meteorito en la cancha
   drawMeteorCraters(ctx, meteorCraters, 0, 0);
+
+  // Luces disco cubriendo todo el escenario mientras vuela el Tiro Bola Disco!
+  if (currentShot === 'disco' && ball.active) {
+    drawDiscoStageLights(ctx, W, H, t);
+  }
 
   // Diana roja del meteorito
   if (currentShot === 'meteor' && ball.active && ball.z > 10) {
