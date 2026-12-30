@@ -525,37 +525,54 @@ body {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 10px;
+  gap: 6px;
   pointer-events: auto;
   touch-action: none;
 }
 
 .ab-row {
   display: flex;
-  gap: 14px;
+  gap: 16px;
 }
 
-/* Botones de cristal translúcidos estilo Street Fighter Mobile */
-.btn-retro {
-  position: relative;
-  width: 76px;
-  height: 76px;
-  border-radius: 50%;
-  border: 2.5px solid rgba(255, 255, 255, 0.78);
-  color: rgba(255, 255, 255, 0.96);
-  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+.btn-wrap {
   display: flex;
   flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.btn-caption {
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: rgba(255, 255, 255, 0.9);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
+  pointer-events: none;
+}
+
+/* Botones de cristal translúcidos estilo Street Fighter Mobile (letra gigante centrada) */
+.btn-retro {
+  position: relative;
+  width: 78px;
+  height: 78px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.82);
+  color: rgba(255, 255, 255, 0.92);
+  font-family: 'Arial Black', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   touch-action: none;
   overflow: hidden;
-  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.48);
   box-shadow:
-    inset 0 10px 14px rgba(255, 255, 255, 0.42),
-    inset 0 -8px 12px rgba(0, 0, 0, 0.28),
-    0 6px 16px rgba(0, 0, 0, 0.44);
+    inset 0 0 0 3px rgba(255, 255, 255, 0.2),
+    inset 0 14px 16px rgba(255, 255, 255, 0.42),
+    inset 0 -10px 14px rgba(0, 0, 0, 0.22),
+    0 5px 14px rgba(0, 0, 0, 0.42);
   transition: transform 0.05s ease, filter 0.05s ease;
 }
 
@@ -564,58 +581,49 @@ body {
   content: '';
   position: absolute;
   top: 4px;
-  left: 14%;
-  right: 14%;
-  height: 36%;
+  left: 16%;
+  right: 16%;
+  height: 38%;
   border-radius: 50%;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.6) 0%, rgba(255, 255, 255, 0) 100%);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.62) 0%, rgba(255, 255, 255, 0) 100%);
   pointer-events: none;
 }
 
 .btn-retro span {
   position: relative;
   z-index: 1;
-  font-size: 26px;
+  font-size: 40px;
   font-weight: 900;
-  line-height: 0.95;
-}
-
-.btn-retro small {
-  position: relative;
-  z-index: 1;
-  font-size: 8px;
-  font-weight: 800;
-  letter-spacing: 0.03em;
-  opacity: 0.94;
-  margin-top: 2px;
-  text-align: center;
-  line-height: 1.05;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  transform: translateY(-1px);
 }
 
 /* A: Verde cristal */
 .btn-a {
-  background: radial-gradient(circle at 50% 42%, rgba(134, 239, 172, 0.76) 0%, rgba(34, 197, 94, 0.64) 60%, rgba(21, 128, 61, 0.76) 100%);
-  border-color: rgba(187, 247, 208, 0.88);
+  background: radial-gradient(circle at 50% 45%, rgba(134, 239, 172, 0.62) 0%, rgba(34, 197, 94, 0.54) 62%, rgba(21, 128, 61, 0.68) 100%);
+  border-color: rgba(220, 252, 231, 0.88);
 }
 
 /* B: Azul cian cristal */
 .btn-b {
-  background: radial-gradient(circle at 50% 42%, rgba(165, 243, 252, 0.78) 0%, rgba(56, 189, 248, 0.64) 60%, rgba(2, 132, 199, 0.76) 100%);
-  border-color: rgba(207, 250, 254, 0.9);
+  background: radial-gradient(circle at 50% 45%, rgba(165, 243, 252, 0.64) 0%, rgba(56, 189, 248, 0.54) 62%, rgba(2, 132, 199, 0.68) 100%);
+  border-color: rgba(224, 242, 254, 0.9);
 }
 
 /* C: Dorado cristal */
 .btn-c {
-  width: 78px;
-  height: 78px;
+  width: 80px;
+  height: 80px;
   border-radius: 50%;
-  background: radial-gradient(circle at 50% 42%, rgba(254, 240, 138, 0.8) 0%, rgba(234, 179, 8, 0.66) 60%, rgba(161, 98, 7, 0.78) 100%);
+  background: radial-gradient(circle at 50% 45%, rgba(254, 240, 138, 0.68) 0%, rgba(234, 179, 8, 0.56) 62%, rgba(161, 98, 7, 0.72) 100%);
   border-color: rgba(254, 249, 195, 0.94);
   box-shadow:
-    inset 0 10px 14px rgba(255, 255, 255, 0.45),
-    inset 0 -8px 12px rgba(113, 63, 18, 0.35),
-    0 0 14px rgba(250, 204, 21, 0.38),
-    0 6px 16px rgba(0, 0, 0, 0.45);
+    inset 0 0 0 3px rgba(255, 255, 255, 0.25),
+    inset 0 14px 16px rgba(255, 255, 255, 0.48),
+    inset 0 -10px 14px rgba(113, 63, 18, 0.3),
+    0 0 16px rgba(250, 204, 21, 0.36),
+    0 5px 14px rgba(0, 0, 0, 0.44);
 }
 
 .btn-retro.pressed {
@@ -625,7 +633,7 @@ body {
 
 @media (max-width: 680px) {
   .touch-controls {
-    padding: 10px 14px 14px;
+    padding: 10px 14px 12px;
   }
   .dpad {
     width: 116px;
@@ -640,9 +648,9 @@ body {
     height: 66px;
   }
   .btn-retro span {
-    font-size: 22px;
+    font-size: 33px;
   }
-  .btn-retro small {
-    font-size: 7px;
+  .btn-caption {
+    font-size: 9px;
   }
 }
