@@ -102,6 +102,9 @@ export interface BallEntity extends BallRenderState {
   superHitsRemaining: number;
   superBaseDirX: number;
   superBaseDirY: number;
+  meteorTargetX?: number;
+  meteorTargetY?: number;
+  meteorDiveStarted?: boolean;
   pickupCooldown: number;
 }
 
@@ -1385,14 +1388,10 @@ export class GameEngine {
                 ? 75
                 : 55;
 
-      // ¡Tiro Meteorito de Colombia: sube LENTO majestuoso y arriba cae EN PICADA creando un cráter animado!
+      // ¡Tiro Meteorito de Colombia: sube VERTICAL lento donde patea (~1.5s) y luego baja en LÍNEA RECTA DIAGONAL (triángulo) con toda al arco!
       if (superType === 'meteor') {
-        const distToGoal = Math.hypot(goalX - shooter.x, goalY - shooter.y);
-        const flightTime = clamp(distToGoal / 185, 0.72, 1.55);
-        const gUp = GAME_CONFIG.GRAVITY * 0.65;
-        const gDown = GAME_CONFIG.GRAVITY * 2.35;
-        speed = distToGoal / flightTime;
-        vz = (flightTime * Math.sqrt(gUp)) / (1 / Math.sqrt(gUp) + 1 / Math.sqrt(gDown));
+        speed = 0;
+        vz = 95;
       }
 
       this.releaseBall(shooter, dirX * speed, dirY * speed, vz, superType);
@@ -1401,6 +1400,12 @@ export class GameEngine {
       this.ball.superTimer = 0;
       this.ball.superHitsRemaining = 3;
       this.ball.portalUsed = false;
+      if (superType === 'meteor') {
+        // Guardar el punto exacto de impacto frente al arco para la caída diagonal en triángulo!
+        this.ball.meteorTargetX = goalX - attackDir * 12;
+        this.ball.meteorTargetY = goalY;
+        this.ball.meteorDiveStarted = false;
+      }
       this.keeperCutInTriggered = false;
       this.banner = null;
       this.shakeTimer = 0.22;
@@ -2502,11 +2507,27 @@ export class GameEngine {
         this.ball.vx = this.ball.superBaseDirX * 245 + perpX * zig * 0.42;
         this.ball.vy = this.ball.superBaseDirY * 245 + perpY * zig * 0.42;
       } else if (this.ball.superType === 'meteor') {
-        // Sube LENTO (0.65x gravedad) y al coronar arriba cae EN PICADA rápida (2.35x gravedad)!
-        if (this.ball.vz > 0) {
-          this.ball.vz += GAME_CONFIG.GRAVITY * 0.35 * dt;
-        } else {
-          this.ball.vz -= GAME_CONFIG.GRAVITY * 1.35 * dt;
+        // Trayectoria en TRIÁNGULO (~2s):
+        // Fase 1 (0..1.30s): sube VERTICAL lento donde se pateó hasta lo alto del cielo!
+        // Fase 2 (1.30..1.55s): pausa breve arriba cargando energía!
+        // Fase 3 (1.55s+): baja en LÍNEA RECTA DIAGONAL con toda directo al arco!
+        if (this.ball.superTimer < 1.3) {
+          this.ball.vx = 0;
+          this.ball.vy = 0;
+          this.ball.vz = 95;
+        } else if (this.ball.superTimer < 1.55) {
+          this.ball.vx = 0;
+          this.ball.vy = 0;
+          this.ball.vz = 0;
+        } else if (!this.ball.meteorDiveStarted) {
+          this.ball.meteorDiveStarted = true;
+          const tx = this.ball.meteorTargetX ?? this.getTargetGoalX(this.ball.lastTouchTeam);
+          const ty = this.ball.meteorTargetY ?? (GAME_CONFIG.GOAL_TOP + GAME_CONFIG.GOAL_BOTTOM) / 2;
+          const diveTime = 0.42; // Bajada brutal en línea recta diagonal (~0.42s)!
+          this.ball.vx = (tx - this.ball.x) / diveTime;
+          this.ball.vy = (ty - this.ball.y) / diveTime;
+          this.ball.vz = -this.ball.z / diveTime;
+          audio.superShot();
         }
       } else if (this.ball.superType === 'bowling') {
         this.ball.z = Math.min(this.ball.z, 2);
@@ -2655,17 +2676,19 @@ export class GameEngine {
     this.ball.z += this.ball.vz * dt;
     this.ball.spin += Math.hypot(this.ball.vx, this.ball.vy) * dt * 0.05;
 
-    // Gravedad y rebote (los Súper Tiros ignoran la fricción de la cancha para llegar siempre al arco!)
+    // Gravedad y rebote (los Súper Tiros ignoran la fricción; el Meteorito controla su propia trayectoria triangular recta!)
     if (this.ball.z > 0) {
-      this.ball.vz -= GAME_CONFIG.GRAVITY * dt;
+      if (this.ball.superType !== 'meteor') {
+        this.ball.vz -= GAME_CONFIG.GRAVITY * dt;
+      }
       if (!this.ball.superType) {
         this.ball.vx *= GAME_CONFIG.BALL_AIR_DRAG;
         this.ball.vy *= GAME_CONFIG.BALL_AIR_DRAG;
       }
     } else {
       this.ball.z = 0;
-      // ¡Impacto del Tiro Meteorito contra la cancha -> CRÁTER ANIMADO con magma + explosión!
-      if (this.ball.superType === 'meteor' && this.ball.superTimer > 0.3 && Math.abs(this.ball.vz) > 45) {
+      // ¡Impacto del Tiro Meteorito contra la cancha -> CRÁTER ANIMADO con magma + explosión y sigue rasante al gol!
+      if (this.ball.superType === 'meteor' && this.ball.meteorDiveStarted && Math.abs(this.ball.vz) > 45) {
         if (this.meteorCraters.length >= 4) this.meteorCraters.shift();
         this.meteorCraters.push({ x: this.ball.x, y: this.ball.y, life: 5.0, maxLife: 5.0 });
         this.shakeTimer = Math.max(this.shakeTimer, 0.28);
@@ -2680,9 +2703,14 @@ export class GameEngine {
             110
           );
         }
+        // Después de abrir el cráter, sigue derecho al arco a toda velocidad!
+        this.ball.vz = 0;
+        const atkDir = this.getAttackDir(this.ball.lastTouchTeam);
+        if (Math.abs(this.ball.vx) < 220) {
+          this.ball.vx = atkDir * 280;
+        }
         audio.ko();
-      }
-      if (Math.abs(this.ball.vz) > 35) {
+      } else if (Math.abs(this.ball.vz) > 35) {
         this.ball.vz = -this.ball.vz * GAME_CONFIG.BALL_BOUNCE;
       } else {
         this.ball.vz = 0;
