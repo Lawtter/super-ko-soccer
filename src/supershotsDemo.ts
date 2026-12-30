@@ -948,6 +948,21 @@ function update(dt: number): void {
         ball.vx = 250;
         ball.x += 250 * dt;
         ball.z = Math.max(8, ball.z - 62 * dt);
+        // Lluvia constante de llamas y brasas detrás del Fénix!
+        for (let k = 0; k < 2; k++) {
+          particles.push({
+            x: ball.x - 10 + (Math.random() - 0.5) * 10,
+            y: ball.y + (Math.random() - 0.5) * 18,
+            z: ball.z + (Math.random() - 0.5) * 8,
+            vx: -55 - Math.random() * 40,
+            vy: (Math.random() - 0.5) * 26,
+            vz: 20 + Math.random() * 25,
+            life: 0.36,
+            maxLife: 0.36,
+            color: Math.random() < 0.35 ? '#fef08a' : Math.random() < 0.7 ? '#f97316' : '#dc2626',
+            size: 3.4,
+          });
+        }
       }
     } else if (currentShot === 'octopus') {
       ball.x += 205 * dt;

@@ -1446,17 +1446,35 @@ export function drawBall(
       return;
     }
 
-    // FASE 2 (0.95s+): ¡FÉNIX MAJESTUOSO DE CUERPO COMPLETO EN LLAMAS VOLANDO AL ARCO!
+    // FASE 2 (0.95s+): ¡FÉNIX MAJESTUOSO DE CUERPO COMPLETO EN LLAMAS CON ESTELA DE FUEGO INTENSO!
     const flap = Math.sin(now * 19) * 11;
-    // Estela de plumas de fuego
-    for (let i = 0; i < ball.trail.length; i += 2) {
+    // Estela gruesa y viva de FUEGO (3 capas: rojo -> naranja -> amarillo brillante) por todo su recorrido!
+    for (let i = 0; i < ball.trail.length; i++) {
       const pt = ball.trail[i];
       const a = (i + 1) / (ball.trail.length + 1);
-      ctx.fillStyle = i % 4 === 0 ? '#fde047' : '#f97316';
-      ctx.globalAlpha = a * 0.75;
+      const px = Math.round(pt.x - camX);
+      const py = Math.round(pt.y - camY - pt.z);
+      const flicker = Math.sin(now * 34 + i * 1.9) * 2.5;
+      // Capa exterior roja llameante
+      ctx.fillStyle = '#dc2626';
+      ctx.globalAlpha = a * 0.55;
       ctx.beginPath();
-      ctx.arc(Math.round(pt.x - camX), Math.round(pt.y - camY - pt.z), 2.5 + a * 4.5, 0, Math.PI * 2);
+      ctx.arc(px, py + flicker * 0.5, 4.5 + a * 8.5, 0, Math.PI * 2);
       ctx.fill();
+      // Capa media naranja viva
+      ctx.fillStyle = '#f97316';
+      ctx.globalAlpha = a * 0.78;
+      ctx.beginPath();
+      ctx.arc(px, py - flicker * 0.3, 3 + a * 5.8, 0, Math.PI * 2);
+      ctx.fill();
+      // Núcleo amarillo incandescente
+      if (i > 1) {
+        ctx.fillStyle = '#fef08a';
+        ctx.globalAlpha = a * 0.85;
+        ctx.beginPath();
+        ctx.arc(px, py, 1.5 + a * 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
     ctx.globalAlpha = 1;
 
@@ -1464,15 +1482,30 @@ export function drawBall(
     ctx.translate(bx, drawY);
     if (dir < 0) ctx.scale(-1, 1);
 
-    // Resplandor solar del Fénix
-    const pGlow = ctx.createRadialGradient(0, 0, 4, 0, 0, 26);
-    pGlow.addColorStop(0, 'rgba(254, 240, 138, 0.72)');
-    pGlow.addColorStop(0.55, 'rgba(249, 115, 22, 0.42)');
+    // Resplandor solar intenso + lenguas de fuego girando alrededor del Fénix!
+    const pGlow = ctx.createRadialGradient(0, 0, 5, 0, 0, 34);
+    pGlow.addColorStop(0, 'rgba(254, 240, 138, 0.85)');
+    pGlow.addColorStop(0.5, 'rgba(249, 115, 22, 0.55)');
     pGlow.addColorStop(1, 'rgba(220, 38, 38, 0)');
     ctx.fillStyle = pGlow;
     ctx.beginPath();
-    ctx.arc(0, 0, 26, 0, Math.PI * 2);
+    ctx.arc(0, 0, 34, 0, Math.PI * 2);
     ctx.fill();
+
+    // 8 lenguas de fuego danzando alrededor de todo el cuerpo del Fénix!
+    for (let f = 0; f < 8; f++) {
+      const ang = now * 11 + (f * Math.PI * 2) / 8;
+      const dist = 16 + Math.sin(now * 22 + f * 1.7) * 4;
+      const fx = Math.cos(ang) * dist;
+      const fy = Math.sin(ang) * (dist * 0.78);
+      ctx.fillStyle = f % 2 === 0 ? '#f97316' : '#fde047';
+      ctx.beginPath();
+      ctx.moveTo(fx, fy - 4.5);
+      ctx.quadraticCurveTo(fx - 7, fy, fx - 11, fy + 2);
+      ctx.quadraticCurveTo(fx - 3, fy + 4.5, fx + 3, fy);
+      ctx.closePath();
+      ctx.fill();
+    }
 
     // 1. Tres largas plumas de cola flameantes ondulando atrás
     for (let c = -1; c <= 1; c++) {
