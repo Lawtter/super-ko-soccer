@@ -1016,43 +1016,175 @@ export function drawBall(
     return;
   }
 
-  // --- TIRO RINOCERONTE (cabeza gris acorazada + gran cuerno embistiendo con polvo!) ---
+  // --- TIRO RINOCERONTE (RINOCERONTE COMPLETO GRANDE GALOPANDO CON ARMADURA, 4 PATAS ANIMADAS, 2 CUERNOS Y VAPOR!) ---
   if (ball.superType === 'rhino') {
     const dir = (ball.vx ?? 1) >= 0 ? 1 : -1;
     const now = performance.now() / 1000;
-    const bob = Math.abs(Math.sin(now * 22)) * 2.5;
-    // Nube de polvo detrás
-    for (let i = 0; i < 3; i++) {
-      ctx.fillStyle = `rgba(226, 232, 240, ${(0.55 - i * 0.14).toFixed(2)})`;
+    const charging = Math.abs(ball.vx ?? 200) > 150;
+    const gallop = now * (charging ? 22 : 12);
+    const bob = Math.abs(Math.sin(gallop)) * 3.2;
+    const drawY = by - bz;
+
+    // Nubes grandes de polvo levantadas por las pezuñas al galopar
+    for (let i = 0; i < 5; i++) {
+      const phase = (now * (charging ? 5 : 3) + i * 0.2) % 1;
+      const dx = bx - dir * (16 + phase * 28);
+      const dy = by + 4 - phase * 10 + Math.sin(i * 2) * 3;
+      ctx.fillStyle = `rgba(226, 232, 240, ${(0.6 * (1 - phase)).toFixed(2)})`;
       ctx.beginPath();
-      ctx.arc(bx - dir * (11 + i * 6), by - 2 - i, 4 + i * 1.4, 0, Math.PI * 2);
+      ctx.arc(dx, dy, 3.5 + phase * 5.5, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.save();
-    ctx.translate(bx, by - bz - bob);
-    if (dir < 0) ctx.scale(-1, 1);
-    // Cuerpo/cabeza acorazada
-    ctx.fillStyle = '#334155';
-    ctx.fillRect(-13, -10, 22, 13);
-    ctx.fillStyle = '#64748b';
-    ctx.fillRect(-11, -9, 19, 10);
-    // Oreja
-    ctx.fillStyle = '#475569';
-    ctx.fillRect(-7, -13, 4, 4);
-    // Ojo furioso rojo
-    ctx.fillStyle = '#ef4444';
-    ctx.fillRect(3, -7, 3, 2);
-    // ¡Gran cuerno frontal brillante!
-    ctx.fillStyle = '#f8fafc';
+
+    // Sombra grande en el césped
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
     ctx.beginPath();
-    ctx.moveTo(8, -2);
-    ctx.lineTo(17, -12);
-    ctx.lineTo(13, 2);
+    ctx.ellipse(bx, by + 5, 22, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.save();
+    ctx.translate(bx, drawY - 8 - bob);
+    if (dir < 0) ctx.scale(-1, 1);
+
+    // 1. Patas traseras y delanteras del lado lejano (sombreadas, galopando!)
+    const strideA = Math.sin(gallop) * 6;
+    const strideB = Math.sin(gallop + Math.PI) * 6;
+    ctx.fillStyle = '#334155';
+    ctx.strokeStyle = '#090d16';
+    ctx.lineWidth = 1.3;
+    // Pata trasera lejana
+    ctx.beginPath();
+    ctx.roundRect(-17 + strideB * 0.7, 3, 6, 11, 2);
+    ctx.fill();
+    ctx.stroke();
+    // Pata delantera lejana
+    ctx.beginPath();
+    ctx.roundRect(4 + strideA * 0.7, 3, 6, 11, 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // 2. Cola trasera con mechón moviéndose
+    ctx.strokeStyle = '#475569';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-20, -2);
+    ctx.quadraticCurveTo(-26, -1 + Math.sin(gallop) * 2, -28, 4);
+    ctx.stroke();
+
+    // 3. Cuerpo grande acorazado con sombreado 3D metálico-gris + pliegues de armadura!
+    const bodyGrad = ctx.createLinearGradient(0, -13, 0, 8);
+    bodyGrad.addColorStop(0, '#94a3b8');
+    bodyGrad.addColorStop(0.45, '#64748b');
+    bodyGrad.addColorStop(1, '#334155');
+    ctx.fillStyle = bodyGrad;
+    ctx.strokeStyle = '#090d16';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.ellipse(-5, -2, 16, 10.5, -0.06, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Placas / pliegues característicos de la piel de rinoceronte
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.arc(-11, -2, 9, -Math.PI * 0.42, Math.PI * 0.42);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(2, -2, 9.5, -Math.PI * 0.45, Math.PI * 0.45);
+    ctx.stroke();
+
+    // 4. Patas cercanas (más claras, con pezuñas oscuras galopando fuerte!)
+    ctx.fillStyle = '#64748b';
+    ctx.strokeStyle = '#090d16';
+    ctx.lineWidth = 1.4;
+    // Pata trasera cercana
+    ctx.beginPath();
+    ctx.roundRect(-14 + strideA, 3, 6.5, 11.5, 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(-14 + strideA, 12.5, 6.5, 2.5);
+    // Pata delantera cercana
+    ctx.fillStyle = '#64748b';
+    ctx.beginPath();
+    ctx.roundRect(6 + strideB, 3, 6.5, 11.5, 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(6 + strideB, 12.5, 6.5, 2.5);
+
+    // 5. Cabeza poderosa agachada embistiendo
+    const headGrad = ctx.createLinearGradient(8, -12, 22, 6);
+    headGrad.addColorStop(0, '#94a3b8');
+    headGrad.addColorStop(0.6, '#64748b');
+    headGrad.addColorStop(1, '#334155');
+    ctx.fillStyle = headGrad;
+    ctx.strokeStyle = '#090d16';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(6, -10);
+    ctx.quadraticCurveTo(16, -11, 23, -3);
+    ctx.lineTo(24, 3);
+    ctx.quadraticCurveTo(17, 7, 8, 5);
     ctx.closePath();
     ctx.fill();
-    ctx.strokeStyle = '#0f172a';
-    ctx.lineWidth = 1;
     ctx.stroke();
+
+    // Orejas puntiagudas atrás de la cabeza
+    ctx.fillStyle = '#475569';
+    ctx.beginPath();
+    ctx.moveTo(7, -9);
+    ctx.lineTo(5, -16);
+    ctx.lineTo(11, -11);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Ojo furioso rojo brillante + ceja enojada
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(13, -6, 3.5, 2.5);
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(15, -5.5, 1.2, 1.2);
+    ctx.strokeStyle = '#090d16';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(12, -7.5);
+    ctx.lineTo(17.5, -5.5);
+    ctx.stroke();
+
+    // 6. ¡DOS CUERNOS CURVOS REALISTAS DE MARFIL (cuerno pequeño atrás + GRAN CUERNO frontal)!
+    // Cuerno secundario pequeño
+    ctx.fillStyle = '#e2e8f0';
+    ctx.strokeStyle = '#090d16';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(16, -5);
+    ctx.quadraticCurveTo(19, -11, 21, -10);
+    ctx.lineTo(19, -4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // GRAN CUERNO FRONTAL curvo (con brillo dorado si ya entró en turbo!)
+    ctx.fillStyle = charging ? '#fef9c3' : '#f8fafc';
+    ctx.strokeStyle = '#090d16';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(20, -2);
+    ctx.quadraticCurveTo(28, -9, 32, -16);
+    ctx.quadraticCurveTo(29, -3, 24, 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Bufido de vapor blanco saliendo de la nariz!
+    const steam = (now * 4) % 1;
+    ctx.fillStyle = `rgba(255, 255, 255, ${(0.75 * (1 - steam)).toFixed(2)})`;
+    ctx.beginPath();
+    ctx.arc(24 + steam * 9, 1 - steam * 6, 2 + steam * 3.5, 0, Math.PI * 2);
+    ctx.fill();
+
     ctx.restore();
     return;
   }
