@@ -5,7 +5,6 @@ import {
   drawDiscoStageLights,
   drawHeartShape,
   drawMeteorCraters,
-  drawSharkBall,
   drawSharkWaterWake,
   type MeteorCrater,
 } from './sprites/PitchRenderer';
@@ -1199,12 +1198,9 @@ function render(): void {
   }
 
   if (ball.active) {
-    if (useHdStyle) {
-      drawHdSuperBall();
-    } else {
-      ctx.imageSmoothingEnabled = false;
-      draw8BitSuperBall();
-    }
+    // ¡Los Súper Tiros SIEMPRE se ven en 2D HD bien animados (solo el skin del jugador cambia entre 8-bit y 2D HD)!
+    ctx.imageSmoothingEnabled = true;
+    drawHdSuperBall();
   }
 
   if (explosionTimer > 0) {
@@ -1790,24 +1786,6 @@ function drawHdSuperBall(): void {
   ctx.arc(bx, drawY, r, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
-}
-
-function draw8BitSuperBall(): void {
-  const bx = Math.round(ball.x);
-  const by = Math.round(ball.y);
-  const bz = Math.round(ball.z);
-  if (currentShot === 'shark') {
-    drawSharkBall(ctx, bx, by, bz, 1);
-    return;
-  }
-  const size = currentShot === 'bowling' ? 14 : 9;
-  const half = Math.floor(size / 2);
-  ctx.fillStyle = '#0f172a';
-  ctx.fillRect(bx - half - 1, by - bz - half - 1, size + 2, size + 2);
-  ctx.fillStyle = SHOTS.find((s) => s.id === currentShot)!.color;
-  ctx.fillRect(bx - half, by - bz - half, size, size);
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(bx - 2, by - bz - 2, 4, 4);
 }
 
 // Botones de Súper Tiros
