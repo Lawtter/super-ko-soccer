@@ -461,9 +461,6 @@ export class GameEngine {
       this.superFlashTimer[team] = 0.35;
     }
     if (prev < GAME_CONFIG.SUPER_MAX && this.superCharge[team] >= GAME_CONFIG.SUPER_MAX) {
-      if (team === 0) {
-        this.showBanner('★ ¡SÚPER TIRO LISTO!', 'REMATA O HAZ CHILENA', 1.1, '#fde047');
-      }
       audio.confirm();
     }
   }
@@ -742,6 +739,7 @@ export class GameEngine {
       this.shakeTimer = Math.max(this.shakeTimer, 0.32);
       audio.thunder();
 
+      let hitSomeone = false;
       for (const p of this.players) {
         // Los arqueros están aislados; los jugadores que saltaron al aire (z > 4) se salvan!
         if (p.isKeeper || p.z > 4) continue;
@@ -756,7 +754,11 @@ export class GameEngine {
             this.ball.ownerId = null;
             this.ball.vz = 75;
           }
+          hitSomeone = true;
         }
+      }
+      if (hitSomeone) {
+        this.showBanner('⚡ ¡ELECTROCUTADOS!', 'INMOVILIZADOS 3 SEGUNDOS', 1.15, '#fde047');
       }
     } else if (this.stormLightning.phase === 'strike' && this.stormLightning.timer <= 0) {
       this.stormLightning = null;
@@ -961,17 +963,11 @@ export class GameEngine {
             cap.state = 'header';
             cap.stateTimer = 0.42;
             cap.vx = this.getAttackDir(0) * (cap.speed * 1.5);
-            if (!useSuper) {
-              this.showBanner('¡CABEZAZO!', '', 0.8, '#38bdf8');
-            }
           } else {
             // ¡CHILENA!
             this.shootBall(cap, input.dx, input.dy, useSuper, true);
             cap.state = 'bicycle';
             cap.stateTimer = 0.42;
-            if (!useSuper) {
-              this.showBanner('¡CHILENA!', '', 0.8, '#fde047');
-            }
           }
           return;
         }
@@ -1048,9 +1044,6 @@ export class GameEngine {
           this.shootBall(cap, input.dx, input.dy, useSuper, this.ball.z > 6);
           cap.state = 'volley';
           cap.stateTimer = 0.36;
-          if (!useSuper) {
-            this.showBanner('¡REMATE DE VOLEA!', '', 0.7, '#fde047');
-          }
           return;
         }
         if (input.aJustPressed) {
@@ -2571,13 +2564,6 @@ export class GameEngine {
               if (p.hp <= 30 || isSecondMarkedHit) {
                 p.vz = 215;
                 this.damagePlayer(p, p.maxHp, this.ball.vx, this.ball.vy, this.ball.lastTouchTeam);
-                const shotLabel = this.ball.superType === 'portal' ? '🌀 ¡PORTAL IMPARABLE!' : '☄️ ¡METEORITO IMPARABLE!';
-                this.showBanner(
-                  isSecondMarkedHit ? shotLabel : '¡ARQUERO VOLANDO!',
-                  isSecondMarkedHit ? '¡ESTABA MARCADO: CON ARQUERO Y TODO!' : '¡ENTRA CON TODO!',
-                  1.0,
-                  '#fde047'
-                );
                 continue; // el balón NO se frena -> gol!
               }
               // Si fue el 1er Meteorito o Portal desde el último gol/tiempo, queda CON LA MANCHA/MARCA (el próximo entra!)
@@ -2595,12 +2581,6 @@ export class GameEngine {
               this.ball.vy = (Math.random() - 0.5) * 90;
               this.ball.vz = 95;
               this.ball.pickupCooldown = 0.28;
-              this.showBanner(
-                isMarkableShot ? '¡ATAJADÓN! ARQUERO MARCADO' : '¡ATAJADÓN! ARQUERO KO',
-                isMarkableShot ? '¡EL PRÓXIMO METEORITO/PORTAL ENTRA!' : '¡REMATA EL REBOTE!',
-                1.05,
-                '#f97316'
-              );
               break;
             }
 
@@ -2671,7 +2651,6 @@ export class GameEngine {
               this.ball.vx *= -0.3;
               this.ball.vy *= 0.4;
               this.ball.vz = 85;
-              this.showBanner('¡SÚPER TIRO DETENIDO!', '3 DEFENSAS LO FRENARON', 0.85, '#38bdf8');
               break;
             }
             this.ball.vx *= 0.9;
@@ -2682,9 +2661,6 @@ export class GameEngine {
           if (p.state === 'hurricane') {
             const useSuper = this.canUseSuperShot(p);
             this.shootBall(p, p.facing, 0, useSuper, true);
-            if (!useSuper) {
-              this.showBanner('¡REMATE BATIDORA!', '', 0.75, '#f97316');
-            }
             break;
           }
           // ¡Si el jugador saltó a buscar un balón alto -> CABEZAZO automático al contacto aéreo!
@@ -2695,9 +2671,6 @@ export class GameEngine {
             p.state = 'header';
             p.stateTimer = 0.42;
             p.vx = atkDir * (p.speed * 1.45);
-            if (!useSuper) {
-              this.showBanner('¡CABEZAZO!', '', 0.8, '#38bdf8');
-            }
             break;
           }
 
