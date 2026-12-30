@@ -831,9 +831,9 @@ function update(dt: number): void {
           }
         }
         if (ball.x >= 322) {
-          blackholeAbsorb = 0.95;
+          blackholeAbsorb = 2.95;
           blackholeAbsorbPos = { x: ball.x, y: ball.y };
-          shake = 0.4;
+          shake = 0.55;
           audio.superShot();
         }
       }
@@ -1692,12 +1692,12 @@ function drawHdSuperBall(): void {
 
   if (currentShot === 'blackhole') {
     const absorbing = blackholeAbsorb > 0;
-    const absorbProg = absorbing ? 1 - blackholeAbsorb / 0.95 : 0; // 0 -> 1
-    // Durante la absorción: crece GIGANTE hasta 72px succionando toda el área, luego implosiona a 0!
+    const absorbProg = absorbing ? 1 - blackholeAbsorb / 2.95 : 0; // 0 -> 1 en ~3s!
+    // Durante la absorción: crece GIGANTE hasta 72px succionando toda el área ~2.3s, luego implosiona a 0!
     const outerR = absorbing
-      ? absorbProg < 0.68
-        ? 18 + (absorbProg / 0.68) * 54
-        : Math.max(2, 72 * (1 - (absorbProg - 0.68) / 0.32))
+      ? absorbProg < 0.78
+        ? 18 + (absorbProg / 0.78) * 54
+        : Math.max(2, 72 * (1 - (absorbProg - 0.78) / 0.22))
       : 18;
 
     const bhGrad = ctx.createRadialGradient(bx, drawY, 2, bx, drawY, outerR);
