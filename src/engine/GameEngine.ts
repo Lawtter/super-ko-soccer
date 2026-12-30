@@ -2939,6 +2939,12 @@ export class GameEngine {
                   : this.ball.superType === 'shark' || this.ball.superType === 'meteor'
                     ? 215
                     : 175;
+              // Si es Tiro Bomba TNT -> deja rastro de pólvora / piso quemado al estallar!
+              if (this.ball.superType === 'bomb') {
+                if (this.meteorCraters.length >= 4) this.meteorCraters.shift();
+                this.meteorCraters.push({ x: this.ball.x, y: this.ball.y, life: 5.5, maxLife: 5.5, kind: 'bomb' });
+                this.spawnImpact(this.ball.x, this.ball.y, 2, '#ef4444', '#fde047', 1.4, 'TNT!', 0.06);
+              }
               // Incluso si el Meteorito está subiendo vertical (vx=0, vy=0), los manda a volar lejos!
               const hasHoriz = Math.abs(this.ball.vx) + Math.abs(this.ball.vy) > 5;
               const hitDirX = hasHoriz ? this.ball.vx : (p.x - this.ball.x || this.ball.superBaseDirX);

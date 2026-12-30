@@ -698,6 +698,7 @@ function update(dt: number): void {
         bombExploded = true;
         explosionTimer = 0.55;
         shake = 0.45;
+        meteorCraters.push({ x: ball.x, y: ball.y, life: 5.5, maxLife: 5.5, kind: 'bomb' });
         spawnBurst(ball.x, ball.y, 10, '#f97316', 26);
         spawnBurst(ball.x, ball.y, 12, '#fde047', 16);
         audio.ko();
@@ -1521,24 +1522,6 @@ function drawHdSuperBall(): void {
     ctx.fillStyle = '#fde047';
     ctx.fillRect(4, -6, 3.5, 2.5);
     ctx.restore();
-    return;
-  }
-
-  if (currentShot === 'bomb' && !bombExploded) {
-    ctx.fillStyle = '#0f172a';
-    ctx.strokeStyle = '#475569';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.arc(bx, drawY, 8.5, 0, Math.PI * 2);
-    ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#94a3b8';
-    ctx.fillRect(bx - 2, drawY - 11, 4, 3);
-    ctx.strokeStyle = '#fde047';
-    ctx.beginPath();
-    ctx.moveTo(bx, drawY - 11); ctx.quadraticCurveTo(bx + 4, drawY - 16, bx + 7, drawY - 13);
-    ctx.stroke();
-    ctx.fillStyle = Math.floor(t * 25) % 2 === 0 ? '#fde047' : '#ef4444';
-    ctx.beginPath(); ctx.arc(bx + 7, drawY - 13, 3, 0, Math.PI * 2); ctx.fill();
     return;
   }
 

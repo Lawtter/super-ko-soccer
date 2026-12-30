@@ -41,6 +41,7 @@ export interface MeteorCrater {
   y: number;
   life: number;
   maxLife: number;
+  kind?: 'meteor' | 'bomb';
 }
 
 export interface TornadoRenderState {
@@ -1723,6 +1724,52 @@ export function drawMeteorCraters(
 
     ctx.save();
     ctx.globalAlpha = fade;
+
+    if (cr.kind === 'bomb') {
+      // ¡Piso quemado con hollín y rastros de pólvora negra tras explosión del Tiro Bomba TNT!
+      if (elapsed < 0.35) {
+        const waveT = elapsed / 0.35;
+        ctx.strokeStyle = `rgba(251, 146, 60, ${(1 - waveT).toFixed(2)})`;
+        ctx.lineWidth = 3 * (1 - waveT) + 0.8;
+        ctx.beginPath();
+        ctx.ellipse(sx, sy, 12 + waveT * 42, (12 + waveT * 42) * 0.62, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      const br = 24 * (0.6 + pop * 0.4);
+      const scorchGrad = ctx.createRadialGradient(sx, sy, 2, sx, sy, br * 1.25);
+      scorchGrad.addColorStop(0, 'rgba(9, 9, 11, 0.88)');
+      scorchGrad.addColorStop(0.55, 'rgba(24, 24, 27, 0.72)');
+      scorchGrad.addColorStop(1, 'rgba(24, 24, 27, 0)');
+      ctx.fillStyle = scorchGrad;
+      ctx.beginPath();
+      ctx.ellipse(sx, sy, br * 1.3, br * 0.78, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rayos de hollín / pólvora salpicados alrededor
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.75)';
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2 + 0.2;
+        ctx.beginPath();
+        ctx.moveTo(sx + Math.cos(a) * br * 0.4, sy + Math.sin(a) * br * 0.25);
+        ctx.lineTo(sx + Math.cos(a) * br * 1.35, sy + Math.sin(a) * br * 0.82);
+        ctx.stroke();
+      }
+
+      // Granitos de pólvora y brasitas apagándose en el piso quemado
+      for (let k = 0; k < 14; k++) {
+        const a = k * 2.399;
+        const d = br * (0.25 + ((k * 37) % 100) / 100);
+        const px = sx + Math.cos(a) * d;
+        const py = sy + Math.sin(a) * d * 0.62;
+        const ember = elapsed < 1.8 && k % 4 === 0;
+        ctx.fillStyle = ember ? '#f97316' : '#090d16';
+        ctx.fillRect(px, py, ember ? 2.2 : 1.8, ember ? 2.2 : 1.8);
+      }
+
+      ctx.restore();
+      continue;
+    }
 
     // 1. Onda expansiva de choque al instante del impacto (primeros 0.4s)
     if (elapsed < 0.4) {
