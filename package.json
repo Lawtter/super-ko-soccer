@@ -10,7 +10,9 @@
     "preview": "vite preview --host"
   },
   "devDependencies": {
+    "@types/ws": "^8.18.2",
     "typescript": "^5.7.2",
-    "vite": "^6.0.6"
+    "vite": "^6.0.6",
+    "ws": "^8.23.4"
   }
 }

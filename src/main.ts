@@ -19,6 +19,9 @@ import {
 import { drawLayeredPlayer } from './sprites/LayeredPlayer';
 import { drawHud } from './ui/HudRenderer';
 import { ShopModal } from './ui/ShopModal';
+import { LanClient, type NetMatchSnapshot } from './net/LanClient';
+import { LanLobbyModal } from './ui/LanLobbyModal';
+import { type InputSnapshot } from './engine/InputManager';
 import { playerProfile, type MatchRewardBreakdown } from './state/PlayerProfile';
 import {
   CUP_ROUND_NAMES,
@@ -31,7 +34,7 @@ import {
   type SelectScreenState,
 } from './ui/MenuScreens';
 
-type AppScreen = 'title' | 'select' | 'bracket' | 'match';
+type AppScreen = 'title' | 'select' | 'bracket' | 'match' | 'wifi-guest';
 
 const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
 const ctx = canvas.getContext('2d')!;
@@ -55,6 +58,111 @@ let lastReward: MatchRewardBreakdown | null = null;
 let rewardGrantedForMatch = false;
 let fulltimeElapsed = 0;
 
+// --- MULTIJUGADOR WI-FI LOCAL 1 vs 1 ---
+let remoteP2Input: InputSnapshot = {
+  dx: 0,
+  dy: 0,
+  aHeld: false,
+  bHeld: false,
+  aJustPressed: false,
+  bJustPressed: false,
+  abJustPressed: false,
+  jumpJustPressed: false,
+  startJustPressed: false,
+  leftJustPressed: false,
+  rightJustPressed: false,
+  upJustPressed: false,
+  downJustPressed: false,
+};
+let guestSnapshot: NetMatchSnapshot | null = null;
+let netSendTimer = 0;
+
+const lanClient = new LanClient({
+  onRooms: (rooms) => lanLobby.setRooms(rooms),
+  onStatusChange: () => lanLobby.refresh(),
+  onRoomCreated: (code) => {
+    lanLobby.setStatus(`Sala ${code} creada. ¡Comparte el código o entra desde el otro celular!`, 'ok');
+    lanLobby.refresh();
+  },
+  onGuestJoined: (guestName) => {
+    audio.confirm();
+    lanLobby.setStatus(`¡${guestName} se unió a tu sala! Pulsa INICIAR PARTIDO.`, 'ok');
+    lanLobby.refresh();
+  },
+  onJoinedRoom: (info) => {
+    audio.confirm();
+    lanLobby.setStatus(`Conectado a la sala ${info.code} de ${info.hostName}`, 'ok');
+    lanLobby.refresh();
+  },
+  onStartMatch: (info) => {
+    audio.whistle();
+    selectState.userTeamIdx = info.team0Index;
+    selectState.cpuTeamIdx = info.team1Index;
+    selectState.pitchIdx = info.pitchIndex;
+    guestSnapshot = null;
+    lanLobby.close();
+    screen = 'wifi-guest';
+  },
+  onRemoteInput: (inp) => {
+    // Acumular pulsaciones rápidas (edges) para que ningún toque de botón de J2 se pierda entre frames
+    remoteP2Input = {
+      ...inp,
+      aJustPressed: remoteP2Input.aJustPressed || inp.aJustPressed,
+      bJustPressed: remoteP2Input.bJustPressed || inp.bJustPressed,
+      abJustPressed: remoteP2Input.abJustPressed || inp.abJustPressed,
+      jumpJustPressed: remoteP2Input.jumpJustPressed || inp.jumpJustPressed,
+      startJustPressed: remoteP2Input.startJustPressed || inp.startJustPressed,
+    };
+  },
+  onSnapshot: (snap) => {
+    guestSnapshot = snap;
+  },
+  onPeerLeft: (reason) => {
+    lanLobby.setStatus(reason, 'warn');
+    if (screen === 'wifi-guest') {
+      guestSnapshot = null;
+      screen = 'select';
+      lanLobby.open();
+    } else if (engine && engine.p2Controlled) {
+      engine.p2Controlled = false;
+    }
+    lanLobby.refresh();
+  },
+  onError: (msg) => lanLobby.setStatus(msg, 'warn'),
+});
+
+const lanLobby = new LanLobbyModal(lanClient, {
+  onHostStartMatch: (team0Index, team1Index, pitchIndex) => {
+    audio.confirm();
+    selectState.mode = 'quick';
+    selectState.userTeamIdx = team0Index;
+    selectState.cpuTeamIdx = team1Index;
+    selectState.pitchIdx = pitchIndex;
+    cupProgress = null;
+    rewardGrantedForMatch = false;
+    lastReward = null;
+    fulltimeElapsed = 0;
+    engine = new GameEngine(
+      TEAMS[team0Index],
+      TEAMS[team1Index],
+      'balanced',
+      PITCHES[pitchIndex].id,
+      'normal',
+      selectState.division
+    );
+    engine.p2Controlled = true;
+    screen = 'match';
+  },
+  onLeaveMatch: () => {
+    if (screen === 'wifi-guest') {
+      guestSnapshot = null;
+      screen = 'select';
+    } else if (engine && engine.p2Controlled) {
+      engine.p2Controlled = false;
+    }
+  },
+});
+
 const selectState: SelectScreenState = {
   mode: 'quick',
   division: playerProfile.data.avatar.gender,
@@ -70,14 +178,28 @@ const selectState: SelectScreenState = {
 const homeBtn = document.getElementById('btn-home') as HTMLButtonElement | null;
 homeBtn?.addEventListener('click', () => {
   if (shopModal.openState) shopModal.close();
+  if (lanLobby.isOpen) lanLobby.close();
   audio.blip();
-  if (screen === 'match') {
+  if (screen === 'wifi-guest') {
+    lanClient.leaveRoom();
+    guestSnapshot = null;
+    screen = 'select';
+  } else if (screen === 'match') {
+    if (engine?.p2Controlled) lanClient.leaveRoom();
     engine = null;
     cupProgress = null;
     screen = 'select';
   } else {
     screen = 'title';
   }
+});
+
+const wifiBtn = document.getElementById('btn-wifi') as HTMLButtonElement | null;
+wifiBtn?.addEventListener('click', () => {
+  if (shopModal.openState) shopModal.close();
+  audio.unlock();
+  audio.blip();
+  lanLobby.open();
 });
 
 const shopBtn = document.getElementById('btn-shop') as HTMLButtonElement | null;
@@ -371,6 +493,17 @@ function update(dt: number): void {
     return;
   }
 
+  if (screen === 'wifi-guest') {
+    netSendTimer += dt;
+    const hasEdge =
+      inp.aJustPressed || inp.bJustPressed || inp.abJustPressed || inp.jumpJustPressed;
+    if (hasEdge || netSendTimer >= 0.025) {
+      netSendTimer = 0;
+      lanClient.sendInput(inp);
+    }
+    return;
+  }
+
   if (screen === 'match' && engine) {
     if (engine.phase === 'paused') {
       if (inp.startJustPressed || inp.aJustPressed) {
@@ -436,7 +569,25 @@ function update(dt: number): void {
       return;
     }
 
-    engine.update(dt, inp);
+    if (engine.p2Controlled) {
+      engine.update(dt, inp, remoteP2Input);
+      // Limpiar pulsaciones ya consumidas por el motor
+      remoteP2Input.aJustPressed = false;
+      remoteP2Input.bJustPressed = false;
+      remoteP2Input.abJustPressed = false;
+      remoteP2Input.jumpJustPressed = false;
+      remoteP2Input.startJustPressed = false;
+
+      netSendTimer += dt;
+      if (netSendTimer >= 0.033) {
+        netSendTimer = 0;
+        lanClient.sendSnapshot(
+          engine.exportNetSnapshot(selectState.userTeamIdx, selectState.cpuTeamIdx, selectState.pitchIdx)
+        );
+      }
+    } else {
+      engine.update(dt, inp);
+    }
   }
 }
 
@@ -496,7 +647,15 @@ function render(): void {
     type DrawItem = { y: number; draw: () => void };
     const items: DrawItem[] = activeEngine.players.map((p) => ({
       y: p.y,
-      draw: () => drawLayeredPlayer(ctx, p, camX, camY),
+      draw: () =>
+        drawLayeredPlayer(
+          ctx,
+          activeEngine.p2Controlled && p.teamIndex === 1 && p.isCaptain
+            ? { ...p, isP2Captain: true }
+            : p,
+          camX,
+          camY
+        ),
     }));
     items.push({
       y: activeEngine.ball.y + 0.5,
@@ -545,6 +704,97 @@ function render(): void {
         cupProgress,
         fulltimeElapsed
       );
+    }
+  }
+
+  if (screen === 'wifi-guest') {
+    if (!guestSnapshot) {
+      ctx.fillStyle = '#06090d';
+      ctx.fillRect(0, 0, GAME_CONFIG.CANVAS_W, GAME_CONFIG.CANVAS_H);
+      ctx.fillStyle = '#38bdf8';
+      ctx.font = 'bold 12px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('📡 SINCRONIZANDO PARTIDO WI-FI...', GAME_CONFIG.CANVAS_W / 2, GAME_CONFIG.CANVAS_H / 2);
+      ctx.textAlign = 'left';
+    } else {
+      const snap = guestSnapshot;
+      const pitchDef = PITCHES[snap.pitchIndex] ?? PITCHES[0];
+      const team0 = TEAMS[snap.team0Index] ?? TEAMS[0];
+      const team1 = TEAMS[snap.team1Index] ?? TEAMS[1];
+      const shakeX = snap.shakeTimer > 0 ? Math.round((Math.random() - 0.5) * 5) : 0;
+      const shakeY = snap.shakeTimer > 0 ? Math.round((Math.random() - 0.5) * 4) : 0;
+      const camX = snap.camX + shakeX;
+      const camY = snap.camY + shakeY;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, GAME_CONFIG.CANVAS_W, GAME_CONFIG.VIEW_H);
+      ctx.clip();
+
+      drawPitch(
+        ctx,
+        camX,
+        camY,
+        snap.netRippleLeft,
+        snap.netRippleRight,
+        pitchDef,
+        snap.activeRocks,
+        snap.activeSandPits,
+        snap.activePuddles,
+        snap.stormLightning
+      );
+      drawMeteorCraters(ctx, snap.meteorCraters, camX, camY);
+      drawSurfaceParticles(ctx, snap.surfaceParticles, camX, camY);
+
+      type DrawItem = { y: number; draw: () => void };
+      const items: DrawItem[] = snap.players.map((p) => ({
+        y: p.y,
+        draw: () =>
+          drawLayeredPlayer(
+            ctx,
+            p.teamIndex === 1 && p.isCaptain ? { ...p, isP2Captain: true } : p,
+            camX,
+            camY
+          ),
+      }));
+      items.push({
+        y: snap.ball.y + 0.5,
+        draw: () => drawBall(ctx, snap.ball, camX, camY),
+      });
+      if (snap.fieldTornado) {
+        const tor = snap.fieldTornado;
+        items.push({
+          y: tor.y + 1,
+          draw: () => drawFieldTornado(ctx, tor, camX, camY),
+        });
+      }
+      items.sort((a, b) => a.y - b.y);
+      for (const item of items) item.draw();
+
+      drawImpactEffects(ctx, snap.impactEffects, camX, camY);
+      if (pitchDef.id === 'storm') {
+        drawStormWeather(ctx, snap.activePuddles, snap.stormLightning, camX, camY);
+      }
+      if (snap.ball.superType === 'disco') {
+        drawDiscoStageLights(ctx, GAME_CONFIG.CANVAS_W, GAME_CONFIG.VIEW_H, appTime);
+      }
+      drawStadiumFloodlights(ctx, GAME_CONFIG.CANVAS_W, GAME_CONFIG.VIEW_H, pitchDef.id === 'storm');
+      ctx.restore();
+
+      // HUD sincronizado usando la misma función drawHud
+      drawHud(ctx, {
+        teams: [team0, team1],
+        score: snap.score,
+        half: snap.half,
+        clockSec: snap.clockSec,
+        isGoldenGoal: snap.isGoldenGoal,
+        superCharge: snap.superCharge,
+        superFlashTimer: snap.superFlashTimer,
+        players: snap.players,
+        ball: snap.ball,
+        banner: snap.banner ? { ...snap.banner, timer: 1 } : null,
+        cutIn: snap.cutIn,
+      } as unknown as GameEngine);
     }
   }
 

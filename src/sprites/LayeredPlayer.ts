@@ -29,6 +29,7 @@ export interface RenderablePlayer {
   animTime: number;
   isCaptain: boolean;
   isUserTeam: boolean;
+  isP2Captain?: boolean;
   isKeeper: boolean;
   hasBall: boolean;
   flashTimer: number;
@@ -158,47 +159,123 @@ export function drawLayeredPlayer(
     ctx.restore();
   }
 
-  // --- INDICADOR DE RESISTENCIA (3 segmentos) o RECUPERACIÓN KO ---
+  // --- INDICADOR DE RESISTENCIA PREMIUM (cápsula metálica con brillo y 3 celdas luminosas) o RECUPERACIÓN KO ---
   if (p.state === 'ko' && p.koTimer > 0) {
     const ratio = Math.max(0, Math.min(1, p.koTimer / Math.max(0.1, p.koMaxDuration)));
-    const barW = 16;
-    const bx = sx - 8;
-    const by = drawY - 19;
-    ctx.fillStyle = '#000000';
-    ctx.fillRect(bx - 1, by - 1, barW + 2, 4);
-    ctx.fillStyle = '#334155';
-    ctx.fillRect(bx, by, barW, 2);
-    ctx.fillStyle = '#f97316';
-    ctx.fillRect(bx, by, Math.round(barW * ratio), 2);
+    const barW = 20;
+    const barH = 4.5;
+    const bx = sx - barW / 2;
+    const by = drawY - 21;
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(bx - 1, by - 1, barW + 2, barH + 2, 3);
+    ctx.fillStyle = '#090d16';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(251, 146, 60, 0.75)';
+    ctx.lineWidth = 0.8;
+    ctx.stroke();
+
+    const fillW = Math.max(0, barW * ratio);
+    if (fillW > 0.5) {
+      const kGrad = ctx.createLinearGradient(bx, by, bx, by + barH);
+      kGrad.addColorStop(0, '#fde047');
+      kGrad.addColorStop(1, '#ea580c');
+      ctx.beginPath();
+      ctx.roundRect(bx, by, fillW, barH, 2);
+      ctx.fillStyle = kGrad;
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+      ctx.fillRect(bx + 1, by + 0.5, Math.max(0, fillW - 2), 1.2);
+    }
+    ctx.restore();
   } else if (p.hp < p.maxHp || p.hasBall || p.isKeeper || (p.isCaptain && p.isUserTeam)) {
     const ratio = Math.max(0, Math.min(1, p.hp / Math.max(1, p.maxHp)));
     const filled = ratio > 0.67 ? 3 : ratio > 0.34 ? 2 : ratio > 0 ? 1 : 0;
-    const segColor = filled === 3 ? '#22c55e' : filled === 2 ? '#facc15' : '#ef4444';
-    const bx = sx - 8;
-    const by = drawY - 31;
-    ctx.fillStyle = '#000000';
-    ctx.fillRect(bx - 1, by - 1, 17, 4);
+    const [colTop, colBot, glowCol] =
+      filled === 3
+        ? ['#86efac', '#16a34a', 'rgba(74, 222, 128, 0.55)']
+        : filled === 2
+          ? ['#fef08a', '#d97706', 'rgba(250, 204, 21, 0.55)']
+          : ['#fca5a5', '#dc2626', 'rgba(239, 68, 68, 0.7)'];
+
+    const barW = 22;
+    const barH = 5;
+    const bx = sx - barW / 2;
+    const by = drawY - 33;
+
+    ctx.save();
+    // Cápsula exterior oscura con bisel metálico sutil
+    ctx.beginPath();
+    ctx.roundRect(bx - 1.2, by - 1.2, barW + 2.4, barH + 2.4, 3);
+    ctx.fillStyle = '#090d16';
+    ctx.fill();
+    ctx.strokeStyle = filled === 1 ? 'rgba(248, 113, 113, 0.85)' : 'rgba(226, 232, 240, 0.58)';
+    ctx.lineWidth = 0.85;
+    ctx.stroke();
+
+    // Pista interior oscura
+    ctx.beginPath();
+    ctx.roundRect(bx, by, barW, barH, 2);
+    ctx.fillStyle = '#1e293b';
+    ctx.fill();
+
+    // 3 celdas redondeadas con degradado luminoso + reflejo superior de cristal
+    const segW = 6.4;
+    const segGap = 1.4;
     for (let i = 0; i < 3; i++) {
-      ctx.fillStyle = i < filled ? segColor : '#1e293b';
-      ctx.fillRect(bx + i * 5 + (i > 0 ? 1 : 0), by, 4, 2);
+      const sxSeg = bx + i * (segW + segGap);
+      if (i < filled) {
+        const sGrad = ctx.createLinearGradient(sxSeg, by, sxSeg, by + barH);
+        sGrad.addColorStop(0, colTop);
+        sGrad.addColorStop(1, colBot);
+        ctx.save();
+        ctx.shadowColor = glowCol;
+        ctx.shadowBlur = 3;
+        ctx.beginPath();
+        ctx.roundRect(sxSeg, by + 0.4, segW, barH - 0.8, 1.5);
+        ctx.fillStyle = sGrad;
+        ctx.fill();
+        ctx.restore();
+        // Brillo cristalino superior
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.48)';
+        ctx.fillRect(sxSeg + 0.8, by + 0.8, segW - 1.6, 1.2);
+      } else {
+        ctx.beginPath();
+        ctx.roundRect(sxSeg, by + 0.4, segW, barH - 0.8, 1.5);
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+        ctx.fill();
+      }
     }
+    ctx.restore();
   }
 
-  // Indicador de Capitán (flecha amarilla brillante sobre la barra) + ícono 🌀 si la BATIDORA está cargada!
-  if (p.isCaptain && p.isUserTeam && p.state !== 'ko') {
-    const bob = Math.round(Math.sin(p.animTime * 9) * 1.5);
-    const indY = drawY - 38 + bob;
-    ctx.fillStyle = '#000000';
-    ctx.fillRect(sx - 4, indY - 1, 9, 5);
-    ctx.fillStyle = '#fde047';
-    ctx.fillRect(sx - 3, indY, 7, 2);
-    ctx.fillRect(sx - 2, indY + 2, 5, 1);
-    ctx.fillRect(sx - 1, indY + 3, 3, 1);
+  // Indicador de Capitán (puntero dorado para J1 o azul cian para J2 en Wi-Fi 1v1) + ícono 🌀 si la BATIDORA está cargada!
+  const showPointer =
+    ((p.isCaptain && p.isUserTeam) || Boolean(p.isP2Captain)) && p.state !== 'ko';
+  if (showPointer) {
+    const isP2 = Boolean(p.isP2Captain) && !p.isUserTeam;
+    const bob = Math.sin(p.animTime * 9) * 1.6;
+    const indY = drawY - 41 + bob;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(sx, indY + 5.2);
+    ctx.lineTo(sx - 4.4, indY);
+    ctx.lineTo(sx + 4.4, indY);
+    ctx.closePath();
+    const triGrad = ctx.createLinearGradient(sx, indY, sx, indY + 5.2);
+    triGrad.addColorStop(0, isP2 ? '#a5f3fc' : '#fef08a');
+    triGrad.addColorStop(1, isP2 ? '#0284c7' : '#eab308');
+    ctx.fillStyle = triGrad;
+    ctx.fill();
+    ctx.strokeStyle = '#090d16';
+    ctx.lineWidth = 1.1;
+    ctx.stroke();
+    ctx.restore();
 
     if (p.hurricaneReady) {
       // Ícono espiral/remolino naranja-dorado girando junto al capitán avisando que la Batidora está LISTA!
-      const ix = sx + 10;
-      const iy = indY + 1;
+      const ix = sx + 11;
+      const iy = indY + 2;
       ctx.save();
       ctx.translate(ix, iy);
       ctx.rotate(p.animTime * 11);

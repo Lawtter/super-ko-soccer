@@ -29,6 +29,7 @@ import type {
   MeteorCrater,
   SurfaceParticle,
 } from '../sprites/PitchRenderer';
+import type { NetMatchSnapshot } from '../net/LanClient';
 import { playerProfile } from '../state/PlayerProfile';
 import type { RenderablePlayer } from '../sprites/LayeredPlayer';
 import { audio } from '../audio/RetroAudio';
@@ -130,7 +131,8 @@ export class GameEngine {
   public impactEffects: ImpactEffect[] = [];
   public meteorCraters: MeteorCrater[] = [];
   private hitStopTimer = 0;
-  private userDribbleHoldTime = 0;
+  private dribbleHoldTime: [number, number] = [0, 0];
+  public p2Controlled = false;
   private lightningCooldown = 8;
   public fieldTornado: FieldTornado | null = null;
   private tornadoSpawnTimer = 18;
@@ -554,7 +556,7 @@ export class GameEngine {
     this.banner = { text, subtext, timer: duration, color };
   }
 
-  public update(dt: number, input: InputSnapshot): void {
+  public update(dt: number, input: InputSnapshot, p2Input?: InputSnapshot): void {
     if (this.shakeTimer > 0) this.shakeTimer = Math.max(0, this.shakeTimer - dt);
     if (this.superFlashTimer[0] > 0) this.superFlashTimer[0] = Math.max(0, this.superFlashTimer[0] - dt);
     if (this.superFlashTimer[1] > 0) this.superFlashTimer[1] = Math.max(0, this.superFlashTimer[1] - dt);
@@ -657,7 +659,10 @@ export class GameEngine {
       return;
     }
 
-    this.handleUserInput(dt, input);
+    this.handleUserInput(dt, input, 0);
+    if (this.p2Controlled && p2Input) {
+      this.handleUserInput(dt, p2Input, 1);
+    }
     this.updateAI(dt);
     this.updatePlayers(dt);
     this.updateBall(dt);
@@ -943,8 +948,11 @@ export class GameEngine {
     }
   }
 
-  private handleUserInput(dt: number, input: InputSnapshot): void {
-    const cap = this.getUserCaptain();
+  private handleUserInput(dt: number, input: InputSnapshot, teamIndex: 0 | 1 = 0): void {
+    const cap =
+      teamIndex === 0
+        ? this.getUserCaptain()
+        : (this.players.find((p) => p.teamIndex === 1 && p.isCaptain) ?? this.getUserCaptain());
     const ballOwner = this.getBallOwner();
 
     // Si el capitán está incapacitado (KO, sin rayas, aturdido, congelado, agarrado, lanzado o recuperándose) NO puede hacer nada!
@@ -1010,11 +1018,11 @@ export class GameEngine {
       // Regateando con balón: ¡entre más tiempo lo lleves dominado, más rápido sube la carga del Súper Tiro!
       const spd = Math.hypot(cap.vx, cap.vy);
       if (cap.hasBall && spd > 20 && cap.z <= 0.1) {
-        this.userDribbleHoldTime += dt;
-        const escalate = 1 + Math.min(2.5, this.userDribbleHoldTime * 0.45); // 1x -> hasta 3.5x!
-        this.addSuperCharge(0, GAME_CONFIG.SUPER_GAIN_DRIBBLE_PER_SEC * escalate * dt);
+        this.dribbleHoldTime[teamIndex] += dt;
+        const escalate = 1 + Math.min(2.5, this.dribbleHoldTime[teamIndex] * 0.45); // 1x -> hasta 3.5x!
+        this.addSuperCharge(teamIndex, GAME_CONFIG.SUPER_GAIN_DRIBBLE_PER_SEC * escalate * dt);
       } else if (!cap.hasBall) {
-        this.userDribbleHoldTime = 0;
+        this.dribbleHoldTime[teamIndex] = 0;
       }
     }
 
@@ -1051,7 +1059,7 @@ export class GameEngine {
             this.shootBall(cap, input.dx, input.dy, useSuper, true);
             cap.state = 'header';
             cap.stateTimer = 0.42;
-            cap.vx = this.getAttackDir(0) * (cap.speed * 1.5);
+            cap.vx = this.getAttackDir(teamIndex) * (cap.speed * 1.5);
           } else {
             // ¡CHILENA!
             this.shootBall(cap, input.dx, input.dy, useSuper, true);
@@ -1100,7 +1108,7 @@ export class GameEngine {
     }
 
     // --- SI UN COMPAÑERO TIENE EL BALÓN -> ÓRDENES A / B / C ---
-    if (ballOwner && ballOwner.teamIndex === 0 && !ballOwner.isCaptain) {
+    if (ballOwner && ballOwner.teamIndex === teamIndex && !ballOwner.isCaptain) {
       if (input.aJustPressed) {
         this.passBallToTarget(ballOwner, cap, false);
         return;
@@ -1112,7 +1120,7 @@ export class GameEngine {
       }
       if (input.bJustPressed) {
         const useSuper = this.canUseSuperShot(ballOwner);
-        this.shootBall(ballOwner, this.getAttackDir(0), 0, useSuper, false);
+        this.shootBall(ballOwner, this.getAttackDir(teamIndex), 0, useSuper, false);
         return;
       }
     }
@@ -1595,6 +1603,7 @@ export class GameEngine {
 
     for (const p of this.players) {
       if (p.teamIndex === 0 && p.isCaptain) continue;
+      if (this.p2Controlled && p.teamIndex === 1 && p.isCaptain) continue;
       if (
         this.isIncapacitated(p) ||
         p.state === 'slide' ||
@@ -3250,6 +3259,78 @@ export class GameEngine {
     const lerp = Math.min(1, dt * 5.5);
     this.camX += (targetX - this.camX) * lerp;
     this.camY += (targetY - this.camY) * lerp;
+  }
+
+  /** Exporta una foto ligera del partido para sincronizar 1 vs 1 por Wi-Fi local (Host -> J2) */
+  public exportNetSnapshot(
+    team0Index: number,
+    team1Index: number,
+    pitchIndex: number
+  ): NetMatchSnapshot {
+    return {
+      camX: Math.round(this.camX * 10) / 10,
+      camY: Math.round(this.camY * 10) / 10,
+      shakeTimer: this.shakeTimer,
+      netRippleLeft: this.netRippleLeft,
+      netRippleRight: this.netRippleRight,
+      half: this.half,
+      clockSec: this.clockSec,
+      isGoldenGoal: this.isGoldenGoal,
+      phase: this.phase,
+      score: [this.score[0], this.score[1]],
+      superCharge: [this.superCharge[0], this.superCharge[1]],
+      superFlashTimer: [this.superFlashTimer[0], this.superFlashTimer[1]],
+      team0Index,
+      team1Index,
+      pitchIndex,
+      banner: this.banner
+        ? { text: this.banner.text, subtext: this.banner.subtext, color: this.banner.color }
+        : null,
+      cutIn: this.cutIn,
+      stormLightning: this.stormLightning,
+      fieldTornado: this.fieldTornado,
+      activeRocks: this.activeRocks,
+      activeSandPits: this.activeSandPits,
+      activePuddles: this.activePuddles,
+      ball: {
+        x: Math.round(this.ball.x * 10) / 10,
+        y: Math.round(this.ball.y * 10) / 10,
+        z: Math.round(this.ball.z * 10) / 10,
+        vx: Math.round(this.ball.vx),
+        vy: Math.round(this.ball.vy),
+        spin: this.ball.spin,
+        superType: this.ball.superType,
+        superTimer: this.ball.superTimer,
+        trail: this.ball.trail,
+      },
+      players: this.players.map((p) => ({
+        id: p.id,
+        teamIndex: p.teamIndex,
+        x: Math.round(p.x * 10) / 10,
+        y: Math.round(p.y * 10) / 10,
+        z: Math.round(p.z * 10) / 10,
+        facing: p.facing,
+        state: p.state,
+        animTime: Math.round(p.animTime * 100) / 100,
+        isCaptain: p.isCaptain,
+        isUserTeam: p.isUserTeam,
+        isKeeper: p.isKeeper,
+        hasBall: p.hasBall,
+        flashTimer: p.flashTimer,
+        hp: p.hp,
+        maxHp: p.maxHp,
+        koTimer: p.koTimer,
+        koMaxDuration: p.koMaxDuration,
+        frozenTimer: p.frozenTimer,
+        shockTimer: p.shockTimer,
+        keeperMarked: Boolean(p.keeperMarked),
+        hurricaneReady: p.hurricaneReady,
+        cosmetics: p.cosmetics,
+      })),
+      meteorCraters: this.meteorCraters,
+      impactEffects: this.impactEffects,
+      surfaceParticles: this.surfaceParticles,
+    };
   }
 }
 
