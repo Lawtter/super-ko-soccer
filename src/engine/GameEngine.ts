@@ -2081,19 +2081,14 @@ export class GameEngine {
           p.vy *= 0.76;
         }
         if (p.stateTimer <= 0) {
-          // Al terminar la Batidora: se queda 1 segundo agachado recuperando energía!
-          if (p.state === 'hurricane') {
-            p.state = 'recover';
-            p.stateTimer = 1.0;
-            p.vx *= 0.25;
-            p.vy *= 0.25;
-          } else if ((p.state === 'slide' || p.state === 'shoulder') && !p.tackleConnected) {
-            // Si falló la barrida o el agarrón sin tocar a nadie -> pierde 1 segundo recuperándose!
+          // Si falló la barrida o el agarrón sin tocar a nadie -> pierde 1 segundo recuperándose!
+          if ((p.state === 'slide' || p.state === 'shoulder') && !p.tackleConnected) {
             p.state = 'recover';
             p.stateTimer = 0.95;
             p.vx *= 0.25;
             p.vy *= 0.25;
           } else {
+            // La Batidora (al ser cargada por golpes/combo) te deja seguir jugando de inmediato!
             p.state = 'idle';
           }
         }
