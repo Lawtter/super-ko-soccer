@@ -197,21 +197,28 @@ export class GameEngine {
     return rocks;
   }
 
-  /** Genera baches de arena profunda aleatorios en la pista de Arena Playa */
+  /** Genera baches grandes de arena profunda que cubren ~70% de la cancha (igual que los charcos en Tormenta!) */
   private generateRandomSandPits(): SandPit[] {
     if (this.pitch.id !== 'sand') return [];
     const pits: SandPit[] = [];
-    const midX = GAME_CONFIG.WORLD_W / 2;
-    const midY = GAME_CONFIG.WORLD_H / 2;
-    const count = 4;
-    let attempts = 0;
-    while (pits.length < count && attempts < 120) {
-      attempts++;
-      const x = GAME_CONFIG.FIELD_LEFT + 110 + Math.random() * (GAME_CONFIG.FIELD_RIGHT - GAME_CONFIG.FIELD_LEFT - 220);
-      const y = GAME_CONFIG.FIELD_TOP + 30 + Math.random() * (GAME_CONFIG.FIELD_BOTTOM - GAME_CONFIG.FIELD_TOP - 60);
-      if (Math.hypot(x - midX, y - midY) < 55) continue;
-      if (pits.some((p) => Math.hypot(p.x - x, p.y - y) < 88)) continue;
-      pits.push({ x: Math.round(x), y: Math.round(y), r: 20 + Math.round(Math.random() * 4) });
+    const cols = 4;
+    const rows = 3;
+    const fieldW = GAME_CONFIG.FIELD_RIGHT - GAME_CONFIG.FIELD_LEFT;
+    const fieldH = GAME_CONFIG.FIELD_BOTTOM - GAME_CONFIG.FIELD_TOP;
+    // Dejamos 1 celda al azar más firme para variar las zonas de tierra firme (~30%) cada partido
+    const skipCell = Math.floor(Math.random() * (cols * rows));
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        if (r * cols + c === skipCell) continue;
+        const baseX = GAME_CONFIG.FIELD_LEFT + ((c + 0.5) / cols) * fieldW;
+        const baseY = GAME_CONFIG.FIELD_TOP + ((r + 0.5) / rows) * fieldH;
+        const jitterX = (Math.random() - 0.5) * 44;
+        const jitterY = (Math.random() - 0.5) * 26;
+        const x = clamp(Math.round(baseX + jitterX), GAME_CONFIG.FIELD_LEFT + 34, GAME_CONFIG.FIELD_RIGHT - 34);
+        const y = clamp(Math.round(baseY + jitterY), GAME_CONFIG.FIELD_TOP + 22, GAME_CONFIG.FIELD_BOTTOM - 22);
+        const radius = 56 + Math.round(Math.random() * 18); // r ~56..74 -> cubre ~70% de la cancha!
+        pits.push({ x, y, r: radius });
+      }
     }
     return pits;
   }
@@ -1882,11 +1889,11 @@ export class GameEngine {
         }
       }
 
-      // Integrar posición (si está en el suelo dentro de un bache de arena, NO puede salir caminando -> solo saltando!)
+      // Integrar posición (si está en el suelo dentro de un bache de arena, NO puede salir a tierra firme caminando -> solo saltando!)
       const prevPit = p.z <= 2 && !p.isKeeper ? this.getSandPitAt(p.x, p.y) : null;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
-      if (prevPit && p.z <= 2) {
+      if (prevPit && p.z <= 2 && this.getSandPitAt(p.x, p.y) === null) {
         const dx = p.x - prevPit.x;
         const dy = (p.y - prevPit.y) / 0.68;
         const d = Math.hypot(dx, dy);
