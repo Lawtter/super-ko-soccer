@@ -26,6 +26,7 @@ import type {
   BallRenderState,
   ImpactEffect,
   LightningRenderState,
+  MeteorCrater,
   SurfaceParticle,
 } from '../sprites/PitchRenderer';
 import { playerProfile } from '../state/PlayerProfile';
@@ -120,6 +121,7 @@ export class GameEngine {
   public stormLightning: LightningRenderState | null = null;
   public surfaceParticles: SurfaceParticle[] = [];
   public impactEffects: ImpactEffect[] = [];
+  public meteorCraters: MeteorCrater[] = [];
   private hitStopTimer = 0;
   private userDribbleHoldTime = 0;
   private lightningCooldown = 8;
@@ -679,6 +681,12 @@ export class GameEngine {
       this.impactEffects[i].life -= dt;
       if (this.impactEffects[i].life <= 0) {
         this.impactEffects.splice(i, 1);
+      }
+    }
+    for (let i = this.meteorCraters.length - 1; i >= 0; i--) {
+      this.meteorCraters[i].life -= dt;
+      if (this.meteorCraters[i].life <= 0) {
+        this.meteorCraters.splice(i, 1);
       }
     }
   }
@@ -1373,13 +1381,14 @@ export class GameEngine {
                 ? 75
                 : 55;
 
-      // ¡Tiro Meteorito con arco balístico exacto según la distancia al arco!
+      // ¡Tiro Meteorito de Colombia: sube LENTO majestuoso y arriba cae EN PICADA creando un cráter animado!
       if (superType === 'meteor') {
         const distToGoal = Math.hypot(goalX - shooter.x, goalY - shooter.y);
-        const flightTime = clamp(distToGoal / 215, 0.48, 1.3);
-        const effectiveG = GAME_CONFIG.GRAVITY * 1.45;
+        const flightTime = clamp(distToGoal / 185, 0.72, 1.55);
+        const gUp = GAME_CONFIG.GRAVITY * 0.65;
+        const gDown = GAME_CONFIG.GRAVITY * 2.35;
         speed = distToGoal / flightTime;
-        vz = 0.5 * effectiveG * flightTime + (10 - Math.max(2, shooter.z + 4)) / flightTime;
+        vz = (flightTime * Math.sqrt(gUp)) / (1 / Math.sqrt(gUp) + 1 / Math.sqrt(gDown));
       }
 
       this.releaseBall(shooter, dirX * speed, dirY * speed, vz, superType);
@@ -2494,8 +2503,12 @@ export class GameEngine {
         this.ball.vx = this.ball.superBaseDirX * 245 + perpX * zig * 0.42;
         this.ball.vy = this.ball.superBaseDirY * 245 + perpY * zig * 0.42;
       } else if (this.ball.superType === 'meteor') {
-        // Gravedad constante balística (1.45x total) para que el arco caiga exacto en el arco desde cualquier distancia!
-        this.ball.vz -= GAME_CONFIG.GRAVITY * 0.45 * dt;
+        // Sube LENTO (0.65x gravedad) y al coronar arriba cae EN PICADA rápida (2.35x gravedad)!
+        if (this.ball.vz > 0) {
+          this.ball.vz += GAME_CONFIG.GRAVITY * 0.35 * dt;
+        } else {
+          this.ball.vz -= GAME_CONFIG.GRAVITY * 1.35 * dt;
+        }
       } else if (this.ball.superType === 'bowling') {
         this.ball.z = Math.min(this.ball.z, 2);
         this.ball.vz = 0;
@@ -2652,6 +2665,24 @@ export class GameEngine {
       }
     } else {
       this.ball.z = 0;
+      // ¡Impacto del Tiro Meteorito contra la cancha -> CRÁTER ANIMADO con magma + explosión!
+      if (this.ball.superType === 'meteor' && this.ball.superTimer > 0.3 && Math.abs(this.ball.vz) > 45) {
+        if (this.meteorCraters.length >= 4) this.meteorCraters.shift();
+        this.meteorCraters.push({ x: this.ball.x, y: this.ball.y, life: 5.0, maxLife: 5.0 });
+        this.shakeTimer = Math.max(this.shakeTimer, 0.28);
+        this.spawnImpact(this.ball.x, this.ball.y, 2, '#f97316', '#fde047', 1.45, 'BOOM!', 0.065);
+        for (let e = 0; e < 12; e++) {
+          this.spawnSurfaceParticle(
+            this.ball.x,
+            this.ball.y,
+            e % 2 === 0 ? '#f97316' : '#fde047',
+            2.4,
+            95,
+            110
+          );
+        }
+        audio.ko();
+      }
       if (Math.abs(this.ball.vz) > 35) {
         this.ball.vz = -this.ball.vz * GAME_CONFIG.BALL_BOUNCE;
       } else {

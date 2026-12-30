@@ -36,6 +36,13 @@ export interface ImpactEffect {
   label?: string;
 }
 
+export interface MeteorCrater {
+  x: number;
+  y: number;
+  life: number;
+  maxLife: number;
+}
+
 export interface TornadoRenderState {
   x: number;
   y: number;
@@ -840,14 +847,78 @@ export function drawBall(
     return;
   }
 
-  // Diana roja en el piso cuando el Meteorito vuela alto
-  if (ball.superType === 'meteor' && bz > 18) {
-    const pulse = Math.floor(performance.now() / 80) % 2 === 0;
-    ctx.strokeStyle = pulse ? '#ef4444' : '#fde047';
-    ctx.lineWidth = 2;
+  // --- TIRO METEORITO (roca espacial en llamas con cola de fuego y diana pulsante en el suelo!) ---
+  if (ball.superType === 'meteor') {
+    const now = performance.now() / 1000;
+    const drawY = by - bz;
+    const pulse = Math.floor(now * 14) % 2 === 0;
+
+    // Diana roja-dorada pulsante en el suelo mientras vuela alto
+    if (bz > 8) {
+      const targetR = Math.max(8, 16 - bz * 0.08);
+      ctx.strokeStyle = pulse ? '#ef4444' : '#fde047';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(bx, by, targetR, targetR * 0.58, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.22)';
+      ctx.fill();
+    }
+
+    // Estela de fuego y humo ardiente
+    for (let i = 0; i < ball.trail.length; i++) {
+      const pt = ball.trail[i];
+      const a = (i + 1) / (ball.trail.length + 1);
+      ctx.fillStyle = i % 2 === 0 ? '#f97316' : '#fde047';
+      ctx.globalAlpha = a * 0.78;
+      ctx.beginPath();
+      ctx.arc(Math.round(pt.x - camX), Math.round(pt.y - camY - pt.z), 3 + a * 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Aura incandescente alrededor del meteorito
+    const mGrad = ctx.createRadialGradient(bx, drawY, 2, bx, drawY, 16);
+    mGrad.addColorStop(0, 'rgba(254, 240, 138, 0.92)');
+    mGrad.addColorStop(0.55, 'rgba(249, 115, 22, 0.65)');
+    mGrad.addColorStop(1, 'rgba(220, 38, 38, 0)');
+    ctx.fillStyle = mGrad;
     ctx.beginPath();
-    ctx.arc(bx, by, 13, 0, Math.PI * 2);
+    ctx.arc(bx, drawY, 16, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Roca meteórica irregular girando con grietas de lava
+    ctx.save();
+    ctx.translate(bx, drawY);
+    ctx.rotate(now * 9);
+    ctx.fillStyle = '#451a03';
+    ctx.strokeStyle = '#fb923c';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    for (let i = 0; i < 7; i++) {
+      const ang = (i / 7) * Math.PI * 2;
+      const rr = i % 2 === 0 ? 8.5 : 6.2;
+      const px = Math.cos(ang) * rr;
+      const py = Math.sin(ang) * rr;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
     ctx.stroke();
+
+    // Grietas de lava brillando dentro de la roca
+    ctx.strokeStyle = '#fef08a';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(-4, -2);
+    ctx.lineTo(1, 0);
+    ctx.lineTo(4, -3);
+    ctx.moveTo(1, 0);
+    ctx.lineTo(-1, 4);
+    ctx.stroke();
+    ctx.restore();
+    return;
   }
 
   // Estela de Súper Tiro
@@ -863,12 +934,7 @@ export function drawBall(
       }
       ctx.stroke();
     } else {
-      const trailColor =
-        ball.superType === 'meteor'
-          ? '#f97316'
-          : ball.superType === 'freeze'
-            ? '#67e8f9'
-            : '#ef4444';
+      const trailColor = ball.superType === 'freeze' ? '#67e8f9' : '#ef4444';
 
       for (let i = 0; i < ball.trail.length; i++) {
         const t = ball.trail[i];
@@ -896,13 +962,11 @@ export function drawBall(
     ctx.fillStyle = '#111111';
     ctx.fillRect(bx - half - 1, drawY - half - 1, size + 2, size + 2);
     ctx.fillStyle =
-      ball.superType === 'meteor'
-        ? '#fb923c'
-        : ball.superType === 'lightning'
-          ? '#fde047'
-          : ball.superType === 'freeze'
-            ? '#67e8f9'
-            : '#dc2626';
+      ball.superType === 'lightning'
+        ? '#fde047'
+        : ball.superType === 'freeze'
+          ? '#67e8f9'
+          : '#dc2626';
     ctx.fillRect(bx - half, drawY - half, size, size);
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(bx - 2, drawY - 2, 4, 4);
@@ -1221,6 +1285,79 @@ export function drawSurfaceParticles(
     ctx.fill();
   }
   ctx.restore();
+}
+
+/**
+ * Cráter animado de impacto del Tiro Meteorito de Colombia:
+ * grietas ardientes de lava que laten y se enfrían con humo y onda expansiva!
+ */
+export function drawMeteorCraters(
+  ctx: CanvasRenderingContext2D,
+  craters: MeteorCrater[],
+  camX: number,
+  camY: number
+): void {
+  if (craters.length === 0) return;
+  const now = performance.now() / 1000;
+  for (const cr of craters) {
+    const elapsed = cr.maxLife - cr.life;
+    const fade = Math.min(1, cr.life / 1.2);
+    const pop = Math.min(1, elapsed / 0.14);
+    const sx = cr.x - camX;
+    const sy = cr.y - camY;
+    const r = 20 * (0.55 + pop * 0.45);
+
+    ctx.save();
+    ctx.globalAlpha = fade;
+
+    // 1. Onda expansiva de choque al instante del impacto (primeros 0.4s)
+    if (elapsed < 0.4) {
+      const waveT = elapsed / 0.4;
+      ctx.strokeStyle = `rgba(254, 240, 138, ${(1 - waveT).toFixed(2)})`;
+      ctx.lineWidth = 2.4 * (1 - waveT) + 0.6;
+      ctx.beginPath();
+      ctx.ellipse(sx, sy, 10 + waveT * 36, (10 + waveT * 36) * 0.6, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // 2. Borde quemado de tierra levantada
+    ctx.fillStyle = '#291509';
+    ctx.beginPath();
+    ctx.ellipse(sx, sy, r * 1.15, r * 0.68, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 3. Hueco interior del cráter con magma caliente latiendo
+    const heat = Math.max(0, 1 - elapsed / 3.2);
+    const glow = 0.65 + Math.sin(now * 12) * 0.35;
+    ctx.fillStyle = '#1c0f08';
+    ctx.beginPath();
+    ctx.ellipse(sx, sy, r * 0.78, r * 0.45, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (heat > 0.05) {
+      const lavaGrad = ctx.createRadialGradient(sx, sy, 1, sx, sy, r * 0.75);
+      lavaGrad.addColorStop(0, `rgba(254, 240, 138, ${(0.85 * heat * glow).toFixed(2)})`);
+      lavaGrad.addColorStop(0.55, `rgba(249, 115, 22, ${(0.7 * heat).toFixed(2)})`);
+      lavaGrad.addColorStop(1, 'rgba(124, 45, 18, 0)');
+      ctx.fillStyle = lavaGrad;
+      ctx.beginPath();
+      ctx.ellipse(sx, sy, r * 0.85, r * 0.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 4. Grietas radiales alrededor del cráter
+    ctx.strokeStyle = heat > 0.25 ? '#fb923c' : '#451a03';
+    ctx.lineWidth = 1.4;
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2 + 0.3;
+      ctx.beginPath();
+      ctx.moveTo(sx + Math.cos(a) * r * 0.4, sy + Math.sin(a) * r * 0.24);
+      ctx.lineTo(sx + Math.cos(a + 0.08) * r * 1.28, sy + Math.sin(a + 0.08) * r * 0.76);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
 }
 
 /**

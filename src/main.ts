@@ -9,6 +9,7 @@ import {
   drawBall,
   drawFieldTornado,
   drawImpactEffects,
+  drawMeteorCraters,
   drawPitch,
   drawStadiumFloodlights,
   drawStormWeather,
@@ -481,6 +482,7 @@ function render(): void {
       activeEngine.stormLightning
     );
 
+    drawMeteorCraters(ctx, activeEngine.meteorCraters, camX, camY);
     drawSurfaceParticles(ctx, activeEngine.surfaceParticles, camX, camY);
 
     type DrawItem = { y: number; draw: () => void };
