@@ -472,17 +472,6 @@ export function drawBall(
     return;
   }
 
-  // --- TIRO BOMBA ---
-  if (ball.superType === 'bomb') {
-    ctx.fillStyle = '#0f172a';
-    ctx.strokeStyle = '#475569';
-    ctx.lineWidth = 1.4;
-    ctx.beginPath(); ctx.arc(bx, by - bz, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = Math.floor(performance.now() / 70) % 2 === 0 ? '#fde047' : '#ef4444';
-    ctx.beginPath(); ctx.arc(bx + 5, by - bz - 8, 2.5, 0, Math.PI * 2); ctx.fill();
-    return;
-  }
-
   // --- TIRO COHETE ---
   if (ball.superType === 'rocket') {
     const dir = (ball.vx ?? 1) >= 0 ? 1 : -1;
@@ -587,6 +576,104 @@ export function drawBall(
       ctx.arc(Math.cos(a) * (R * 0.65), Math.sin(a) * (R * 0.65), 1.8, 0, Math.PI * 2);
       ctx.fill();
     }
+    ctx.restore();
+    return;
+  }
+
+  // --- TIRO BOMBA (bomba clásica TNT detallada con mecha chispeando y resplandor rojo!) ---
+  if (ball.superType === 'bomb') {
+    const now = performance.now() / 1000;
+    const drawY = by - bz;
+    const pulse = 1 + Math.sin(now * 24) * 0.08;
+
+    // Estela de humo oscuro y chispas
+    for (let i = 0; i < ball.trail.length; i += 2) {
+      const pt = ball.trail[i];
+      const a = (i + 1) / (ball.trail.length + 1);
+      ctx.fillStyle = i % 4 === 0 ? '#f97316' : 'rgba(51, 65, 85, 0.55)';
+      ctx.globalAlpha = a * 0.7;
+      ctx.beginPath();
+      ctx.arc(Math.round(pt.x - camX), Math.round(pt.y - camY - pt.z - 2), 3 + a * 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Sombra en el suelo
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+    ctx.beginPath();
+    ctx.ellipse(bx, by + 2, 11, 4.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.save();
+    ctx.translate(bx, drawY - 2);
+    ctx.scale(pulse, pulse);
+
+    // Resplandor rojo de alerta detrás de la bomba
+    const bGlow = ctx.createRadialGradient(0, 0, 4, 0, 0, 17);
+    bGlow.addColorStop(0, 'rgba(239, 68, 68, 0.55)');
+    bGlow.addColorStop(1, 'rgba(239, 68, 68, 0)');
+    ctx.fillStyle = bGlow;
+    ctx.beginPath();
+    ctx.arc(0, 0, 17, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Casquillo metálico superior
+    ctx.fillStyle = '#475569';
+    ctx.strokeStyle = '#090d16';
+    ctx.lineWidth = 1.4;
+    ctx.fillRect(-3.5, -13, 7, 4);
+    ctx.strokeRect(-3.5, -13, 7, 4);
+
+    // Mecha curva encendida
+    ctx.strokeStyle = '#d97706';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, -13);
+    ctx.quadraticCurveTo(4, -18, 9, -16);
+    ctx.stroke();
+
+    // Chispa brillante estrellada en la punta de la mecha
+    const sparkR = Math.floor(now * 28) % 2 === 0 ? 4.5 : 3;
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.arc(9, -16, sparkR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(9, -16, sparkR * 0.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Cuerpo esférico negro metálico con brillo especular
+    const bodyGrad = ctx.createRadialGradient(-4, -4, 1.5, 0, 0, 11);
+    bodyGrad.addColorStop(0, '#64748b');
+    bodyGrad.addColorStop(0.35, '#1e293b');
+    bodyGrad.addColorStop(1, '#090d16');
+    ctx.fillStyle = bodyGrad;
+    ctx.beginPath();
+    ctx.arc(0, 0, 10.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#000000';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    // Franja roja de dinamita + letras blancas "TNT"
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(-10, -3.5, 20, 7);
+    ctx.strokeStyle = '#7f1d1d';
+    ctx.lineWidth = 0.8;
+    ctx.strokeRect(-10, -3.5, 20, 7);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 6.5px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('TNT', 0, 2.2);
+
+    // Reflejo curvo superior izquierdo
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+    ctx.beginPath();
+    ctx.ellipse(-4.5, -5.5, 2.6, 1.4, -0.6, 0, Math.PI * 2);
+    ctx.fill();
+
     ctx.restore();
     return;
   }

@@ -1585,6 +1585,7 @@ function drawHdSuperBall(): void {
     currentShot === 'bowling' ||
     currentShot === 'tornado' ||
     currentShot === 'freeze' ||
+    currentShot === 'bomb' ||
     currentShot === 'rhino' ||
     currentShot === 'trex' ||
     currentShot === 'unicorn' ||
