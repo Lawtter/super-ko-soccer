@@ -47,29 +47,29 @@ body {
   max-height: 100vh;
   aspect-ratio: 16 / 9;
   object-fit: contain;
-  background: #146b1e;
+  background: #06090d;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
 }
 
-/* Utilidades discretas arriba a la derecha (respetando notch / Dynamic Island en iPhone) */
+/* Utilidades discretas arriba a la derecha (compactas para no tapar menús en iPhone horizontal) */
 .top-utility {
   position: absolute;
-  top: max(10px, env(safe-area-inset-top));
-  right: max(12px, env(safe-area-inset-right));
+  top: max(6px, env(safe-area-inset-top));
+  right: max(8px, env(safe-area-inset-right));
   z-index: 20;
   display: flex;
-  gap: 6px;
+  gap: 5px;
 }
 
 .top-utility button {
-  width: 34px;
-  height: 34px;
-  border-radius: 8px;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
   border: 1px solid rgba(255, 255, 255, 0.25);
-  background: rgba(10, 15, 24, 0.62);
+  background: rgba(10, 15, 24, 0.72);
   color: #f8fafc;
-  font-size: 15px;
+  font-size: 13px;
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -83,9 +83,9 @@ body {
 
 .top-utility button.btn-shop-pill {
   width: auto;
-  padding: 0 11px;
+  padding: 0 9px;
   font-family: inherit;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 800;
   background: linear-gradient(135deg, #facc15, #f59e0b);
   color: #0f172a;
@@ -98,9 +98,9 @@ body {
 
 .top-utility button.btn-wifi-pill {
   width: auto;
-  padding: 0 10px;
+  padding: 0 8px;
   font-family: inherit;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 800;
   background: linear-gradient(135deg, #22c55e, #0ea5e9);
   color: #06131c;
@@ -109,6 +109,27 @@ body {
 
 .top-utility button.btn-wifi-pill:hover {
   filter: brightness(1.1);
+}
+
+/* En celulares horizontales anchos (iPhone), apilar discretamente en el borde derecho para NO tapar el menú */
+@media (max-height: 500px) and (orientation: landscape) {
+  .top-utility {
+    flex-direction: column;
+    align-items: flex-end;
+    top: 8px;
+    right: max(6px, env(safe-area-inset-right));
+    gap: 4px;
+  }
+  .top-utility button {
+    width: 26px;
+    height: 26px;
+    font-size: 12px;
+  }
+  .top-utility button.btn-shop-pill,
+  .top-utility button.btn-wifi-pill {
+    padding: 0 7px;
+    font-size: 10px;
+  }
 }
 
 /* Modal de Tienda y Vestuario (Fase 2) */
@@ -476,7 +497,7 @@ body {
   align-items: flex-end;
 }
 
-.touch-controls.visible {
+.touch-controls.visible:not(.menu-hidden) {
   display: flex;
 }
 

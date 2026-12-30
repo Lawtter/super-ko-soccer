@@ -801,11 +801,20 @@ function render(): void {
   ctx.restore();
 }
 
+const touchControlsEl = document.getElementById('touch-controls');
+
+function syncTouchVisibility(): void {
+  if (!touchControlsEl) return;
+  const inMatch = screen === 'match' || screen === 'wifi-guest';
+  touchControlsEl.classList.toggle('menu-hidden', !inMatch);
+}
+
 let lastTs = performance.now();
 let rafId = 0;
 function loop(now: number): void {
   const dt = Math.min(0.05, (now - lastTs) / 1000);
   lastTs = now;
+  syncTouchVisibility();
   update(dt);
   render();
   rafId = requestAnimationFrame(loop);
