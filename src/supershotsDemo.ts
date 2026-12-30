@@ -929,9 +929,9 @@ function update(dt: number): void {
         ball.x += 205 * dt;
         ball.z = Math.abs(Math.sin(shotTime * 10)) * 5;
         if (Math.sin(shotTime * 10) < -0.92) shake = Math.max(shake, 0.08);
-        if (!trexChomped && ball.x >= keeper.x - 16) {
+        if (!trexChomped && ball.x >= keeper.x - 22) {
           trexChomped = true;
-          trexChompTimer = 0.65;
+          trexChompTimer = 0.85;
           shake = 0.35;
           spawnBurst(keeper.x, keeper.y, 10, '#fde047', 12);
           audio.tackle();
@@ -1018,7 +1018,7 @@ function update(dt: number): void {
             d.z = Math.min(20, d.z + 75 * dt);
           }
         }
-        if (!ufoAbducted && ball.x >= keeper.x - 8) {
+        if (!ufoAbducted && ball.x >= keeper.x - 22) {
           ufoAbducted = true;
           ufoAbductTimer = 2.95;
           shake = 0.4;
@@ -1152,7 +1152,8 @@ function update(dt: number): void {
       };
     }
 
-    if (ball.active && !keeper.hit && Math.hypot(keeper.x - ball.x, keeper.y - ball.y) < 20) {
+    const inSpecialFinale = ufoAbductTimer > 0 || trexChompTimer > 0 || blackholeAbsorb > 0;
+    if (!inSpecialFinale && ball.active && !keeper.hit && Math.hypot(keeper.x - ball.x, keeper.y - ball.y) < 20) {
       keeper.hit = true;
       keeper.hp = 0;
       keeper.koTimer = 4;
@@ -1179,7 +1180,8 @@ function update(dt: number): void {
     }
   }
 
-  if (shotTime > 3.9) {
+  const inSpecialFinale = ufoAbductTimer > 0 || trexChompTimer > 0 || blackholeAbsorb > 0;
+  if (!inSpecialFinale && shotTime > 4.2) {
     resetSim();
   }
 }
