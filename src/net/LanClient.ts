@@ -36,7 +36,7 @@ export interface NetPlayerState {
   keeperMarked: boolean;
   hurricaneReady: boolean;
   hurricaneCharge: number;
-  cosmetics: PlayerCosmetics;
+  cosmetics?: PlayerCosmetics;
 }
 
 export interface NetMatchSnapshot {
@@ -60,9 +60,9 @@ export interface NetMatchSnapshot {
   cutIn: SuperCutInState | null;
   stormLightning: LightningRenderState | null;
   fieldTornado: TornadoRenderState | null;
-  activeRocks: PitchRock[];
-  activeSandPits: SandPit[];
-  activePuddles: RainPuddle[];
+  activeRocks?: PitchRock[];
+  activeSandPits?: SandPit[];
+  activePuddles?: RainPuddle[];
   ball: {
     x: number;
     y: number;

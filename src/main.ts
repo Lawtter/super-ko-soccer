@@ -75,6 +75,14 @@ let remoteP2Input: InputSnapshot = {
   downJustPressed: false,
 };
 let guestSnapshot: NetMatchSnapshot | null = null;
+let guestRenderSnap: NetMatchSnapshot | null = null;
+let guestCosmeticsById = new Map<number, NonNullable<NetMatchSnapshot['players'][number]['cosmetics']>>();
+let guestStaticPitch: {
+  activeRocks: NonNullable<NetMatchSnapshot['activeRocks']>;
+  activeSandPits: NonNullable<NetMatchSnapshot['activeSandPits']>;
+  activePuddles: NonNullable<NetMatchSnapshot['activePuddles']>;
+} = { activeRocks: [], activeSandPits: [], activePuddles: [] };
+let hostSnapCount = 0;
 let netSendTimer = 0;
 
 const lanClient = new LanClient({
@@ -100,6 +108,9 @@ const lanClient = new LanClient({
     selectState.cpuTeamIdx = info.team1Index;
     selectState.pitchIdx = info.pitchIndex;
     guestSnapshot = null;
+    guestRenderSnap = null;
+    guestCosmeticsById.clear();
+    guestStaticPitch = { activeRocks: [], activeSandPits: [], activePuddles: [] };
     lanLobby.close();
     screen = 'wifi-guest';
   },
@@ -115,7 +126,25 @@ const lanClient = new LanClient({
     };
   },
   onSnapshot: (snap) => {
+    if (snap.activeRocks) guestStaticPitch.activeRocks = snap.activeRocks;
+    if (snap.activeSandPits) guestStaticPitch.activeSandPits = snap.activeSandPits;
+    if (snap.activePuddles) guestStaticPitch.activePuddles = snap.activePuddles;
+    for (const p of snap.players) {
+      if (p.cosmetics) {
+        guestCosmeticsById.set(p.id, p.cosmetics);
+      } else {
+        const cached = guestCosmeticsById.get(p.id);
+        if (cached) p.cosmetics = cached;
+      }
+    }
     guestSnapshot = snap;
+    if (!guestRenderSnap) {
+      guestRenderSnap = {
+        ...snap,
+        ball: { ...snap.ball, trail: [...snap.ball.trail] },
+        players: snap.players.map((p) => ({ ...p })),
+      };
+    }
   },
   onPeerLeft: (reason) => {
     lanLobby.setStatus(reason, 'warn');
@@ -151,6 +180,7 @@ const lanLobby = new LanLobbyModal(lanClient, {
       selectState.division
     );
     engine.p2Controlled = true;
+    hostSnapCount = 0;
     screen = 'match';
   },
   onLeaveMatch: () => {
@@ -520,10 +550,86 @@ function update(dt: number): void {
   }
 
   if (screen === 'wifi-guest') {
+    // Interpolación suave a 60 FPS en el celular de J2 para movimiento ultra fluido!
+    if (guestSnapshot && guestRenderSnap) {
+      const target = guestSnapshot;
+      const cur = guestRenderSnap;
+      const alpha = Math.min(1, dt * 26);
+
+      cur.camX += (target.camX - cur.camX) * alpha;
+      cur.camY += (target.camY - cur.camY) * alpha;
+      cur.shakeTimer = target.shakeTimer;
+      cur.netRippleLeft = target.netRippleLeft;
+      cur.netRippleRight = target.netRippleRight;
+      cur.half = target.half;
+      cur.clockSec = target.clockSec;
+      cur.isGoldenGoal = target.isGoldenGoal;
+      cur.phase = target.phase;
+      cur.score = target.score;
+      cur.koCount = target.koCount;
+      cur.superCharge = target.superCharge;
+      cur.superFlashTimer = target.superFlashTimer;
+      cur.banner = target.banner;
+      cur.cutIn = target.cutIn;
+      cur.stormLightning = target.stormLightning;
+      cur.fieldTornado = target.fieldTornado;
+      cur.meteorCraters = target.meteorCraters;
+      cur.impactEffects = target.impactEffects;
+      cur.surfaceParticles = target.surfaceParticles;
+
+      const ballDist = Math.hypot(target.ball.x - cur.ball.x, target.ball.y - cur.ball.y);
+      if (ballDist > 55) {
+        cur.ball = { ...target.ball, trail: [...target.ball.trail] };
+      } else {
+        cur.ball.x += (target.ball.x - cur.ball.x) * alpha;
+        cur.ball.y += (target.ball.y - cur.ball.y) * alpha;
+        cur.ball.z += (target.ball.z - cur.ball.z) * alpha;
+        cur.ball.vx = target.ball.vx;
+        cur.ball.vy = target.ball.vy;
+        cur.ball.spin = target.ball.spin;
+        cur.ball.superType = target.ball.superType;
+        cur.ball.superTimer = target.ball.superTimer;
+        cur.ball.trail = target.ball.trail;
+      }
+
+      for (let i = 0; i < target.players.length; i++) {
+        const tp = target.players[i];
+        let cp = cur.players[i];
+        if (!cp || cp.id !== tp.id) {
+          cur.players[i] = { ...tp };
+          continue;
+        }
+        const pDist = Math.hypot(tp.x - cp.x, tp.y - cp.y);
+        if (pDist > 45) {
+          cp.x = tp.x;
+          cp.y = tp.y;
+          cp.z = tp.z;
+        } else {
+          cp.x += (tp.x - cp.x) * alpha;
+          cp.y += (tp.y - cp.y) * alpha;
+          cp.z += (tp.z - cp.z) * alpha;
+        }
+        cp.facing = tp.facing;
+        cp.state = tp.state;
+        cp.animTime += dt;
+        cp.hasBall = tp.hasBall;
+        cp.flashTimer = tp.flashTimer;
+        cp.hp = tp.hp;
+        cp.maxHp = tp.maxHp;
+        cp.koTimer = tp.koTimer;
+        cp.frozenTimer = tp.frozenTimer;
+        cp.shockTimer = tp.shockTimer;
+        cp.keeperMarked = tp.keeperMarked;
+        cp.hurricaneReady = tp.hurricaneReady;
+        cp.hurricaneCharge = tp.hurricaneCharge;
+        if (tp.cosmetics) cp.cosmetics = tp.cosmetics;
+      }
+    }
+
     netSendTimer += dt;
     const hasEdge =
       inp.aJustPressed || inp.bJustPressed || inp.abJustPressed || inp.jumpJustPressed;
-    if (hasEdge || netSendTimer >= 0.025) {
+    if (hasEdge || netSendTimer >= 0.02) {
       netSendTimer = 0;
       lanClient.sendInput(inp);
     }
@@ -605,10 +711,17 @@ function update(dt: number): void {
       remoteP2Input.startJustPressed = false;
 
       netSendTimer += dt;
-      if (netSendTimer >= 0.033) {
+      if (netSendTimer >= 0.02) {
         netSendTimer = 0;
+        const includeStatic = hostSnapCount === 0 || hostSnapCount % 90 === 0;
+        hostSnapCount += 1;
         lanClient.sendSnapshot(
-          engine.exportNetSnapshot(selectState.userTeamIdx, selectState.cpuTeamIdx, selectState.pitchIdx)
+          engine.exportNetSnapshot(
+            selectState.userTeamIdx,
+            selectState.cpuTeamIdx,
+            selectState.pitchIdx,
+            includeStatic
+          )
         );
       }
     } else {
@@ -734,7 +847,7 @@ function render(): void {
   }
 
   if (screen === 'wifi-guest') {
-    if (!guestSnapshot) {
+    if (!guestRenderSnap) {
       ctx.fillStyle = '#06090d';
       ctx.fillRect(0, 0, GAME_CONFIG.CANVAS_W, GAME_CONFIG.CANVAS_H);
       ctx.fillStyle = '#38bdf8';
@@ -743,7 +856,7 @@ function render(): void {
       ctx.fillText('📡 SINCRONIZANDO PARTIDO WI-FI...', GAME_CONFIG.CANVAS_W / 2, GAME_CONFIG.CANVAS_H / 2);
       ctx.textAlign = 'left';
     } else {
-      const snap = guestSnapshot;
+      const snap = guestRenderSnap;
       const pitchDef = PITCHES[snap.pitchIndex] ?? PITCHES[0];
       const team0 = TEAMS[snap.team0Index] ?? TEAMS[0];
       const team1 = TEAMS[snap.team1Index] ?? TEAMS[1];
@@ -764,25 +877,29 @@ function render(): void {
         snap.netRippleLeft,
         snap.netRippleRight,
         pitchDef,
-        snap.activeRocks,
-        snap.activeSandPits,
-        snap.activePuddles,
+        guestStaticPitch.activeRocks,
+        guestStaticPitch.activeSandPits,
+        guestStaticPitch.activePuddles,
         snap.stormLightning
       );
       drawMeteorCraters(ctx, snap.meteorCraters, camX, camY);
       drawSurfaceParticles(ctx, snap.surfaceParticles, camX, camY);
 
       type DrawItem = { y: number; draw: () => void };
-      const items: DrawItem[] = snap.players.map((p) => ({
-        y: p.y,
-        draw: () =>
-          drawLayeredPlayer(
-            ctx,
-            p.teamIndex === 1 && p.isCaptain ? { ...p, isP2Captain: true } : p,
-            camX,
-            camY
-          ),
-      }));
+      const items: DrawItem[] = snap.players
+        .filter((p) => Boolean(p.cosmetics))
+        .map((p) => ({
+          y: p.y,
+          draw: () =>
+            drawLayeredPlayer(
+              ctx,
+              (p.teamIndex === 1 && p.isCaptain ? { ...p, isP2Captain: true } : p) as Parameters<
+                typeof drawLayeredPlayer
+              >[1],
+              camX,
+              camY
+            ),
+        }));
       items.push({
         y: snap.ball.y + 0.5,
         draw: () => drawBall(ctx, snap.ball, camX, camY),
@@ -799,7 +916,7 @@ function render(): void {
 
       drawImpactEffects(ctx, snap.impactEffects, camX, camY);
       if (pitchDef.id === 'storm') {
-        drawStormWeather(ctx, snap.activePuddles, snap.stormLightning, camX, camY);
+        drawStormWeather(ctx, guestStaticPitch.activePuddles, snap.stormLightning, camX, camY);
       }
       if (snap.ball.superType === 'disco') {
         drawDiscoStageLights(ctx, GAME_CONFIG.CANVAS_W, GAME_CONFIG.VIEW_H, appTime);

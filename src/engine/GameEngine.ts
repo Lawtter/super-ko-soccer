@@ -3261,11 +3261,12 @@ export class GameEngine {
     this.camY += (targetY - this.camY) * lerp;
   }
 
-  /** Exporta una foto ligera del partido para sincronizar 1 vs 1 por Wi-Fi local (Host -> J2) */
+  /** Exporta una foto ultra-ligera del partido para sincronizar 1 vs 1 por Wi-Fi local (Host -> J2) */
   public exportNetSnapshot(
     team0Index: number,
     team1Index: number,
-    pitchIndex: number
+    pitchIndex: number,
+    includeStatic = false
   ): NetMatchSnapshot {
     return {
       camX: Math.round(this.camX * 10) / 10,
@@ -3274,12 +3275,12 @@ export class GameEngine {
       netRippleLeft: this.netRippleLeft,
       netRippleRight: this.netRippleRight,
       half: this.half,
-      clockSec: this.clockSec,
+      clockSec: Math.round(this.clockSec * 10) / 10,
       isGoldenGoal: this.isGoldenGoal,
       phase: this.phase,
       score: [this.score[0], this.score[1]],
       koCount: [this.koCount[0], this.koCount[1]],
-      superCharge: [this.superCharge[0], this.superCharge[1]],
+      superCharge: [Math.round(this.superCharge[0]), Math.round(this.superCharge[1])],
       superFlashTimer: [this.superFlashTimer[0], this.superFlashTimer[1]],
       team0Index,
       team1Index,
@@ -3290,19 +3291,23 @@ export class GameEngine {
       cutIn: this.cutIn,
       stormLightning: this.stormLightning,
       fieldTornado: this.fieldTornado,
-      activeRocks: this.activeRocks,
-      activeSandPits: this.activeSandPits,
-      activePuddles: this.activePuddles,
+      ...(includeStatic
+        ? {
+            activeRocks: this.activeRocks,
+            activeSandPits: this.activeSandPits,
+            activePuddles: this.activePuddles,
+          }
+        : {}),
       ball: {
         x: Math.round(this.ball.x * 10) / 10,
         y: Math.round(this.ball.y * 10) / 10,
         z: Math.round(this.ball.z * 10) / 10,
         vx: Math.round(this.ball.vx),
         vy: Math.round(this.ball.vy),
-        spin: this.ball.spin,
+        spin: Math.round(this.ball.spin * 10) / 10,
         superType: this.ball.superType,
-        superTimer: this.ball.superTimer,
-        trail: this.ball.trail,
+        superTimer: Math.round(this.ball.superTimer * 100) / 100,
+        trail: this.ball.trail.slice(-8),
       },
       players: this.players.map((p) => ({
         id: p.id,
@@ -3320,14 +3325,14 @@ export class GameEngine {
         flashTimer: p.flashTimer,
         hp: p.hp,
         maxHp: p.maxHp,
-        koTimer: p.koTimer,
+        koTimer: Math.round(p.koTimer * 100) / 100,
         koMaxDuration: p.koMaxDuration,
         frozenTimer: p.frozenTimer,
         shockTimer: p.shockTimer,
         keeperMarked: Boolean(p.keeperMarked),
         hurricaneReady: p.hurricaneReady,
         hurricaneCharge: p.hurricaneCharge,
-        cosmetics: p.cosmetics,
+        ...(includeStatic ? { cosmetics: p.cosmetics } : {}),
       })),
       meteorCraters: this.meteorCraters,
       impactEffects: this.impactEffects,
