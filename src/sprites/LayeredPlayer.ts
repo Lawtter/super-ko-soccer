@@ -855,9 +855,9 @@ function drawHdStandingPose(
   legendaryAura: boolean
 ): void {
   const c = p.cosmetics;
-  // Avatar 2D HD es ligeramente más grandecito (1.12x) para destacar en la cancha!
+  // Mismo tamaño exacto que el muñeco pixel 8-bit (0.94x compensa el trazo 2D HD)
   ctx.save();
-  ctx.scale(1.12, 1.12);
+  ctx.scale(0.94, 0.94);
   const stride = p.state === 'run' ? Math.sin(p.animTime * 11) * 3 : 0;
   const armSwing = p.state === 'run' ? Math.sin(p.animTime * 11) * 2.4 : 0;
   const bounce = p.state === 'run' ? Math.abs(Math.sin(p.animTime * 11)) * 1.4 : 0;
@@ -879,9 +879,17 @@ function drawHdStandingPose(
   hdRect(ctx, 1 + stride, -6, 3.5, 4.5, 1.4, c.socksColor, '#0f172a', 0.9);
   hdRect(ctx, 1 + stride, -3, 5, 3, 1.4, c.bootsColor, '#0f172a', 0.9);
 
-  // Brazo trasero
-  hdRect(ctx, -9 - armSwing * 0.6, -16.8 - bounce, 3.5, 3.8, 1.4, c.jerseyPrimary, '#0f172a', 1);
-  hdRect(ctx, -9.2 - armSwing, -13.6 - bounce, 3.2, 4, 1.4, c.skin, '#0f172a', 1);
+  const isGrabbing = p.state === 'shoulder' || p.state === 'grabHold';
+
+  // Brazo trasero (solo cuando NO está agarrando con ambos brazos hacia adelante!)
+  if (!isGrabbing) {
+    hdRect(ctx, -9 - armSwing * 0.6, -16.8 - bounce, 3.5, 3.8, 1.4, c.jerseyPrimary, '#0f172a', 1);
+    hdRect(ctx, -9.2 - armSwing, -13.6 - bounce, 3.2, 4, 1.4, c.skin, '#0f172a', 1);
+  } else {
+    // Brazo trasero extendido al frente agarrando (detrás del torso)
+    hdRect(ctx, 4.5, -17.2 - bounce, 3.8, 3.2, 1.2, c.jerseyPrimary, '#0f172a', 0.95);
+    hdRect(ctx, 7.6, -17.0 - bounce, 4.6, 2.8, 1.2, c.skin, '#0f172a', 0.95);
+  }
 
   // Pantaloneta
   hdRect(ctx, -5.5, -11 - bounce, 11, 6, 2, c.shortsColor, '#0f172a', 1.1);
@@ -896,9 +904,9 @@ function drawHdStandingPose(
   ctx.fillRect(-5.5, -14 - bounce, 11, 2.2);
 
   // Brazo delantero (o extendido en agarrón)
-  if (p.state === 'shoulder' || p.state === 'grabHold') {
-    hdRect(ctx, 5, -17 - bounce, 7, 3.2, 1.3, c.skin, '#0f172a', 1);
-    hdRect(ctx, 5.5, -13 - bounce, 7, 3.2, 1.3, c.skin, '#0f172a', 1);
+  if (isGrabbing) {
+    hdRect(ctx, 4.2, -13.8 - bounce, 3.8, 3.2, 1.2, c.jerseyPrimary, '#0f172a', 0.95);
+    hdRect(ctx, 7.4, -13.6 - bounce, 4.8, 2.9, 1.2, c.skin, '#0f172a', 0.95);
   } else {
     hdRect(ctx, 5.5 + armSwing * 0.6, -16.8 - bounce, 3.5, 3.8, 1.4, c.jerseyPrimary, '#0f172a', 1);
     hdRect(ctx, 6 + armSwing, -13.6 - bounce, 3.2, 4, 1.4, c.skin, '#0f172a', 1);
