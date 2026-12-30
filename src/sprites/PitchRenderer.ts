@@ -430,23 +430,140 @@ export function drawBall(
     return;
   }
 
-  // --- TIRO DRAGÓN ---
+  // --- TIRO DRAGÓN (Dragón largo serpentino estilo SHEN LONG con cuerpo verde esmeralda, panza dorada, cuernos y bigotes!) ---
   if (ball.superType === 'dragon') {
+    const now = performance.now() / 1000;
     const dir = (ball.vx ?? 1) >= 0 ? 1 : -1;
+    const drawY = by - bz;
+
+    // 1. Cuerpo largo ondulante estilo Shen Long (18 segmentos hacia atrás siguiendo una onda viva!)
+    const segs = 18;
+    for (let i = segs; i >= 1; i--) {
+      const frac = i / segs; // 1 = punta de cola, 0 = cuello
+      const sx = bx - dir * (i * 5.2);
+      const sy = drawY + Math.sin(now * 14 - i * 0.52) * (10 + frac * 4);
+      const rad = Math.max(2.6, 8.2 * (1 - frac * 0.68));
+
+      // Aura dorada suave alrededor del dragón
+      if (i % 3 === 0) {
+        ctx.fillStyle = 'rgba(253, 224, 71, 0.22)';
+        ctx.beginPath();
+        ctx.arc(sx, sy, rad + 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Escama dorsal puntiaguda verde oscura
+      ctx.fillStyle = '#14532d';
+      ctx.beginPath();
+      ctx.moveTo(sx - dir * 2, sy - rad);
+      ctx.lineTo(sx - dir * 4, sy - rad - 3.5);
+      ctx.lineTo(sx + dir * 2, sy - rad);
+      ctx.closePath();
+      ctx.fill();
+
+      // Segmento principal verde esmeralda con borde oscuro
+      ctx.fillStyle = '#16a34a';
+      ctx.strokeStyle = '#052e16';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(sx, sy, rad, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Panza segmentada amarilla dorada (estilo Shen Long!)
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.ellipse(sx, sy + rad * 0.35, rad * 0.72, rad * 0.36, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Mechón dorado en la punta de la cola
+      if (i === segs) {
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx - dir * 10, sy - 4);
+        ctx.lineTo(sx - dir * 8, sy + 4);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
+    // 2. Cabeza majestuosa de Shen Long adelante!
     ctx.save();
-    ctx.translate(bx, by - bz);
+    ctx.translate(bx, drawY);
     if (dir < 0) ctx.scale(-1, 1);
-    ctx.fillStyle = 'rgba(249, 115, 22, 0.5)';
-    ctx.beginPath(); ctx.arc(0, 0, 13, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#fde047';
-    ctx.beginPath(); ctx.moveTo(-8, -5); ctx.lineTo(-14, -10); ctx.lineTo(-5, -7); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#dc2626';
-    ctx.strokeStyle = '#0f172a';
+
+    // Resplandor dorado detrás de la cabeza
+    const hGlow = ctx.createRadialGradient(0, 0, 3, 0, 0, 18);
+    hGlow.addColorStop(0, 'rgba(253, 224, 71, 0.55)');
+    hGlow.addColorStop(1, 'rgba(253, 224, 71, 0)');
+    ctx.fillStyle = hGlow;
+    ctx.beginPath();
+    ctx.arc(0, 0, 18, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Cuernos / astas doradas ramificadas hacia atrás
+    ctx.strokeStyle = '#d97706';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(-4, -7);
+    ctx.lineTo(-14, -15);
+    ctx.moveTo(-9, -11);
+    ctx.lineTo(-8, -16);
+    ctx.stroke();
+    ctx.strokeStyle = '#fde047';
     ctx.lineWidth = 1.2;
-    ctx.beginPath(); ctx.moveTo(-10, 0); ctx.quadraticCurveTo(-4, -9, 6, -7); ctx.lineTo(13, -1); ctx.lineTo(-3, 2); ctx.closePath();
-    ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#fde047';
-    ctx.fillRect(3, -5, 3, 2);
+    ctx.stroke();
+
+    // Crin verde-amarilla detrás de la cabeza
+    ctx.fillStyle = '#15803d';
+    ctx.beginPath();
+    ctx.moveTo(-4, -8);
+    ctx.lineTo(-14, -4);
+    ctx.lineTo(-12, 5);
+    ctx.lineTo(-3, 5);
+    ctx.closePath();
+    ctx.fill();
+
+    // Hocico verde esmeralda alargado + mandíbula mordiendo
+    const chomp = Math.floor(now * 14) % 2 === 0 ? 3 : 1;
+    ctx.fillStyle = '#22c55e';
+    ctx.strokeStyle = '#052e16';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-8, -2);
+    ctx.quadraticCurveTo(-2, -10, 9, -7);
+    ctx.lineTo(17, -2);
+    ctx.lineTo(14, 1);
+    ctx.lineTo(-4, 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Mandíbula inferior + colmillos blancos
+    ctx.fillStyle = '#15803d';
+    ctx.fillRect(-4, 1 + chomp, 16, 4);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(6, 1, 2, 2.5);
+    ctx.fillRect(11, 0, 2, 2.5);
+
+    // Ojo rojo brillante feroz de Shen Long!
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(2, -6, 4, 2.5);
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(4, -5.5, 1.5, 1.5);
+
+    // ¡Bigotes largos dorados ondeando en el viento!
+    const wWave = Math.sin(now * 16) * 4;
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(13, -3);
+    ctx.quadraticCurveTo(4, -10 + wWave, -12, -8 - wWave * 0.6);
+    ctx.moveTo(13, 0);
+    ctx.quadraticCurveTo(4, 9 - wWave, -10, 10 + wWave * 0.6);
+    ctx.stroke();
+
     ctx.restore();
     return;
   }

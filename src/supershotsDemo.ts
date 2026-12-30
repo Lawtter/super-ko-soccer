@@ -1496,35 +1496,6 @@ function drawHdSuperBall(): void {
     return;
   }
 
-  if (currentShot === 'dragon') {
-    const mouthOpen = Math.floor(t * 14) % 2 === 0;
-    ctx.save();
-    ctx.translate(bx, drawY);
-    const dGrad = ctx.createRadialGradient(0, 0, 3, 0, 0, 22);
-    dGrad.addColorStop(0, 'rgba(249, 115, 22, 0.7)');
-    dGrad.addColorStop(1, 'rgba(239, 68, 68, 0)');
-    ctx.fillStyle = dGrad;
-    ctx.beginPath();
-    ctx.arc(0, 0, 22, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#fde047';
-    ctx.beginPath();
-    ctx.moveTo(-10, -7); ctx.lineTo(-18, -14); ctx.lineTo(-6, -10); ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = '#dc2626';
-    ctx.strokeStyle = '#0f172a';
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.moveTo(-12, 0); ctx.quadraticCurveTo(-6, -12, 8, -9); ctx.lineTo(16, -2); ctx.lineTo(-4, 2); ctx.closePath();
-    ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#991b1b';
-    ctx.fillRect(-6, mouthOpen ? 3 : 1, 16, 4);
-    ctx.fillStyle = '#fde047';
-    ctx.fillRect(4, -6, 3.5, 2.5);
-    ctx.restore();
-    return;
-  }
-
   if (currentShot === 'rubik') {
     // Cubo de Rubik 3x3 girando con colores vivos!
     const colors = ['#ef4444', '#3b82f6', '#facc15', '#22c55e', '#f97316', '#ffffff'];
@@ -1555,6 +1526,7 @@ function drawHdSuperBall(): void {
     currentShot === 'freeze' ||
     currentShot === 'bomb' ||
     currentShot === 'rocket' ||
+    currentShot === 'dragon' ||
     currentShot === 'rhino' ||
     currentShot === 'trex' ||
     currentShot === 'unicorn' ||
