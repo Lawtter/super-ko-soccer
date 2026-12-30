@@ -216,6 +216,31 @@ muteBtn?.addEventListener('click', () => {
   muteBtn.textContent = muted ? '🔇' : '🔊';
 });
 
+function enterFullscreen(): void {
+  const docEl = document.documentElement as HTMLElement & {
+    webkitRequestFullscreen?: () => Promise<void>;
+  };
+  if (document.fullscreenElement) return;
+  const req = docEl.requestFullscreen?.bind(docEl) ?? docEl.webkitRequestFullscreen?.bind(docEl);
+  if (req) {
+    req()
+      .then(() => {
+        const ori = window.screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> };
+        ori?.lock?.('landscape').catch(() => {});
+      })
+      .catch(() => {});
+  }
+}
+
+const fsBtn = document.getElementById('btn-fullscreen') as HTMLButtonElement | null;
+fsBtn?.addEventListener('click', () => {
+  if (document.fullscreenElement) {
+    document.exitFullscreen?.().catch(() => {});
+  } else {
+    enterFullscreen();
+  }
+});
+
 const pauseBtn = document.getElementById('btn-pause') as HTMLButtonElement | null;
 pauseBtn?.addEventListener('click', () => {
   if (screen === 'match' && engine) {
@@ -238,6 +263,7 @@ canvas.addEventListener('pointerdown', (e) => {
   const cy = ((e.clientY - rect.top) / rect.height) * GAME_CONFIG.CANVAS_H;
 
   if (screen === 'title') {
+    enterFullscreen();
     audio.confirm();
     screen = 'select';
     return;
