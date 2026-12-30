@@ -1607,34 +1607,104 @@ export function drawBall(
     return;
   }
 
-  // --- TIRO OVNI (platillo volador con rayo verde abductor!) ---
+  // --- TIRO OVNI (Trípode estilo LA GUERRA DE LOS MUNDOS caminando con 3 patas largas y rayo verde abductor!) ---
   if (ball.superType === 'ufo') {
-    const drawY = by - bz;
-    // Rayo verde abductor hacia el césped
-    ctx.fillStyle = 'rgba(74, 222, 128, 0.36)';
+    const now = performance.now() / 1000;
+    const dir = (ball.vx ?? 1) >= 0 ? 1 : -1;
+    const headY = by - Math.max(24, bz + 12);
+    const stride = now * 13;
+
+    // 1. Rayo verde abductor ancho desde el trípode hasta el suelo!
+    const beamPulse = 0.34 + Math.sin(now * 18) * 0.1;
+    const beamGrad = ctx.createLinearGradient(bx, headY + 6, bx, by + 4);
+    beamGrad.addColorStop(0, `rgba(74, 222, 128, ${(beamPulse + 0.25).toFixed(2)})`);
+    beamGrad.addColorStop(1, `rgba(74, 222, 128, ${beamPulse.toFixed(2)})`);
+    ctx.fillStyle = beamGrad;
     ctx.beginPath();
-    ctx.moveTo(bx - 5, drawY + 2);
-    ctx.lineTo(bx + 5, drawY + 2);
-    ctx.lineTo(bx + 15, by + 2);
-    ctx.lineTo(bx - 15, by + 2);
+    ctx.moveTo(bx - 5, headY + 5);
+    ctx.lineTo(bx + 5, headY + 5);
+    ctx.lineTo(bx + 19, by + 5);
+    ctx.lineTo(bx - 19, by + 5);
     ctx.closePath();
     ctx.fill();
-    // Platillo metálico
-    ctx.fillStyle = '#94a3b8';
-    ctx.beginPath();
-    ctx.ellipse(bx, drawY, 12, 4.5, 0, 0, Math.PI * 2);
-    ctx.fill();
-    // Cúpula verde alien
-    ctx.fillStyle = '#4ade80';
-    ctx.beginPath();
-    ctx.arc(bx, drawY - 2, 5.5, Math.PI, 0);
-    ctx.fill();
-    // Luces girando
-    const blink = Math.floor(performance.now() / 100) % 3;
-    for (let i = -1; i <= 1; i++) {
-      ctx.fillStyle = i + 1 === blink ? '#fde047' : '#38bdf8';
-      ctx.fillRect(bx + i * 6 - 1, drawY - 1, 2, 2);
+
+    // Anillos de energía subiendo dentro del rayo abductor
+    for (let r = 0; r < 3; r++) {
+      const ph = (now * 2.2 + r * 0.33) % 1;
+      const ry = by + 2 - ph * (by - headY - 6);
+      const rw = 16 - ph * 11;
+      ctx.strokeStyle = `rgba(187, 247, 208, ${(0.75 * (1 - ph)).toFixed(2)})`;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.ellipse(bx, ry, rw, 2.5, 0, 0, Math.PI * 2);
+      ctx.stroke();
     }
+
+    // 2. ¡3 PATAS METÁLICAS ARTICULADAS estilo Trípode de La Guerra de los Mundos caminando!
+    const legSpecs = [
+      { hipX: -8, phase: 0, color: '#334155' },
+      { hipX: 0, phase: 2.1, color: '#475569' },
+      { hipX: 8, phase: 4.2, color: '#64748b' },
+    ];
+    for (const leg of legSpecs) {
+      const step = Math.sin(stride + leg.phase);
+      const lift = Math.max(0, Math.cos(stride + leg.phase)) * 6;
+      const hipX = bx + leg.hipX * dir;
+      const hipY = headY + 4;
+      const footX = bx + (leg.hipX * 1.9 + step * 11) * dir;
+      const footY = by + 3 - lift;
+      const kneeX = (hipX + footX) / 2 + leg.hipX * 0.7 * dir;
+      const kneeY = (hipY + footY) / 2 - 6;
+
+      ctx.strokeStyle = '#090d16';
+      ctx.lineWidth = 3.8;
+      ctx.beginPath();
+      ctx.moveTo(hipX, hipY);
+      ctx.lineTo(kneeX, kneeY);
+      ctx.lineTo(footX, footY);
+      ctx.stroke();
+
+      ctx.strokeStyle = leg.color;
+      ctx.lineWidth = 2.0;
+      ctx.stroke();
+
+      // Articulación luminosa en la rodilla
+      ctx.fillStyle = '#4ade80';
+      ctx.beginPath();
+      ctx.arc(kneeX, kneeY, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 3. Cabeza / capucha metálica alienígena del Trípode con visor verde brillante!
+    ctx.save();
+    ctx.translate(bx, headY);
+    if (dir < 0) ctx.scale(-1, 1);
+
+    const hoodGrad = ctx.createLinearGradient(0, -12, 0, 8);
+    hoodGrad.addColorStop(0, '#94a3b8');
+    hoodGrad.addColorStop(0.45, '#475569');
+    hoodGrad.addColorStop(1, '#1e293b');
+    ctx.fillStyle = hoodGrad;
+    ctx.strokeStyle = '#090d16';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-13, 3);
+    ctx.quadraticCurveTo(-11, -11, 2, -12);
+    ctx.quadraticCurveTo(14, -10, 15, 2);
+    ctx.quadraticCurveTo(2, 8, -13, 3);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // 3 luces / ojos alienígenas verdes brillantes en el visor frontal
+    const blink = Math.floor(now * 14) % 3;
+    for (let e = 0; e < 3; e++) {
+      ctx.fillStyle = e === blink ? '#ffffff' : '#4ade80';
+      ctx.beginPath();
+      ctx.arc(3 + e * 3.8, -4 + e * 1.2, e === 1 ? 2.2 : 1.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
     return;
   }
 

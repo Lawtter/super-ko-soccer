@@ -284,6 +284,8 @@ let blackholeAbsorb = 0; // 0 = viajando, >0 = animación final de absorción e 
 let blackholeAbsorbPos = { x: 325, y: 132 };
 let trexChompTimer = 0; // Cuando el T-Rex llega al arco, se come al arquero y luego lo escupe KO!
 let trexChomped = false;
+let ufoAbductTimer = 0; // Cuando el Trípode OVNI llega al arco, abduce/levanta al arquero en el rayo verde!
+let ufoAbducted = false;
 
 interface SimActor extends RenderablePlayer {
   vx: number;
@@ -451,6 +453,8 @@ function resetSim(): void {
   blackholeAbsorb = 0;
   trexChompTimer = 0;
   trexChomped = false;
+  ufoAbductTimer = 0;
+  ufoAbducted = false;
   activeCutIn = {
     cosmetics: shooter.cosmetics,
     shotName: spec.name,
@@ -808,6 +812,8 @@ function update(dt: number): void {
           blackholeAbsorb = 0;
   trexChompTimer = 0;
   trexChomped = false;
+  ufoAbductTimer = 0;
+  ufoAbducted = false;
           ball.x = 370; // ¡Al colapsar entra para GOL!
         }
       } else {
@@ -948,11 +954,35 @@ function update(dt: number): void {
       ball.y = 132 + Math.sin(shotTime * 11) * 14;
       ball.z = 6;
     } else if (currentShot === 'ufo') {
-      ball.x += 205 * dt;
-      ball.z = 20 + Math.sin(shotTime * 8) * 3;
-      for (const d of defenders) {
-        if (!d.hit && Math.hypot(d.x - ball.x, d.y - ball.y) < 36) {
-          d.z = Math.min(18, d.z + 65 * dt);
+      if (ufoAbductTimer > 0) {
+        // ¡El Trípode se detiene sobre el arquero y lo LEVANTA abducido dentro del rayo verde!
+        ufoAbductTimer -= dt;
+        ball.x = keeper.x;
+        ball.z = 26;
+        keeper.z = Math.min(44, keeper.z + 58 * dt);
+        keeper.state = 'ko';
+        keeper.hp = 0;
+        keeper.koTimer = 4.5;
+        if (ufoAbductTimer <= 0) {
+          keeper.vz = 95;
+          keeper.vx = -40;
+          spawnBurst(keeper.x, keeper.y, keeper.z, '#4ade80', 18);
+          audio.ko();
+          ball.x = 370; // ¡GOL mientras el arquero queda abducido/KO!
+        }
+      } else {
+        ball.x += 195 * dt;
+        ball.z = 20 + Math.sin(shotTime * 8) * 3;
+        for (const d of defenders) {
+          if (!d.hit && Math.hypot(d.x - ball.x, d.y - ball.y) < 38) {
+            d.z = Math.min(20, d.z + 75 * dt);
+          }
+        }
+        if (!ufoAbducted && ball.x >= keeper.x - 8) {
+          ufoAbducted = true;
+          ufoAbductTimer = 0.95;
+          shake = 0.3;
+          audio.superShot();
         }
       }
     } else if (currentShot === 'portal') {

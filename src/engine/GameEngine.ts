@@ -2876,6 +2876,10 @@ export class GameEngine {
               // ¡Si es TIRO T-REX: el T-Rex muerde/se come al arquero y lo escupe inhabilitado (KO)!
               if (this.ball.superType === 'trex') {
                 this.spawnImpact(p.x, p.y, p.z, '#22c55e', '#fde047', 1.5, '¡ÑAM!', 0.1);
+              } else if (this.ball.superType === 'ufo') {
+                // ¡Si es TIRO OVNI (Trípode): levanta al arquero abducido por el rayo verde!
+                p.vz = 240;
+                this.spawnImpact(p.x, p.y, p.z, '#4ade80', '#ffffff', 1.45, '¡ABDUCIDO!', 0.09);
               }
               // ¡Si al arquero solo le queda 1 raya (<= 30 HP) O ya tiene la marca de Meteorito/Portal -> LO LEVANTA CON ARQUERO Y TODO PARA GOL!
               if (p.hp <= 30 || isSecondMarkedHit) {
