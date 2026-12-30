@@ -2095,12 +2095,17 @@ export class GameEngine {
           p.vy *= 0.76;
         }
         if (p.stateTimer <= 0) {
-          // Si conectó la 1ra Batidora y aún no encadenó -> ventana de 0.7s para 1 batidora adicional inmediata!
-          if (p.state === 'hurricane' && p.tackleConnected && !p.hurricaneChained) {
-            p.hurricaneChainTimer = 0.7;
-          }
-          // Si falló la barrida o el agarrón sin tocar a nadie -> pierde 1 segundo recuperándose!
-          if ((p.state === 'slide' || p.state === 'shoulder') && !p.tackleConnected) {
+          // Al terminar la Batidora: se queda 1 segundo agachado recuperando energía (si conectó, tiene ventana de 0.7s para encadenar 1 más!)
+          if (p.state === 'hurricane') {
+            if (p.tackleConnected && !p.hurricaneChained) {
+              p.hurricaneChainTimer = 0.7;
+            }
+            p.state = 'recover';
+            p.stateTimer = 1.0;
+            p.vx *= 0.25;
+            p.vy *= 0.25;
+          } else if ((p.state === 'slide' || p.state === 'shoulder') && !p.tackleConnected) {
+            // Si falló la barrida o el agarrón sin tocar a nadie -> pierde 1 segundo recuperándose!
             p.state = 'recover';
             p.stateTimer = 0.95;
             p.vx *= 0.25;
@@ -2326,7 +2331,7 @@ export class GameEngine {
                 audio.ko();
               } else {
                 other.state = 'hurt';
-                other.stateTimer = 1.0;
+                other.stateTimer = 2.0; // +1 segundo extra aturdido tras golpe de Batidora!
                 other.vx = (knockX / len) * 85;
                 other.vy = (knockY / len) * 85;
                 audio.tackle();
@@ -2338,6 +2343,10 @@ export class GameEngine {
             }
 
             this.damagePlayer(other, dmg, knockX, knockY, p.teamIndex);
+            // A los rivales golpeados por la Batidora les suma +1 segundo extra aturdidos (2.0s en total)!
+            if (isHurricane && other.koTimer <= 0) {
+              other.stateTimer = Math.max(other.stateTimer, 2.0);
+            }
 
             // Robar balón limpio a tus pies (incluso si el golpe lo dejó KO!)
             if (victimHadBall) {
