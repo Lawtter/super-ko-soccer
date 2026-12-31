@@ -173,9 +173,20 @@ export function drawChibiSprite(ctx: CanvasRenderingContext2D, p: RenderablePlay
     rot = -0.22;
     offsetY = -4;
   } else if (p.state === 'run' || p.state === 'jump') {
-    col = Math.floor(p.animTime * 10) % 2 === 0 ? 1 : 2;
-    row = 0;
-    offsetY = p.state === 'run' ? -Math.abs(Math.sin(p.animTime * 10)) * 1.6 : -2;
+    if (p.state === 'jump') {
+      col = 1;
+      row = 0;
+      offsetY = -2;
+      rot = -0.06;
+    } else {
+      // Ciclo de carrera completo de 4 fases (impulso -> zancada -> paso -> zancada) con inclinación y rebote anime!
+      const phase = Math.floor(p.animTime * 12) % 4;
+      col = phase === 0 ? 1 : phase === 1 ? 0 : phase === 2 ? 2 : 0;
+      row = 0;
+      const bounceWave = Math.abs(Math.sin(p.animTime * 12 * (Math.PI / 2)));
+      offsetY = -bounceWave * 2.4;
+      rot = phase === 0 || phase === 2 ? 0.09 : -0.03;
+    }
   } else {
     col = 0;
     row = 0;

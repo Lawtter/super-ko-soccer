@@ -58,10 +58,20 @@ export function drawLayeredPlayer(
   const sx = Math.round(p.x - camX);
   const sy = Math.round(p.y - camY);
 
-  // Sombra en el césped
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
-  const shadowW = p.state === 'ko' || p.state === 'slide' ? 16 : 11;
-  ctx.fillRect(sx - Math.floor(shadowW / 2), sy - 2, shadowW, 4);
+  // Sombra ovalada suave 2D HD en el césped (se encoge suavemente al saltar!)
+  const jumpShrink = Math.max(0.45, 1 - p.z * 0.012);
+  const shadowRx = (p.state === 'ko' || p.state === 'slide' ? 9.5 : 7.2) * jumpShrink;
+  const shadowRy = (p.state === 'ko' || p.state === 'slide' ? 3.2 : 2.6) * jumpShrink;
+  ctx.save();
+  const shGrad = ctx.createRadialGradient(sx, sy, 0.5, sx, sy, shadowRx);
+  shGrad.addColorStop(0, 'rgba(0, 0, 0, 0.42)');
+  shGrad.addColorStop(0.7, 'rgba(0, 0, 0, 0.24)');
+  shGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = shGrad;
+  ctx.beginPath();
+  ctx.ellipse(sx, sy, shadowRx, shadowRy, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
 
   // Parpadeo de invulnerabilidad / golpe reciente
   if (p.flashTimer > 0 && Math.floor(p.flashTimer * 20) % 2 === 0) {

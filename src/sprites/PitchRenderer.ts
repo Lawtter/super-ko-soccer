@@ -11,19 +11,6 @@ import {
 
 export { drawStadiumFloodlights };
 
-let stadiumStandsImg: HTMLImageElement | null = null;
-let stadiumStandsReady = false;
-function getStadiumStandsImage(): HTMLImageElement | null {
-  if (!stadiumStandsImg && typeof Image !== 'undefined') {
-    stadiumStandsImg = new Image();
-    stadiumStandsImg.onload = () => {
-      stadiumStandsReady = true;
-    };
-    stadiumStandsImg.src = './assets/stadium_stands_hd.jpg';
-  }
-  return stadiumStandsReady ? stadiumStandsImg : null;
-}
-
 export interface SurfaceParticle {
   x: number;
   y: number;
@@ -103,8 +90,8 @@ export function drawPitch(
     GOAL_DEPTH,
   } = GAME_CONFIG;
 
-  // Fondo exterior oscuro tipo estadio nocturno + GRADAS ILUSTRADAS 2D HD con paralaje arriba!
-  ctx.fillStyle = '#070c18';
+  // Fondo exterior oscuro tipo estadio indoor
+  ctx.fillStyle = '#0f172a';
   ctx.fillRect(0, 0, GAME_CONFIG.CANVAS_W, GAME_CONFIG.VIEW_H);
 
   // Superficie HD texturizada en caché (pasto real, tierra agrietada, hielo con rayones, dunas de arena o césped húmedo!)
@@ -112,27 +99,6 @@ export function drawPitch(
   const fieldY = Math.round(FIELD_TOP - camY);
   const fieldW = FIELD_RIGHT - FIELD_LEFT;
   const fieldH = FIELD_BOTTOM - FIELD_TOP;
-
-  // Gradas nocturnas ilustradas HD (reflectores + público + vallas LED SUPER KO SOCCER) sobre el borde superior
-  if (fieldY > 0) {
-    const stands = getStadiumStandsImage();
-    if (stands) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(0, 0, GAME_CONFIG.CANVAS_W, fieldY + 1);
-      ctx.clip();
-      ctx.imageSmoothingEnabled = true;
-      const panW = GAME_CONFIG.CANVAS_W + 170;
-      const panH = Math.max(fieldY + 2, 56);
-      const scrollRatio = Math.max(
-        0,
-        Math.min(1, camX / Math.max(1, GAME_CONFIG.WORLD_W - GAME_CONFIG.CANVAS_W))
-      );
-      const panX = -Math.round(scrollRatio * 150);
-      ctx.drawImage(stands, panX, fieldY - panH + 1, panW, panH);
-      ctx.restore();
-    }
-  }
 
   const surfaceCanvas = getPitchSurfaceCanvas(pitch);
   ctx.drawImage(surfaceCanvas, fieldX, fieldY, fieldW, fieldH);
@@ -252,11 +218,6 @@ function drawIndoorWalls(
   const meshTop = wallTop - meshH;
   const now = performance.now() / 1000;
 
-  // Si ya cargó el fondo ilustrado HD del estadio nocturno, NO taparlo con el muro gris viejo!
-  if (getStadiumStandsImage()) {
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
-    ctx.fillRect(L, T, fieldW, 4);
-  } else {
   // --- 1) GRADAS / PÚBLICO DE FONDO DETRÁS DE LA MALLA NORTE ---
   ctx.fillStyle = '#0b1220';
   ctx.fillRect(L - 12, meshTop - 8, fieldW + 24, meshH + 8);
@@ -354,7 +315,6 @@ function drawIndoorWalls(
     ctx.fillStyle = sp.fg;
     ctx.fillText(sp.text, px + w / 2, wallTop + 7.8);
   }
-  }
 
   // --- 4) MUROS LATERALES + MALLA LATERAL (IZQUIERDA Y DERECHA, FUERA DE LOS ARCOS) ---
   const drawSideWall = (x: number, y1: number, y2: number, isLeft: boolean) => {
@@ -419,58 +379,212 @@ function drawGoal(
   side: 'left' | 'right',
   ripple: number
 ): void {
-  const shake = ripple > 0 ? Math.round(Math.sin(ripple * 35) * 2.5) : 0;
-  const rx = x + (side === 'left' ? -shake : shake);
+  const dir = side === 'left' ? -1 : 1; // hacia atrás del arco
+  const shake = ripple > 0 ? Math.sin(ripple * 38) * 3.0 : 0;
   const frontX = side === 'left' ? x + w : x;
-  const backX = side === 'left' ? rx : rx + w;
+  const backGroundX = frontX + dir * w + dir * shake;
+  const postH = 26; // altura 2.5D real del travesaño!
+  const backTopX = frontX + dir * (w * 0.72) + dir * shake * 0.85;
+  const topY = y - postH;
+  const botTopY = y + h - postH;
 
   ctx.save();
-  // Sombra interior suave en el césped dentro del arco
-  const shadeGrad = ctx.createLinearGradient(frontX, y, backX, y);
-  shadeGrad.addColorStop(0, 'rgba(9, 13, 22, 0.16)');
-  shadeGrad.addColorStop(1, 'rgba(9, 13, 22, 0.48)');
-  ctx.fillStyle = shadeGrad;
-  ctx.fillRect(rx, y, w, h);
 
-  // Malla de red 2D HD (cuadrícula fina + perspectiva lateral!)
-  ctx.strokeStyle = 'rgba(241, 245, 249, 0.58)';
-  ctx.lineWidth = 0.85;
+  // 1) Sombra proyectada en el césped dentro y alrededor del arco
+  const floorGrad = ctx.createLinearGradient(frontX, y, backGroundX, y);
+  floorGrad.addColorStop(0, 'rgba(6, 12, 18, 0.14)');
+  floorGrad.addColorStop(1, 'rgba(6, 12, 18, 0.44)');
+  ctx.fillStyle = floorGrad;
   ctx.beginPath();
-  for (let gx = 4; gx < w; gx += 4.5) {
-    ctx.moveTo(rx + gx, y + 1);
-    ctx.lineTo(rx + gx, y + h - 1);
+  ctx.moveTo(frontX, y);
+  ctx.lineTo(backGroundX, y + 3);
+  ctx.lineTo(backGroundX, y + h - 3);
+  ctx.lineTo(frontX, y + h);
+  ctx.closePath();
+  ctx.fill();
+
+  // 2) Red trasera inclinada 3D (del travesaño trasero al piso trasero)
+  ctx.fillStyle = 'rgba(226, 232, 240, 0.16)';
+  ctx.beginPath();
+  ctx.moveTo(backTopX, topY + 2);
+  ctx.lineTo(backGroundX, y + 3);
+  ctx.lineTo(backGroundX, y + h - 3);
+  ctx.lineTo(backTopX, botTopY - 2);
+  ctx.closePath();
+  ctx.fill();
+
+  // Líneas de red trasera (diagonales/verticales con perspectiva)
+  ctx.strokeStyle = 'rgba(241, 245, 249, 0.56)';
+  ctx.lineWidth = 0.75;
+  ctx.beginPath();
+  const vSteps = 5;
+  for (let i = 0; i <= vSteps; i++) {
+    const t = i / vSteps;
+    const lx1 = backTopX + (backGroundX - backTopX) * t;
+    const ly1 = topY + 2 + (y + 3 - (topY + 2)) * t;
+    const ly2 = botTopY - 2 + (y + h - 3 - (botTopY - 2)) * t;
+    ctx.moveTo(lx1, ly1);
+    ctx.lineTo(lx1, ly2);
   }
-  for (let gy = 4; gy < h; gy += 4.5) {
-    ctx.moveTo(rx + 1, y + gy);
-    ctx.lineTo(rx + w - 1, y + gy);
+  const hSteps = 12;
+  for (let j = 0; j <= hSteps; j++) {
+    const t = j / hSteps;
+    const yTop = topY + 2 + (botTopY - 2 - (topY + 2)) * t;
+    const yBot = y + 3 + (y + h - 3 - (y + 3)) * t;
+    ctx.moveTo(backTopX, yTop);
+    ctx.lineTo(backGroundX, yBot);
   }
   ctx.stroke();
 
-  // Soportes metálicos traseros
-  ctx.strokeStyle = '#94a3b8';
-  ctx.lineWidth = 1.6;
-  ctx.strokeRect(rx, y, w, h);
+  // 3) Red lateral superior (lado norte del arco)
+  ctx.fillStyle = 'rgba(241, 245, 249, 0.18)';
+  ctx.beginPath();
+  ctx.moveTo(frontX, topY);
+  ctx.lineTo(backTopX, topY + 2);
+  ctx.lineTo(backGroundX, y + 3);
+  ctx.lineTo(frontX, y);
+  ctx.closePath();
+  ctx.fill();
 
-  // Postes frontales 3D tubulares blancos con contorno oscuro de tinta!
-  ctx.fillStyle = '#090d16';
-  ctx.fillRect(frontX - 2.4, y - 2.4, 4.8, h + 4.8);
-  const postGrad = ctx.createLinearGradient(frontX - 1.5, y, frontX + 1.5, y);
-  postGrad.addColorStop(0, '#ffffff');
-  postGrad.addColorStop(0.6, '#e2e8f0');
-  postGrad.addColorStop(1, '#94a3b8');
-  ctx.fillStyle = postGrad;
-  ctx.fillRect(frontX - 1.4, y - 1.4, 2.8, h + 2.8);
-
-  // Esquinas reforzadas de los postes
-  for (const py of [y, y + h]) {
-    ctx.beginPath();
-    ctx.arc(frontX, py, 2.6, 0, Math.PI * 2);
-    ctx.fillStyle = '#ffffff';
-    ctx.fill();
-    ctx.strokeStyle = '#090d16';
-    ctx.lineWidth = 1.1;
-    ctx.stroke();
+  ctx.strokeStyle = 'rgba(248, 250, 252, 0.62)';
+  ctx.lineWidth = 0.7;
+  ctx.beginPath();
+  for (let i = 1; i <= 4; i++) {
+    const t = i / 5;
+    ctx.moveTo(frontX + (backTopX - frontX) * t, topY + 2 * t);
+    ctx.lineTo(frontX + (backGroundX - frontX) * t, y + 3 * t);
   }
+  for (let j = 1; j <= 4; j++) {
+    const t = j / 5;
+    const bx1 = frontX;
+    const by1 = topY + (y - topY) * t;
+    const bx2 = backTopX + (backGroundX - backTopX) * t;
+    const by2 = topY + 2 + (y + 3 - (topY + 2)) * t;
+    ctx.moveTo(bx1, by1);
+    ctx.lineTo(bx2, by2);
+  }
+  ctx.stroke();
+
+  // 4) Techo de la red (entre travesaño delantero y travesaño trasero)
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.13)';
+  ctx.beginPath();
+  ctx.moveTo(frontX, topY);
+  ctx.lineTo(backTopX, topY + 2);
+  ctx.lineTo(backTopX, botTopY - 2);
+  ctx.lineTo(frontX, botTopY);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.strokeStyle = 'rgba(248, 250, 252, 0.5)';
+  ctx.lineWidth = 0.7;
+  ctx.beginPath();
+  for (let i = 1; i <= 3; i++) {
+    const t = i / 4;
+    const tx = frontX + (backTopX - frontX) * t;
+    ctx.moveTo(tx, topY + 2 * t);
+    ctx.lineTo(tx, botTopY - 2 * t);
+  }
+  for (let j = 1; j <= 11; j++) {
+    const t = j / 12;
+    const yFront = topY + (botTopY - topY) * t;
+    const yBack = topY + 2 + (botTopY - 2 - (topY + 2)) * t;
+    ctx.moveTo(frontX, yFront);
+    ctx.lineTo(backTopX, yBack);
+  }
+  ctx.stroke();
+
+  // 5) Red lateral inferior (lado sur del arco)
+  ctx.fillStyle = 'rgba(241, 245, 249, 0.22)';
+  ctx.beginPath();
+  ctx.moveTo(frontX, botTopY);
+  ctx.lineTo(backTopX, botTopY - 2);
+  ctx.lineTo(backGroundX, y + h - 3);
+  ctx.lineTo(frontX, y + h);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.strokeStyle = 'rgba(248, 250, 252, 0.65)';
+  ctx.lineWidth = 0.75;
+  ctx.beginPath();
+  for (let i = 1; i <= 4; i++) {
+    const t = i / 5;
+    ctx.moveTo(frontX + (backTopX - frontX) * t, botTopY - 2 * t);
+    ctx.lineTo(frontX + (backGroundX - frontX) * t, y + h - 3 * t);
+  }
+  for (let j = 1; j <= 4; j++) {
+    const t = j / 5;
+    const by1 = botTopY + (y + h - botTopY) * t;
+    const bx2 = backTopX + (backGroundX - backTopX) * t;
+    const by2 = botTopY - 2 + (y + h - 3 - (botTopY - 2)) * t;
+    ctx.moveTo(frontX, by1);
+    ctx.lineTo(bx2, by2);
+  }
+  ctx.stroke();
+
+  // 6) Soportes metálicos traseros (tubos grises de anclaje estilo estadio FIFA/Arcade!)
+  ctx.strokeStyle = '#475569';
+  ctx.lineWidth = 2.0;
+  ctx.beginPath();
+  // Base trasera
+  ctx.moveTo(frontX, y);
+  ctx.lineTo(backGroundX, y + 3);
+  ctx.lineTo(backGroundX, y + h - 3);
+  ctx.lineTo(frontX, y + h);
+  // Tirantes superiores e inclinados
+  ctx.moveTo(frontX, topY);
+  ctx.lineTo(backTopX, topY + 2);
+  ctx.lineTo(backGroundX, y + 3);
+  ctx.moveTo(frontX, botTopY);
+  ctx.lineTo(backTopX, botTopY - 2);
+  ctx.lineTo(backGroundX, y + h - 3);
+  ctx.moveTo(backTopX, topY + 2);
+  ctx.lineTo(backTopX, botTopY - 2);
+  ctx.stroke();
+
+  // 7) MARCO FRONTAL 3D (2 postes verticales + travesaño superior tubular blanco brillante con contorno negro!)
+  const drawTube = (x1: number, y1: number, x2: number, y2: number, width: number) => {
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#090d16';
+    ctx.lineWidth = width + 2.0;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = width * 0.45;
+    ctx.beginPath();
+    ctx.moveTo(x1 - 0.5, y1 - 0.5);
+    ctx.lineTo(x2 - 0.5, y2 - 0.5);
+    ctx.stroke();
+  };
+
+  // Poste superior (vertical desde el piso y hasta topY)
+  drawTube(frontX, y, frontX, topY, 3.2);
+  // Travesaño horizontal (de topY a botTopY)
+  drawTube(frontX, topY, frontX, botTopY, 3.4);
+  // Poste inferior (vertical desde y+h hasta botTopY)
+  drawTube(frontX, y + h, frontX, botTopY, 3.2);
+
+  // Bases metálicas ancladas al césped
+  for (const py of [y, y + h]) {
+    ctx.fillStyle = '#090d16';
+    ctx.beginPath();
+    ctx.ellipse(frontX, py, 3.2, 1.8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.ellipse(frontX, py - 0.5, 2.2, 1.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
   ctx.restore();
 }
 
