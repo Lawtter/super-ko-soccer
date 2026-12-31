@@ -80,6 +80,7 @@ export interface PlayerEntity extends RenderablePlayer {
   hurricaneBoostAwarded: boolean;
   hurricaneCharge: number; // 0..3 (3 planchas/agarres o combo Barrida+Agarre -> carga la Batidora!)
   hurricaneReady: boolean;
+  callPassTimer: number; // > 0 cuando pide el pase con C (muestra globito hablando "¡PÁSALA!")
   lastCombatMove: 'none' | 'slide' | 'shoulder' | 'hurricane' | 'dive';
   comboTimer: number;
   cactusThornsPending: boolean;
@@ -404,6 +405,7 @@ export class GameEngine {
           hurricaneBoostAwarded: false,
           hurricaneCharge: 0,
           hurricaneReady: false,
+          callPassTimer: 0,
           lastCombatMove: 'none',
           comboTimer: 0,
           cactusThornsPending: false,
@@ -971,9 +973,17 @@ export class GameEngine {
         ? this.getUserCaptain()
         : (this.players.find((p) => p.teamIndex === 1 && p.isCaptain) ?? this.getUserCaptain());
     const ballOwner = this.getBallOwner();
+    const cTap = Boolean(input.cTapJustPressed);
+    const cHigh = Boolean(input.cHighJustPressed);
+    const cAny = cTap || cHigh;
+
+    // Mantener C sostenido sin balón -> animación del jugador hablando/llamando el pase ("¡PÁSALA!")
+    if (input.cHeld && !cap.hasBall && !this.isIncapacitated(cap)) {
+      cap.callPassTimer = Math.max(cap.callPassTimer, 0.35);
+    }
 
     // --- ÓRDENES INMEDIATAS A COMPAÑERO (O ARQUERO PROPIO) CON BALÓN ---
-    // A = Pase directo a ti, C = Pase/saque alto directo a ti, B = ¡DISPARAR / SÚPER TIRO AL ARCO (solo jugadores de campo)!
+    // C (1 toque) = Pase bajo a ti, C (2 toques o sostenido) = Pase/saque alto a ti, B = ¡DISPARAR / SÚPER TIRO AL ARCO!
     if (
       ballOwner &&
       ballOwner.teamIndex === teamIndex &&
@@ -989,25 +999,19 @@ export class GameEngine {
         this.shootBall(ballOwner, aimX, aimY, useSuper, false);
         return;
       }
-      if (input.aJustPressed && !this.isIncapacitated(cap)) {
-        this.passBallToTarget(ballOwner, cap, false);
-        return;
-      }
-      if (input.jumpJustPressed && !this.isIncapacitated(cap)) {
-        // Si es tu arquero o compañero -> ¡te lanza el pase/saque alto directo a ti y tu capitán NO salta en vano!
-        this.passBallToTarget(ballOwner, cap, true);
+      if (cAny && !this.isIncapacitated(cap)) {
+        cap.callPassTimer = cHigh ? 0.72 : 0.45;
+        this.passBallToTarget(ballOwner, cap, cHigh);
         return;
       }
     }
 
-    // --- PEDIR PASE DE CABEZA / DE PRIMERA A UN COMPAÑERO CUANDO EL BALÓN VIENE EN EL AIRE ---
-    // Si pulsas C (Salto) o A (Pase) mientras el balón está volando cerca de un defensa/compañero,
-    // ¡el defensa salta y te lo CABECEA directo sin esperar a que caiga completamente al piso!
+    // --- PEDIR PASE DE CABEZA / DE PRIMERA A UN COMPAÑERO CON C CUANDO EL BALÓN VIENE EN EL AIRE ---
     if (
       !ballOwner &&
       !this.ball.superType &&
       !this.isIncapacitated(cap) &&
-      (input.jumpJustPressed || input.aJustPressed)
+      cAny
     ) {
       const distCapToBall = Math.hypot(this.ball.x - cap.x, this.ball.y - cap.y);
       if (distCapToBall > 42) {
@@ -1029,14 +1033,13 @@ export class GameEngine {
           }
         }
         if (bestMate && bestDist < 125) {
+          cap.callPassTimer = 0.6;
           if (bestDist < 42 && this.ball.z < 54 && this.ball.pickupCooldown <= 0) {
-            this.headerPassToTarget(bestMate, cap, input.jumpJustPressed);
+            this.headerPassToTarget(bestMate, cap, cHigh);
             return;
           }
-          // Si todavía está bajando, el defensa corre al balón y lo cabecea apenas entre en alcance!
           bestMate.orderType = 'pass';
           bestMate.orderTimer = 1.4;
-          // Return tanto con C como con A: evita que tu capitán se barra cuando solo estaba pidiendo el pase!
           return;
         }
       }
@@ -1113,15 +1116,15 @@ export class GameEngine {
       }
     }
 
-    // --- SALTO CON 2 BOTONES (A + B juntos): ¡Salta incluso CON el balón para hacer Chilena / Súper Tiro! ---
+    // --- SALTO CON 2 BOTONES JUNTOS (A+B, A+C o B+C): ¡Salta tanto CON balón como SIN balón! ---
     if (input.abJustPressed && cap.koTimer <= 0 && cap.z <= 0.5 && cap.state !== 'slide') {
-      cap.vz = GAME_CONFIG.PLAYER_JUMP_BALL_VEL;
+      cap.vz = cap.hasBall ? GAME_CONFIG.PLAYER_JUMP_BALL_VEL : GAME_CONFIG.PLAYER_JUMP_VEL;
       cap.state = 'jump';
       audio.jump();
       return;
     }
 
-    // --- ACCIONES EN EL AIRE (A = Cabezazo con balón / Codazo-Plancha voladora sin balón; B = Chilena con balón / Batidora sin balón!) ---
+    // --- ACCIONES EN EL AIRE (A = Cabezazo/Plancha, B = Chilena/Batidora, C = Pase aéreo) ---
     if (
       cap.z > 2 &&
       cap.koTimer <= 0 &&
@@ -1130,7 +1133,7 @@ export class GameEngine {
       cap.state !== 'bicycle' &&
       cap.state !== 'header'
     ) {
-      if (input.bJustPressed || input.aJustPressed) {
+      if (input.bJustPressed || input.aJustPressed || cAny) {
         const distToBall = Math.hypot(this.ball.x - cap.x, this.ball.y - cap.y);
         const canAerialShot =
           cap.hasBall ||
@@ -1140,9 +1143,15 @@ export class GameEngine {
             Math.abs(this.ball.z - cap.z) < 42);
 
         if (canAerialShot) {
+          if (cAny) {
+            this.passBall(cap, input.dx, input.dy, cHigh);
+            cap.state = 'header';
+            cap.stateTimer = 0.34;
+            return;
+          }
           const useSuper = this.canUseSuperShot(cap);
           if (input.aJustPressed) {
-            // ¡CABEZAZO EN PALOMITA! (impulso frontal + remate picado rápido)
+            // ¡CABEZAZO EN PALOMITA!
             this.shootBall(cap, input.dx, input.dy, useSuper, true);
             cap.state = 'header';
             cap.stateTimer = 0.42;
@@ -1156,7 +1165,7 @@ export class GameEngine {
           return;
         }
 
-        // Sin balón en el aire + B -> ¡BATIDORA (requiere tenerla cargada con 3 golpes o combo Barrida+Agarre!)
+        // Sin balón en el aire + B -> ¡BATIDORA (requiere tenerla cargada)!
         if (input.bJustPressed) {
           if (cap.hurricaneReady && !cap.hurricaneUsedInJump) {
             this.startHurricaneKick(cap, input.dx, input.dy);
@@ -1166,7 +1175,7 @@ export class GameEngine {
           return;
         }
 
-        // Sin balón en el aire + A -> ¡CODAZO / PLANCHA VOLADORA en picada (siempre disponible)!
+        // Sin balón en el aire + A -> ¡CODAZO / PLANCHA VOLADORA en picada!
         if (input.aJustPressed) {
           this.startAerialDive(cap, input.dx, input.dy);
           return;
@@ -1174,35 +1183,26 @@ export class GameEngine {
       }
     }
 
-    // --- SI EL CAPITÁN TIENE EL BALÓN ---
+    // --- SI EL CAPITÁN TIENE EL BALÓN: C = PASE (1 toque = bajo, 2 toques/sostenido = alto), B = TIRO / SÚPER TIRO ---
     if (cap.hasBall && cap.koTimer <= 0) {
       const capInPit = cap.z <= 2 && this.getSandPitAt(cap.x, cap.y) !== null;
-      if (input.aJustPressed) {
+      if (cTap) {
         if (capInPit) {
           audio.wallBounce();
         } else {
           this.passBall(cap, input.dx, input.dy, false);
         }
-      } else if (input.jumpJustPressed) {
-        // Botón C con balón -> PASE ALTO / CENTRO BOMBEADO (¡también saca el balón de un bache de arena!)
+      } else if (cHigh) {
+        // 2 toques rápidos o sostener C -> PASE ALTO / CENTRO BOMBEADO (¡saca el balón de baches de arena!)
         this.passBall(cap, input.dx, input.dy, true);
       } else if (input.bJustPressed) {
         const useSuper = this.canUseSuperShot(cap);
-        // Patear con B desde un bache también eleva el balón para sacarlo limpio!
         this.shootBall(cap, input.dx, input.dy, useSuper, capInPit);
       }
       return;
     }
 
-    // --- SALTO (Botón C / Espacio) cuando NO tienes balón -> para conectar chilenas y cabezazos ---
-    if (input.jumpJustPressed && cap.koTimer <= 0 && cap.z <= 0.5 && cap.state !== 'slide') {
-      cap.vz = GAME_CONFIG.PLAYER_JUMP_VEL;
-      cap.state = 'jump';
-      audio.jump();
-      return;
-    }
-
-    // --- REMATE DE PRIMERA / VOLEA sin dejarla caer cuando viene un pase hacia ti! ---
+    // --- REMATE / PASE DE PRIMERA sin dejarla caer cuando viene un pase hacia ti! ---
     if (
       !cap.hasBall &&
       ballOwner === null &&
@@ -1211,7 +1211,7 @@ export class GameEngine {
       cap.koTimer <= 0 &&
       cap.z <= 0.5 &&
       cap.state !== 'slide' &&
-      (input.bJustPressed || input.aJustPressed)
+      (input.bJustPressed || cAny)
     ) {
       const distBall = Math.hypot(this.ball.x - cap.x, this.ball.y - cap.y);
       if (distBall < 54 && this.ball.z < 40) {
@@ -1222,8 +1222,8 @@ export class GameEngine {
           cap.stateTimer = 0.36;
           return;
         }
-        if (input.aJustPressed) {
-          this.passBall(cap, input.dx, input.dy, false);
+        if (cAny) {
+          this.passBall(cap, input.dx, input.dy, cHigh);
           cap.state = 'volley';
           cap.stateTimer = 0.28;
           return;
@@ -1231,8 +1231,7 @@ export class GameEngine {
       }
     }
 
-    // --- SIN BALÓN: BARRIDA (A) / AGARRÓN (B) + ORDEN DE PRESIÓN A COMPAÑEROS ---
-    // Evita barridas/agarrones accidentales justo después de soltar un pase o remate propio!
+    // --- SIN BALÓN: A = BARRIDA, B = AGARRÓN (100% separados de C = PASES!) ---
     const justPassedOrKicked =
       cap.state === 'kick' ||
       cap.state === 'volley' ||
@@ -2287,6 +2286,7 @@ export class GameEngine {
     for (const p of this.players) {
       p.animTime += dt;
       if (p.flashTimer > 0) p.flashTimer = Math.max(0, p.flashTimer - dt);
+      if (p.callPassTimer > 0) p.callPassTimer = Math.max(0, p.callPassTimer - dt);
       if (p.stealCooldown > 0) p.stealCooldown = Math.max(0, p.stealCooldown - dt);
       if (p.rockCooldown > 0) p.rockCooldown = Math.max(0, p.rockCooldown - dt);
       if (p.tornadoCooldown > 0) p.tornadoCooldown = Math.max(0, p.tornadoCooldown - dt);
@@ -3694,6 +3694,7 @@ export class GameEngine {
         keeperMarked: Boolean(p.keeperMarked),
         hurricaneReady: p.hurricaneReady,
         hurricaneCharge: p.hurricaneCharge,
+        callPassTimer: p.callPassTimer > 0 ? Math.round(p.callPassTimer * 100) / 100 : 0,
         ...(includeStatic ? { cosmetics: p.cosmetics } : {}),
       })),
       meteorCraters: this.meteorCraters,

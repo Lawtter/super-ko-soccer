@@ -575,18 +575,19 @@ body.in-match .btn-wifi-pill {
   transition: transform 0.04s linear;
 }
 
+/* Triángulo ergonómico: C arriba-centro, A abajo-izquierda, B abajo-derecha */
 .action-pad {
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
-  gap: 6px;
+  align-items: center;
+  gap: 2px;
   pointer-events: auto;
   touch-action: none;
 }
 
 .ab-row {
   display: flex;
-  gap: 16px;
+  gap: 22px;
 }
 
 .btn-wrap {

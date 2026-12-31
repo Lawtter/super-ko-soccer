@@ -47,6 +47,7 @@ export interface NetPlayerState {
   keeperMarked: boolean;
   hurricaneReady: boolean;
   hurricaneCharge: number;
+  callPassTimer?: number;
   cosmetics?: PlayerCosmetics;
 }
 

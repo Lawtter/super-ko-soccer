@@ -3,10 +3,13 @@ export interface InputSnapshot {
   dy: number;
   aHeld: boolean;
   bHeld: boolean;
+  cHeld?: boolean;
   aJustPressed: boolean;
   bJustPressed: boolean;
   abJustPressed: boolean;
   jumpJustPressed: boolean;
+  cTapJustPressed?: boolean;
+  cHighJustPressed?: boolean;
   startJustPressed: boolean;
   leftJustPressed: boolean;
   rightJustPressed: boolean;
@@ -31,9 +34,13 @@ export class InputManager {
   private prevUp = false;
   private prevDown = false;
 
-  // Ventana corta (~65ms) para detectar A+B simultáneos sin disparar pase/tiro por accidente
+  // Ventana corta para detectar 2 botones simultáneos (= SALTO!) y toque corto vs sostenido/doble toque en C (PASE)
   private pendingA = 0;
   private pendingB = 0;
+  private pendingC = 0;
+  private cHoldMs = 0;
+  private cHoldFired = false;
+  private lastCTapTime = 0;
   private suppressReleaseChord = false;
   private lastPollTime = performance.now();
 
@@ -178,50 +185,74 @@ export class InputManager {
 
     const aHeld = this.keys.has('KeyZ') || this.keys.has('KeyJ') || this.touchA;
     const bHeld = this.keys.has('KeyX') || this.keys.has('KeyK') || this.touchB;
-    const abHeld = aHeld && bHeld;
-    const jumpKey =
-      this.keys.has('Space') ||
-      this.keys.has('KeyC') ||
-      this.keys.has('KeyL') ||
-      this.touchJump;
+    const cHeld = this.keys.has('KeyC') || this.keys.has('KeyL') || this.touchJump;
+    const spaceJump = this.keys.has('Space');
+    const heldCount = (aHeld ? 1 : 0) + (bHeld ? 1 : 0) + (cHeld ? 1 : 0);
+    const twoButtonsHeld = heldCount >= 2;
     const startHeld = this.keys.has('Enter') || this.keys.has('Escape');
 
     const rawAEdge = aHeld && !this.prevA;
     const rawBEdge = bHeld && !this.prevB;
+    const rawCEdge = cHeld && !this.prevJump;
+    const rawCRelease = !cHeld && this.prevJump;
 
-    if (!aHeld || !bHeld) {
+    if (heldCount < 2) {
       this.suppressReleaseChord = false;
     }
 
     let abJustPressed = false;
     let aJustPressed = false;
     let bJustPressed = false;
+    let cTapJustPressed = false;
+    let cHighJustPressed = false;
 
-    if (abHeld && !this.prevAB) {
+    // Presionar 2 botones cualesquiera juntos (A+B, A+C o B+C) -> ¡SALTAR (con o sin balón)!
+    if ((twoButtonsHeld && !this.prevAB) || (spaceJump && !this.prevAB)) {
       abJustPressed = true;
       this.pendingA = 0;
       this.pendingB = 0;
+      this.pendingC = 0;
+      this.cHoldMs = 0;
+      this.cHoldFired = true; // evita que al soltar C del salto haga un pase accidental
       this.suppressReleaseChord = true;
     } else if (!this.suppressReleaseChord) {
-      const CHORD_WINDOW_MS = 45;
+      const CHORD_WINDOW_MS = 65;
       if (rawAEdge) {
-        if (this.pendingB > 0) {
+        if (this.pendingB > 0 || this.pendingC > 0 || bHeld || cHeld) {
           abJustPressed = true;
           this.pendingA = 0;
           this.pendingB = 0;
+          this.pendingC = 0;
+          this.cHoldFired = true;
           this.suppressReleaseChord = true;
         } else {
           this.pendingA = CHORD_WINDOW_MS;
         }
       }
-      if (rawBEdge) {
-        if (this.pendingA > 0) {
+      if (rawBEdge && !abJustPressed) {
+        if (this.pendingA > 0 || this.pendingC > 0 || aHeld || cHeld) {
           abJustPressed = true;
           this.pendingA = 0;
           this.pendingB = 0;
+          this.pendingC = 0;
+          this.cHoldFired = true;
           this.suppressReleaseChord = true;
         } else {
           this.pendingB = CHORD_WINDOW_MS;
+        }
+      }
+      if (rawCEdge && !abJustPressed) {
+        if (this.pendingA > 0 || this.pendingB > 0 || aHeld || bHeld) {
+          abJustPressed = true;
+          this.pendingA = 0;
+          this.pendingB = 0;
+          this.pendingC = 0;
+          this.cHoldFired = true;
+          this.suppressReleaseChord = true;
+        } else {
+          this.pendingC = CHORD_WINDOW_MS;
+          this.cHoldMs = 0;
+          this.cHoldFired = false;
         }
       }
 
@@ -240,6 +271,34 @@ export class InputManager {
             bJustPressed = true;
           }
         }
+        if (this.pendingC > 0) {
+          this.pendingC -= elapsedMs;
+          if (this.pendingC <= 0) {
+            this.pendingC = 0;
+          }
+        }
+
+        // Botón C (PASE): sostenido >= 220ms -> PASE ALTO / PEDIR PASE; 1 toque corto -> PASE BAJO; 2 toques rápidos -> PASE ALTO!
+        if (cHeld && !this.cHoldFired) {
+          this.cHoldMs += elapsedMs;
+          if (this.cHoldMs >= 220) {
+            this.cHoldFired = true;
+            cHighJustPressed = true;
+          }
+        }
+        if (rawCRelease) {
+          if (!this.cHoldFired) {
+            if (now - this.lastCTapTime <= 270) {
+              cHighJustPressed = true;
+              this.lastCTapTime = 0;
+            } else {
+              cTapJustPressed = true;
+              this.lastCTapTime = now;
+            }
+          }
+          this.cHoldMs = 0;
+          this.cHoldFired = false;
+        }
       }
     }
 
@@ -248,10 +307,13 @@ export class InputManager {
       dy,
       aHeld,
       bHeld,
+      cHeld,
       aJustPressed,
       bJustPressed,
       abJustPressed,
-      jumpJustPressed: jumpKey && !this.prevJump,
+      jumpJustPressed: cTapJustPressed || cHighJustPressed,
+      cTapJustPressed,
+      cHighJustPressed,
       startJustPressed: startHeld && !this.prevStart,
       leftJustPressed: left && !this.prevLeft,
       rightJustPressed: right && !this.prevRight,
@@ -261,8 +323,8 @@ export class InputManager {
 
     this.prevA = aHeld;
     this.prevB = bHeld;
-    this.prevAB = abHeld;
-    this.prevJump = jumpKey;
+    this.prevAB = twoButtonsHeld || spaceJump;
+    this.prevJump = cHeld;
     this.prevStart = startHeld;
     this.prevLeft = left;
     this.prevRight = right;

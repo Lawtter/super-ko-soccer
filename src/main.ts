@@ -171,6 +171,8 @@ const lanClient = new LanClient({
       bJustPressed: remoteP2Input.bJustPressed || inp.bJustPressed,
       abJustPressed: remoteP2Input.abJustPressed || inp.abJustPressed,
       jumpJustPressed: remoteP2Input.jumpJustPressed || inp.jumpJustPressed,
+      cTapJustPressed: Boolean(remoteP2Input.cTapJustPressed || inp.cTapJustPressed),
+      cHighJustPressed: Boolean(remoteP2Input.cHighJustPressed || inp.cHighJustPressed),
       startJustPressed: remoteP2Input.startJustPressed || inp.startJustPressed,
     };
   },
@@ -792,6 +794,8 @@ function update(dt: number): void {
       remoteP2Input.bJustPressed = false;
       remoteP2Input.abJustPressed = false;
       remoteP2Input.jumpJustPressed = false;
+      remoteP2Input.cTapJustPressed = false;
+      remoteP2Input.cHighJustPressed = false;
       remoteP2Input.startJustPressed = false;
 
       sendHostSnapshot(dt);

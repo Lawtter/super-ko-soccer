@@ -46,6 +46,8 @@ export interface RenderablePlayer {
   hurricaneReady?: boolean;
   /** Nivel de carga de Batidora acumulada (0..3) para mostrar aura de poder alrededor del jugador */
   overdriveLevel?: number;
+  /** Temporizador > 0 cuando el jugador está hablando / pidiendo el pase con C sostenido */
+  callPassTimer?: number;
   cosmetics: PlayerCosmetics;
 }
 
@@ -155,6 +157,54 @@ export function drawLayeredPlayer(
   // --- PARTÍCULAS Y RAYOS DE OVERDRIVE AL FRENTE DEL JUGADOR (+1 / +2 / +3 MAX) ---
   if (odLevel > 0) {
     drawPlayerOverdriveFront(ctx, sx, drawY, odLevel);
+  }
+
+  // --- ANIMACIÓN DEL JUGADOR HABLANDO / PIDIENDO EL PASE (globito cómic "¡PÁSALA!" + ondas de voz) ---
+  if ((p.callPassTimer ?? 0) > 0 && p.state !== 'ko') {
+    const bob = Math.sin(performance.now() * 0.018) * 1.6;
+    const bx = sx + p.facing * 4;
+    const by = drawY - 40 + bob;
+    ctx.save();
+    // Ondas sonoras saliendo de la boca
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 1.2;
+    for (let w = 0; w < 2; w++) {
+      const r = 4 + w * 3.2;
+      ctx.beginPath();
+      ctx.arc(
+        sx + p.facing * 6,
+        drawY - 24,
+        r,
+        p.facing > 0 ? -0.65 : Math.PI - 0.65,
+        p.facing > 0 ? 0.65 : Math.PI + 0.65
+      );
+      ctx.stroke();
+    }
+    // Globito cómic limpio
+    const label = '¡PÁSALA!';
+    ctx.font = 'bold 6.5px "Segoe UI", Arial, sans-serif';
+    const tw = Math.max(32, ctx.measureText(label).width + 7);
+    const bh = 11;
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(bx - tw / 2, by - bh, tw, bh, 4);
+    ctx.fill();
+    ctx.stroke();
+    // Piquito apuntando a la cabeza
+    ctx.beginPath();
+    ctx.moveTo(bx - 2.5, by);
+    ctx.lineTo(bx, by + 3.5);
+    ctx.lineTo(bx + 2.5, by);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Texto
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#0f172a';
+    ctx.fillText(label, bx, by - 3);
+    ctx.restore();
   }
 
   // Bloque de hielo translúcido si está congelado por el Tiro Congelador!
