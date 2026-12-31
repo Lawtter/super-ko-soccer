@@ -972,16 +972,15 @@ export class GameEngine {
         : (this.players.find((p) => p.teamIndex === 1 && p.isCaptain) ?? this.getUserCaptain());
     const ballOwner = this.getBallOwner();
 
-    // --- ÓRDENES INMEDIATAS A COMPAÑERO CON BALÓN (A = Pase, C = Centro, B = ¡DISPARAR / SÚPER TIRO AL ARCO!) ---
-    // Funciona SIEMPRE (incluso si tu capitán está KO, en el aire o barriéndose) para que tu compañero dispare al instante!
+    // --- ÓRDENES INMEDIATAS A COMPAÑERO (O ARQUERO PROPIO) CON BALÓN ---
+    // A = Pase directo a ti, C = Pase/saque alto directo a ti, B = ¡DISPARAR / SÚPER TIRO AL ARCO (solo jugadores de campo)!
     if (
       ballOwner &&
       ballOwner.teamIndex === teamIndex &&
       !ballOwner.isCaptain &&
-      !ballOwner.isKeeper &&
       !this.isIncapacitated(ballOwner)
     ) {
-      if (input.bJustPressed) {
+      if (input.bJustPressed && !ballOwner.isKeeper) {
         const useSuper = this.canUseSuperShot(ballOwner);
         const goalX = this.getTargetGoalX(teamIndex);
         const goalCenterY = (GAME_CONFIG.GOAL_TOP + GAME_CONFIG.GOAL_BOTTOM) / 2;
@@ -995,6 +994,7 @@ export class GameEngine {
         return;
       }
       if (input.jumpJustPressed && !this.isIncapacitated(cap)) {
+        // Si es tu arquero o compañero -> ¡te lanza el pase/saque alto directo a ti y tu capitán NO salta en vano!
         this.passBallToTarget(ballOwner, cap, true);
         return;
       }
@@ -1659,6 +1659,10 @@ export class GameEngine {
     this.ball.vy = 0;
     this.ball.vz = 0;
     this.ball.pickupCooldown = 0.12;
+    // Al recibir un pase, el compañero de campo conduce el balón antes de pensar en pasar (nunca lo devuelve al instante!)
+    if (!p.isCaptain && !p.isKeeper) {
+      p.aiThinkTimer = Math.max(p.aiThinkTimer, 1.55);
+    }
   }
 
   private getBallOwner(): PlayerEntity | null {
@@ -1801,13 +1805,25 @@ export class GameEngine {
           const distGoal = Math.abs(goalX - p.x);
 
           if (p.teamIndex === 0) {
-            // Compañero del usuario: puede tirar centro alto al capitán si el capitán está cerca del área
+            // Compañero del usuario: avanza con el balón; dispara cerca del arco y solo devuelve el pase si lo presionan o el capitán está más adelantado!
             if (distGoal < 125) {
               const useSuper = this.canUseSuperShot(p);
               this.shootBall(p, attackDir, 0, useSuper, false);
-            } else if (Math.random() < tactic.passRate) {
+            } else {
               const cap = this.getUserCaptain();
-              if (!this.isIncapacitated(cap) && Math.hypot(cap.x - p.x, cap.y - p.y) < 195) {
+              const pressured = this.players.some(
+                (opp) =>
+                  opp.teamIndex !== p.teamIndex &&
+                  !this.isIncapacitated(opp) &&
+                  Math.hypot(opp.x - p.x, opp.y - p.y) < 48
+              );
+              const capAhead =
+                attackDir === 1 ? cap.x > p.x + 28 : cap.x < p.x - 28;
+              if (
+                !this.isIncapacitated(cap) &&
+                Math.hypot(cap.x - p.x, cap.y - p.y) < 210 &&
+                (pressured || (capAhead && Math.random() < tactic.passRate * 0.55))
+              ) {
                 const capInAttackBox = Math.abs(goalX - cap.x) < 250;
                 const wantHigh = capInAttackBox && Math.random() < 0.45;
                 this.passBallToTarget(p, cap, wantHigh);
@@ -2779,13 +2795,12 @@ export class GameEngine {
 
             this.damagePlayer(other, dmg, knockX, knockY, p.teamIndex);
             // A los rivales golpeados por la Batidora les suma +1 segundo extra aturdidos (2.0s en total)
-            // Y ¡acumula +1 carga de poder (hasta +3 MAX) por cada Batidora encadenada!
+            // Y ¡CADA rival golpeado por la Batidora suma +1 carga (2 rivales = +2, 3 rivales = +3 MAX)!
             if (isHurricane && !isAlly) {
               if (other.koTimer <= 0) {
                 other.stateTimer = Math.max(other.stateTimer, 2.0);
               }
-              if (!p.hurricaneBoostAwarded && this.superPowerBonus[p.teamIndex] < 3) {
-                p.hurricaneBoostAwarded = true;
+              if (this.superPowerBonus[p.teamIndex] < 3) {
                 this.superPowerBonus[p.teamIndex] = Math.min(3, this.superPowerBonus[p.teamIndex] + 1);
                 const lvl = this.superPowerBonus[p.teamIndex];
                 const lbl =
@@ -2795,7 +2810,7 @@ export class GameEngine {
                       ? '⚡ +2 MEGA PODER!'
                       : '🌀 +1 PODER!';
                 const c1 = lvl >= 3 ? '#f43f5e' : lvl === 2 ? '#38bdf8' : '#f97316';
-                this.spawnImpact(p.x, p.y, p.z + 12, c1, '#fde047', 1.15 + lvl * 0.14, lbl, 0.045);
+                this.spawnImpact(other.x, other.y, other.z + 12, c1, '#fde047', 1.15 + lvl * 0.14, lbl, 0.045);
                 audio.hurricaneChargeUp(lvl);
               }
             } else if (isHurricane && other.koTimer <= 0) {
