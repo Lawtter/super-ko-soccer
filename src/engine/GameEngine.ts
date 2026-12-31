@@ -1183,7 +1183,7 @@ export class GameEngine {
       }
     }
 
-    // --- SI EL CAPITÁN TIENE EL BALÓN: C = PASE (1 toque = bajo, 2 toques/sostenido = alto), B = TIRO / SÚPER TIRO ---
+    // --- SI EL CAPITÁN TIENE EL BALÓN: C = PASE (1 toque = bajo, 2 toques/sostenido = alto), B = TIRO / SÚPER TIRO, A = BARRIDA ---
     if (cap.hasBall && cap.koTimer <= 0) {
       const capInPit = cap.z <= 2 && this.getSandPitAt(cap.x, cap.y) !== null;
       if (cTap) {
@@ -1198,6 +1198,13 @@ export class GameEngine {
       } else if (input.bJustPressed) {
         const useSuper = this.canUseSuperShot(cap);
         this.shootBall(cap, input.dx, input.dy, useSuper, capInPit);
+      } else if (input.aJustPressed && cap.z <= 0.5 && cap.state !== 'slide') {
+        // ¡Barrida incluso llevando el balón: adelanta ligeramente la pelota y barre al rival!
+        const dirX = Math.abs(input.dx) + Math.abs(input.dy) > 0.1 ? input.dx : cap.facing;
+        const dirY = Math.abs(input.dx) + Math.abs(input.dy) > 0.1 ? input.dy : 0;
+        const len = Math.hypot(dirX, dirY) || 1;
+        this.releaseBall(cap, (dirX / len) * 95, (dirY / len) * 95, 10, null);
+        this.startSlideTackle(cap, dirX, dirY);
       }
       return;
     }
