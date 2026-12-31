@@ -997,6 +997,49 @@ export class GameEngine {
       }
     }
 
+    // --- PEDIR PASE DE CABEZA / DE PRIMERA A UN COMPAÑERO CUANDO EL BALÓN VIENE EN EL AIRE ---
+    // Si pulsas C (Salto) o A (Pase) mientras el balón está volando cerca de un defensa/compañero,
+    // ¡el defensa salta y te lo CABECEA directo sin esperar a que caiga completamente al piso!
+    if (
+      !ballOwner &&
+      !this.ball.superType &&
+      !this.isIncapacitated(cap) &&
+      (input.jumpJustPressed || input.aJustPressed)
+    ) {
+      const distCapToBall = Math.hypot(this.ball.x - cap.x, this.ball.y - cap.y);
+      if (distCapToBall > 42) {
+        let bestMate: PlayerEntity | null = null;
+        let bestDist = Infinity;
+        for (const mate of this.players) {
+          if (
+            mate.teamIndex !== teamIndex ||
+            mate.isCaptain ||
+            mate.isKeeper ||
+            this.isIncapacitated(mate)
+          ) {
+            continue;
+          }
+          const d = Math.hypot(mate.x - this.ball.x, mate.y - this.ball.y);
+          if (d < bestDist) {
+            bestDist = d;
+            bestMate = mate;
+          }
+        }
+        if (bestMate && bestDist < 125) {
+          if (bestDist < 42 && this.ball.z < 54 && this.ball.pickupCooldown <= 0) {
+            this.headerPassToTarget(bestMate, cap, input.jumpJustPressed);
+            return;
+          }
+          // Si todavía está bajando, el defensa corre al balón y lo cabecea apenas entre en alcance!
+          bestMate.orderType = 'pass';
+          bestMate.orderTimer = 1.4;
+          if (input.jumpJustPressed) {
+            return;
+          }
+        }
+      }
+    }
+
     // Si el capitán está incapacitado (KO, sin rayas, aturdido, congelado, agarrado, lanzado o recuperándose) NO puede moverse!
     if (this.isIncapacitated(cap)) {
       return;
@@ -1363,6 +1406,32 @@ export class GameEngine {
     passer.state = 'kick';
     passer.stateTimer = 0.24;
     this.addSuperCharge(passer.teamIndex, GAME_CONFIG.SUPER_GAIN_PASS);
+    audio.pass();
+  }
+
+  /** ¡Pase de cabeza aéreo de primera! El defensa salta y te devuelve el balón sin esperar a que caiga al piso */
+  private headerPassToTarget(passer: PlayerEntity, target: PlayerEntity, highPass = false): void {
+    const vx = target.x - passer.x;
+    const vy = target.y - passer.y;
+    const dist = Math.hypot(vx, vy) || 1;
+    const speed = highPass
+      ? Math.min(165, Math.max(105, dist * 0.95))
+      : Math.min(195, Math.max(125, dist * 1.18));
+    const loft = highPass ? 155 : dist > 120 ? 85 : 52;
+
+    this.releaseBall(passer, (vx / dist) * speed, (vy / dist) * speed, loft, null);
+    this.ball.z = Math.max(12, this.ball.z);
+    passer.facing = vx >= 0 ? 1 : -1;
+    passer.z = Math.max(passer.z, 8);
+    passer.vz = Math.max(passer.vz, 125);
+    passer.vx = (vx / dist) * (passer.speed * 0.55);
+    passer.vy = (vy / dist) * (passer.speed * 0.45);
+    passer.state = 'header';
+    passer.stateTimer = 0.4;
+    passer.orderType = 'none';
+    passer.orderTimer = 0;
+    this.addSuperCharge(passer.teamIndex, GAME_CONFIG.SUPER_GAIN_PASS);
+    this.spawnImpact(passer.x, passer.y, passer.z + 12, '#38bdf8', '#ffffff', 0.72, '', 0);
     audio.pass();
   }
 
@@ -1837,6 +1906,23 @@ export class GameEngine {
           this.steerTowards(p, p.x, this.ball.y, p.speed * 1.12);
           continue;
         }
+      }
+
+      // Si el usuario le pidió pase a este compañero mientras el balón viene en el aire -> ¡corre y lo CABECEA de primera!
+      if (
+        p.orderType === 'pass' &&
+        this.ball.ownerId === null &&
+        !this.ball.superType &&
+        !p.isKeeper
+      ) {
+        const dBall = Math.hypot(this.ball.x - p.x, this.ball.y - p.y);
+        const cap = this.players.find((pl) => pl.teamIndex === p.teamIndex && pl.isCaptain);
+        if (dBall < 40 && this.ball.z < 54 && this.ball.pickupCooldown <= 0 && cap && !this.isIncapacitated(cap)) {
+          this.headerPassToTarget(p, cap, false);
+          continue;
+        }
+        this.steerTowards(p, this.ball.x, this.ball.y, p.speed * 1.04);
+        continue;
       }
 
       // Si viene un balón alto cerca de un atacante CPU -> ¡salta a conectar CABEZAZO!
@@ -3352,6 +3438,13 @@ export class GameEngine {
           }
           // ¡Si el jugador saltó a buscar un balón alto -> CABEZAZO automático al contacto aéreo!
           if (!p.isKeeper && p.z > 4 && this.ball.z > 6) {
+            if (p.orderType === 'pass' && !p.isCaptain) {
+              const cap = this.players.find((pl) => pl.teamIndex === p.teamIndex && pl.isCaptain);
+              if (cap && !this.isIncapacitated(cap)) {
+                this.headerPassToTarget(p, cap, false);
+                break;
+              }
+            }
             const useSuper = this.canUseSuperShot(p);
             const atkDir = this.getAttackDir(p.teamIndex);
             this.shootBall(p, atkDir, 0, useSuper, true);
