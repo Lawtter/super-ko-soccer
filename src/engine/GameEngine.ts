@@ -1169,17 +1169,17 @@ export class GameEngine {
           return;
         }
 
-        // Sin balón en el aire + B -> ¡BATIDORA (requiere tenerla cargada)!
+        // Sin balón en el aire + B -> ¡BATIDORA si está cargada, o PUÑO / EMBESTIDA AÉREA si aún se está cargando!
         if (input.bJustPressed) {
           if (cap.hurricaneReady && !cap.hurricaneUsedInJump) {
             this.startHurricaneKick(cap, input.dx, input.dy);
           } else {
-            audio.wallBounce();
+            this.startAerialPunch(cap, input.dx, input.dy);
           }
           return;
         }
 
-        // Sin balón en el aire + A -> ¡CODAZO / PLANCHA VOLADORA en picada!
+        // Sin balón en el aire + A -> ¡PATADA / PLANCHA VOLADORA en picada (siempre disponible)!
         if (input.aJustPressed) {
           this.startAerialDive(cap, input.dx, input.dy);
           return;
@@ -1354,7 +1354,7 @@ export class GameEngine {
     audio.hurricane();
   }
 
-  /** ¡Codazo / Plancha Voladora en el aire (A sin balón): cae en picada derribando al rival! */
+  /** ¡Patada / Plancha Voladora en el aire (A sin balón): cae en picada derribando al rival! */
   private startAerialDive(p: PlayerEntity, dx: number, dy: number): void {
     const dirX = Math.abs(dx) + Math.abs(dy) > 0.1 ? dx : p.facing;
     const dirY = Math.abs(dx) + Math.abs(dy) > 0.1 ? dy : 0;
@@ -1367,6 +1367,21 @@ export class GameEngine {
     p.vz = -85;
     p.facing = p.vx >= 0 ? 1 : -1;
     audio.kick();
+  }
+
+  /** ¡Puño / Embestida Aérea (B sin balón en el aire cuando aún no está cargada la Batidora)! */
+  private startAerialPunch(p: PlayerEntity, dx: number, dy: number): void {
+    const dirX = Math.abs(dx) + Math.abs(dy) > 0.1 ? dx : p.facing;
+    const dirY = Math.abs(dx) + Math.abs(dy) > 0.1 ? dy : 0;
+    const len = Math.hypot(dirX, dirY) || 1;
+    p.state = 'shoulder';
+    p.stateTimer = 0.36;
+    p.tackleConnected = false;
+    p.vx = (dirX / len) * (p.speed * 1.55);
+    p.vy = (dirY / len) * (p.speed * 1.15);
+    p.vz = -45;
+    p.facing = p.vx >= 0 ? 1 : -1;
+    audio.tackle();
   }
 
   private passBall(passer: PlayerEntity, dx: number, dy: number, highCross: boolean): void {
