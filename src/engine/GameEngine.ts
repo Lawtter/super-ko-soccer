@@ -3062,22 +3062,25 @@ export class GameEngine {
         const isGiantBowling = this.ball.superType === 'bowling';
         const isIceWall = this.ball.superType === 'freeze' || this.ball.superType === 'trex';
         const isDragon = this.ball.superType === 'dragon';
+        const isBigHeart = this.ball.superType === 'heart';
         const reach =
           p.state === 'hurricane'
             ? 22
             : isIceWall
               ? 28
-              : isDragon
-                ? 22
-                : isGiantBowling
-                  ? 21
-                  : p.isKeeper
-                    ? p.state === 'dive'
-                      ? 25
-                      : 19
-                    : jumpingIntoMeteor
-                      ? 16
-                      : 11;
+              : isBigHeart
+                ? 23
+                : isDragon
+                  ? 22
+                  : isGiantBowling
+                    ? 21
+                    : p.isKeeper
+                      ? p.state === 'dive'
+                        ? 25
+                        : 19
+                      : jumpingIntoMeteor
+                        ? 16
+                        : 11;
         const zReach =
           p.state === 'hurricane'
             ? 30
@@ -3087,7 +3090,7 @@ export class GameEngine {
                 : 30
               : jumpingIntoMeteor
                 ? 28
-                : isDragon
+                : isDragon || isBigHeart
                   ? 24
                   : 16;
         if (dist < reach && Math.abs(this.ball.z - p.z) < zReach) {

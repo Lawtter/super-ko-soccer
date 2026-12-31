@@ -833,30 +833,43 @@ export function drawBall(
     return;
   }
 
-  // --- TIRO CORAZÓN (brillante y palpitante con lluvia de corazoncitos!) ---
+  // --- TIRO CORAZÓN (GRANDE, brillante y palpitante con lluvia de corazoncitos y mayor alcance!) ---
   if (ball.superType === 'heart') {
     const now = performance.now() / 1000;
-    const pulse = 1 + Math.sin(now * 20) * 0.16;
-    // Estela de mini corazones rosados
+    const pulse = 1 + Math.sin(now * 20) * 0.14;
+    // Estela de mini corazones rosados y dorados
     for (let i = 0; i < ball.trail.length; i += 2) {
       const pt = ball.trail[i];
       const a = (i + 1) / (ball.trail.length + 1);
-      ctx.globalAlpha = a * 0.75;
-      drawHeartShape(ctx, Math.round(pt.x - camX), Math.round(pt.y - camY - pt.z), 3.5 * a, i % 4 === 0 ? '#f472b6' : '#fde047');
+      ctx.globalAlpha = a * 0.8;
+      drawHeartShape(
+        ctx,
+        Math.round(pt.x - camX),
+        Math.round(pt.y - camY - pt.z),
+        5.2 * a,
+        i % 4 === 0 ? '#f472b6' : '#fde047'
+      );
     }
     ctx.globalAlpha = 1;
 
-    // Aura rosada brillante
-    const hGrad = ctx.createRadialGradient(bx, by - bz, 2, bx, by - bz, 15);
-    hGrad.addColorStop(0, 'rgba(244, 114, 182, 0.7)');
+    // Aura rosada-dorada expansiva
+    const hGrad = ctx.createRadialGradient(bx, by - bz, 3, bx, by - bz, 25);
+    hGrad.addColorStop(0, 'rgba(244, 114, 182, 0.78)');
+    hGrad.addColorStop(0.55, 'rgba(250, 204, 21, 0.35)');
     hGrad.addColorStop(1, 'rgba(244, 114, 182, 0)');
     ctx.fillStyle = hGrad;
     ctx.beginPath();
-    ctx.arc(bx, by - bz, 15, 0, Math.PI * 2);
+    ctx.arc(bx, by - bz, 25, 0, Math.PI * 2);
     ctx.fill();
 
-    // Corazón principal palpitando
-    drawHeartShape(ctx, bx, by - bz, 9.5 * pulse, '#ec4899', '#ffffff');
+    // Corazón principal GRANDE palpitando + destellos alrededor
+    drawHeartShape(ctx, bx, by - bz, 15.2 * pulse, '#ec4899', '#ffffff');
+    for (let k = 0; k < 4; k++) {
+      const ang = now * 7 + (k * Math.PI) / 2;
+      const sx = bx + Math.cos(ang) * 16;
+      const sy = by - bz + Math.sin(ang) * 13;
+      drawHeartShape(ctx, sx, sy, 3.2, k % 2 === 0 ? '#fde047' : '#f9a8d4');
+    }
     return;
   }
 
