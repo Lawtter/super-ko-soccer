@@ -1,11 +1,12 @@
 # 📋 Pendientes de Desarrollo — Super KO Soccer
 
-## 🎨 Arte Chibi-Anime 2D HD (cuando se recargue cuota de Nano Banana / Google Flow)
-- [ ] **Pose de Agarrón / Empujón (`shoulder` y `grabHold`):** Ilustrar la pose extendiendo el brazo/mano al frente para agarrar y sostener al rival en el sprite sheet 2D HD.
-- [ ] **Animación de la Batidora (`hurricane`):** Ilustrar secuencia giratoria 360° en el aire (patada helicóptero con estela de viento/energía) en 2D HD.
-- [ ] **Animación de Celebración de Gol (`celebrate`):** Ilustrar pose/secuencia de los jugadores saltando felices con los brazos arriba al anotar un gol en 2D HD.
-- [ ] **Sprite sheet Femenino (`♀`) dedicado:** Diseñar jugadora femenina Chibi-Anime con anatomía deportiva femenina natural (caderas, torso femenino, rostro/cabello y uniforme ajustado deportivo) + ciclo fluido de 8 cuadros corriendo.
-- [ ] **Poses ilustradas extra en 2D HD (opcional):** Rodilla al suelo (`hurt`/`recover`), Chilena (`bicycle`) y Cabezazo en palomita (`header`).
+## 🎨 Arte Chibi-Anime 2D HD (Nano Banana / Google Flow)
+- [x] **Pose de Agarrón / Empujón (`shoulder` y `grabHold`):** Integrada en `player_chibi_actions_sheet.jpg`!
+- [x] **Animación de la Batidora (`hurricane`):** Integrada en `player_chibi_actions_sheet.jpg` con giro 360° y estela de viento!
+- [x] **Animación de Celebración de Gol (`celebrate`):** Integrada en `player_chibi_actions_sheet.jpg` saltando feliz con brazos arriba!
+- [x] **Poses ilustradas extra en 2D HD:** Rodilla al suelo (`hurt`/`recover`), Chilena (`bicycle`) y Cabezazo en palomita (`header`) integradas!
+- [x] **Sprite sheet Femenino (`♀`) base dedicado:** Integrada en `player_chibi_female_sheet.jpg` (6 poses con anatomía deportiva femenina natural y coleta alta)!
+- [ ] **Ciclo de 8 cuadros corriendo + poses de acción para Femenino (`♀`):** Generar ciclo fluido de 8 cuadros corriendo (Google Flow) y poses de acción femeninas.
 - [ ] **Cortes de cabello variados y animados en 2D HD:** Ilustrar peinados distintos (afro, mohawk, coleta, rastas, mullet, copete, trenzas, etc.) integrados y animados con el movimiento del jugador.
 - [ ] **Rostros, barbas y expresiones variadas en 2D HD:** Diferentes caras y expresiones (concentrado, celebrando, gritando, enamorado 💖, mareado 🍺, KO) para que cada jugador y avatar tenga personalidad única.
 - [ ] **Acabado / efecto pixelado HD pulido:** Definir filtro y estilo pixel-art HD nítido y uniforme en las generaciones de Nano Banana para que todos los sprites luzcan súper limpios y consistentes.

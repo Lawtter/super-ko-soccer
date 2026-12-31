@@ -31,14 +31,19 @@ interface RawSheetData {
   h: number;
   cols: number;
   rows: number;
+  chroma: 'magenta' | 'green';
 }
 
-const mainRaw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 3, rows: 2 };
-const run8Raw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 8, rows: 1 };
+const mainRaw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 3, rows: 2, chroma: 'magenta' };
+const run8Raw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 8, rows: 1, chroma: 'magenta' };
+const actionsRaw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 3, rows: 2, chroma: 'green' };
+const femaleRaw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 3, rows: 2, chroma: 'green' };
 
 // Caché de hojas recoloreadas por equipo + rol (1 sola vez por selección -> 60 FPS!)
 const mainSheetCache = new Map<string, HTMLCanvasElement>();
 const run8SheetCache = new Map<string, HTMLCanvasElement>();
+const actionsSheetCache = new Map<string, HTMLCanvasElement>();
+const femaleSheetCache = new Map<string, HTMLCanvasElement>();
 
 function ensureSheetLoaded(slot: RawSheetData, srcUrl: string, targetW: number): boolean {
   if (slot.loaded && slot.pixels) return true;
@@ -97,20 +102,35 @@ function buildRecoloredCanvas(
       const g = src[i + 1];
       const b = src[i + 2];
 
-      // 1) Chroma-key Magenta (#FF00FF) limpio sin halo rosa
-      const magentaExcess = (r + b) * 0.5 - g;
-      if (r > 148 && b > 148 && g < 138 && magentaExcess > 72) {
-        dst[i + 3] = 0;
-        continue;
-      }
-
-      if (r > 92 && b > 92 && g < 104 && magentaExcess > 42) {
-        const fade = Math.max(0, Math.min(1, (72 - magentaExcess) / 30));
-        dst[i] = Math.round(r * 0.22);
-        dst[i + 1] = Math.round(g * 0.22);
-        dst[i + 2] = Math.round(b * 0.22);
-        dst[i + 3] = Math.round(fade * 255);
-        continue;
+      // 1) Chroma-key limpio (Magenta #FF00FF o Verde #00FF00) sin halo de color en los bordes
+      if (slot.chroma === 'green') {
+        const greenExcess = g - Math.max(r, b);
+        if (g > 135 && greenExcess > 48) {
+          dst[i + 3] = 0;
+          continue;
+        }
+        if (g > 95 && greenExcess > 24) {
+          const fade = Math.max(0, Math.min(1, (48 - greenExcess) / 24));
+          dst[i] = Math.round(r * 0.25);
+          dst[i + 1] = Math.round(g * 0.22);
+          dst[i + 2] = Math.round(b * 0.25);
+          dst[i + 3] = Math.round(fade * 255);
+          continue;
+        }
+      } else {
+        const magentaExcess = (r + b) * 0.5 - g;
+        if (r > 148 && b > 148 && g < 138 && magentaExcess > 72) {
+          dst[i + 3] = 0;
+          continue;
+        }
+        if (r > 92 && b > 92 && g < 104 && magentaExcess > 42) {
+          const fade = Math.max(0, Math.min(1, (72 - magentaExcess) / 30));
+          dst[i] = Math.round(r * 0.22);
+          dst[i + 1] = Math.round(g * 0.22);
+          dst[i + 2] = Math.round(b * 0.22);
+          dst[i + 3] = Math.round(fade * 255);
+          continue;
+        }
       }
 
       let nr = r;
@@ -199,16 +219,47 @@ function getRun8Sheet(jerseyHex: string, shortsHex: string, isKeeper: boolean): 
   return cached;
 }
 
+function getActionsSheet(jerseyHex: string, shortsHex: string, isKeeper: boolean): HTMLCanvasElement | null {
+  if (!ensureSheetLoaded(actionsRaw, './assets/player_chibi_actions_sheet.jpg', 720)) return null;
+  const key = `${jerseyHex.toLowerCase()}|${shortsHex.toLowerCase()}|${isKeeper ? 'gk' : 'fp'}`;
+  let cached = actionsSheetCache.get(key);
+  if (!cached) {
+    const built = buildRecoloredCanvas(actionsRaw, jerseyHex, shortsHex, isKeeper);
+    if (!built) return null;
+    actionsSheetCache.set(key, built);
+    cached = built;
+  }
+  return cached;
+}
+
+function getFemaleSheet(jerseyHex: string, shortsHex: string, isKeeper: boolean): HTMLCanvasElement | null {
+  if (!ensureSheetLoaded(femaleRaw, './assets/player_chibi_female_sheet.jpg', 720)) return null;
+  const key = `${jerseyHex.toLowerCase()}|${shortsHex.toLowerCase()}|${isKeeper ? 'gk' : 'fp'}`;
+  let cached = femaleSheetCache.get(key);
+  if (!cached) {
+    const built = buildRecoloredCanvas(femaleRaw, jerseyHex, shortsHex, isKeeper);
+    if (!built) return null;
+    femaleSheetCache.set(key, built);
+    cached = built;
+  }
+  return cached;
+}
+
 /**
  * Dibuja al jugador con su CUERPO COMPLETO ILUSTRADO Chibi-Anime 2D HD:
- * - Carrera ultra fluida de 8 cuadros reales extraídos de Google Flow (player_chibi_run8.png)
- * - Poses de acción (quieto, patada, barrida, volada y KO con ojos en espiral) de player_chibi_sheet.jpg
- * - Recoloreo automático de las 14 selecciones + traje de arquero manga larga, guantes y licra!
+ * - Carrera fluida de 8 cuadros reales (player_chibi_run8.png)
+ * - Hoja Femenina dedicada (player_chibi_female_sheet.jpg)
+ * - Hoja de Poses de Acción (player_chibi_actions_sheet.jpg: Agarrón, Batidora, Celebración, Rodilla, Chilena, Cabezazo)
+ * - Recoloreo automático de las 16 selecciones + traje de arquero manga larga, guantes y licra!
  */
 export function drawChibiSprite(ctx: CanvasRenderingContext2D, p: RenderablePlayer): boolean {
+  const isFemale = p.cosmetics.gender === 'female';
   const mainSheet = getMainSheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, p.isKeeper);
-  // Pre-cargar también la tira de 8 cuadros de carrera
   const run8Sheet = getRun8Sheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, p.isKeeper);
+  const actionsSheet = getActionsSheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, p.isKeeper);
+  const femaleSheet = isFemale
+    ? getFemaleSheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, p.isKeeper)
+    : null;
   if (!mainSheet) return false;
 
   // Aura dorada VIP para Skin Legendario
@@ -222,9 +273,10 @@ export function drawChibiSprite(ctx: CanvasRenderingContext2D, p: RenderablePlay
     ctx.fill();
   }
 
-  let activeSheet = mainSheet;
-  let cellW = mainSheet.width / 3;
-  let cellH = mainSheet.height / 2;
+  let activeSheet = femaleSheet ?? mainSheet;
+  let usedFemaleSheet = Boolean(femaleSheet);
+  let cellW = activeSheet.width / 3;
+  let cellH = activeSheet.height / 2;
   let col = 0;
   let row = 0;
   let rot = 0;
@@ -239,28 +291,97 @@ export function drawChibiSprite(ctx: CanvasRenderingContext2D, p: RenderablePlay
     rot = p.z > 2 ? Math.sin(p.animTime * 12) * 0.22 - 0.12 : 0.16;
     offsetY = p.z > 2 ? -2 : 4;
   } else if (p.state === 'slide') {
-    col = 1;
-    row = 1;
+    if (usedFemaleSheet) {
+      col = 0;
+      row = 1;
+    } else {
+      col = 1;
+      row = 1;
+    }
     offsetY = 2;
-  } else if (
-    p.state === 'kick' ||
-    p.state === 'volley' ||
-    p.state === 'bicycle' ||
-    p.state === 'header' ||
-    p.state === 'hurricane'
-  ) {
+  } else if ((p.state === 'shoulder' || p.state === 'grabHold') && actionsSheet && !isFemale) {
+    // ¡POSE ILUSTRADA DE AGARRÓN CON BRAZOS EXTENDIDOS!
+    activeSheet = actionsSheet;
+    usedFemaleSheet = false;
+    cellW = actionsSheet.width / 3;
+    cellH = actionsSheet.height / 2;
     col = 0;
-    row = 1;
-    if (p.state === 'bicycle') rot = -0.85;
-    if (p.state === 'hurricane') rot = p.animTime * 20;
-  } else if (p.state === 'dive') {
+    row = 0;
+    offsetY = 0;
+  } else if (p.state === 'hurricane' && actionsSheet) {
+    // ¡ANIMACIÓN GIRATORIA 360° DE BATIDORA CON ESTELA DE VIENTO!
+    activeSheet = actionsSheet;
+    usedFemaleSheet = false;
+    cellW = actionsSheet.width / 3;
+    cellH = actionsSheet.height / 2;
     col = 1;
+    row = 0;
+    scaleX = Math.cos(p.animTime * 28) >= 0 ? 1 : -1;
+    offsetY = -2;
+  } else if (p.state === 'celebrate' && actionsSheet && !isFemale) {
+    // ¡CELEBRACIÓN DE GOL SALTANDO FELIZ CON BRAZOS ARRIBA!
+    activeSheet = actionsSheet;
+    usedFemaleSheet = false;
+    cellW = actionsSheet.width / 3;
+    cellH = actionsSheet.height / 2;
+    col = 2;
+    row = 0;
+    offsetY = -Math.abs(Math.sin(p.animTime * 10)) * 7;
+  } else if (p.state === 'bicycle' && actionsSheet) {
+    // ¡CHILENA ILUSTRADA EN EL AIRE!
+    activeSheet = actionsSheet;
+    usedFemaleSheet = false;
+    cellW = actionsSheet.width / 3;
+    cellH = actionsSheet.height / 2;
+    col = 1;
+    row = 1;
+    offsetY = -3;
+  } else if (p.state === 'header' && actionsSheet) {
+    // ¡CABEZAZO EN PALOMITA ILUSTRADO!
+    activeSheet = actionsSheet;
+    usedFemaleSheet = false;
+    cellW = actionsSheet.width / 3;
+    cellH = actionsSheet.height / 2;
+    col = 2;
+    row = 1;
+    offsetY = -2;
+  } else if (p.state === 'hurt' || p.state === 'recover' || p.state === 'grabbed') {
+    // ¡RODILLA AL SUELO RECUPERANDO AIRE (ilustrada para ambos sexos)!
+    if (usedFemaleSheet) {
+      col = 1;
+      row = 1;
+      offsetY = 2;
+    } else if (actionsSheet) {
+      activeSheet = actionsSheet;
+      usedFemaleSheet = false;
+      cellW = actionsSheet.width / 3;
+      cellH = actionsSheet.height / 2;
+      col = 0;
+      row = 1;
+      offsetY = 2;
+    } else {
+      col = 1;
+      row = 1;
+      rot = 0.26;
+      offsetY = 5.5;
+    }
+  } else if (p.state === 'kick' || p.state === 'volley') {
+    if (usedFemaleSheet) {
+      col = 2;
+      row = 0;
+    } else {
+      col = 0;
+      row = 1;
+    }
+  } else if (p.state === 'dive') {
+    col = usedFemaleSheet ? 0 : 1;
     row = 1;
     rot = -0.22;
     offsetY = -4;
-  } else if (p.state === 'run' && run8Sheet) {
+  } else if (p.state === 'run' && run8Sheet && !isFemale) {
     // ¡SECUENCIA FLUIDA REAL DE 8 CUADROS CON VELOCIDAD PROPORCIONAL (caminar/trotar vs correr rápido)!
     activeSheet = run8Sheet;
+    usedFemaleSheet = false;
     cellW = run8Sheet.width / 8;
     cellH = run8Sheet.height;
     col =
@@ -275,26 +396,36 @@ export function drawChibiSprite(ctx: CanvasRenderingContext2D, p: RenderablePlay
   } else if (p.state === 'run' || p.state === 'jump') {
     col = 1;
     row = 0;
-    rot = p.state === 'jump' ? -0.06 : 0.06;
-    offsetY = -2;
+    const strideBob = p.state === 'run' ? Math.abs(Math.sin((p.runPhase ?? p.animTime * 10) * 0.85)) * 2.4 : 0;
+    rot = p.state === 'jump' ? -0.06 : 0.05;
+    offsetY = -2 - strideBob;
   } else {
     col = 0;
     row = 0;
     if (p.state === 'celebrate') {
-      offsetY = -Math.abs(Math.sin(p.animTime * 11)) * 4;
-    } else if (p.state === 'hurt' || p.state === 'recover' || p.state === 'grabbed') {
-      // ¡DESHABILITADO CON UNA RODILLA AL SUELO! (agachado recuperando aire con gotitas de sudor)
-      col = 1;
-      row = 1; // pose baja con rodilla doblada al piso
-      scaleX = 0.92;
-      scaleY = 0.86 + Math.sin(p.animTime * 10) * 0.03;
-      rot = 0.26; // inclinado hacia adelante con rodilla apoyada
-      offsetY = 5.5;
+      offsetY = -Math.abs(Math.sin(p.animTime * 11)) * 6;
     } else {
       const br = Math.sin(p.animTime * 5) * 0.02;
       scaleY = 1 + br;
       scaleX = 1 - br * 0.6;
     }
+  }
+
+  // Anillos de viento girando alrededor durante la Batidora!
+  if (p.state === 'hurricane') {
+    const now = performance.now() / 1000;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(253, 224, 71, 0.85)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.ellipse(0, -14, 18, 6, Math.sin(now * 20) * 0.15, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.72)';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.ellipse(0, -10, 15, 5, -Math.sin(now * 20) * 0.15, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
   }
 
   const drawW = drawH * (cellW / cellH);
@@ -320,8 +451,8 @@ export function drawChibiSprite(ctx: CanvasRenderingContext2D, p: RenderablePlay
     drawH
   );
 
-  // Coleta larga cel-shaded + moñito para Femenino (hasta que generemos su video/hoja dedicada!)
-  if (p.cosmetics.gender === 'female' && p.state !== 'ko' && p.state !== 'thrown') {
+  // Coleta procedural solo si cayó en fallback sin hoja femenina
+  if (isFemale && !usedFemaleSheet && p.state !== 'ko' && p.state !== 'thrown') {
     const wave = Math.sin(p.animTime * 11) * 1.4;
     const headBaseX = p.state === 'slide' ? -5.5 : -5.0;
     const headBaseY = p.state === 'slide' ? -18.5 : -24.0;
