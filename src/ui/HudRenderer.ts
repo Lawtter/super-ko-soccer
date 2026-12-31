@@ -92,11 +92,26 @@ export function drawHud(ctx: CanvasRenderingContext2D, engine: GameEngine): void
     true,
     capInAttack
   );
+  const bonus0 = engine.superPowerBonus?.[0] ?? 0;
+  const bonusPulse = Math.floor(performance.now() / 120) % 2 === 0;
   ctx.textAlign = 'left';
-  ctx.fillStyle = (engine.superPowerBonus?.[0] ?? 0) > 0 ? '#fde047' : '#7dd3fc';
+  ctx.fillStyle =
+    bonus0 >= 3
+      ? bonusPulse
+        ? '#f472b6'
+        : '#fde047'
+      : bonus0 === 2
+        ? '#38bdf8'
+        : bonus0 === 1
+          ? '#fde047'
+          : '#7dd3fc';
   ctx.font = 'bold 6.5px "Segoe UI", Arial, sans-serif';
   ctx.fillText(
-    (engine.superPowerBonus?.[0] ?? 0) > 0 ? 'SUPER J1 ⚡+1' : 'SUPER J1',
+    bonus0 >= 3
+      ? 'SUPER J1 👑+3 MAX'
+      : bonus0 > 0
+        ? `SUPER J1 ⚡+${bonus0}`
+        : 'SUPER J1',
     124,
     y0 + 10.5
   );
@@ -113,12 +128,26 @@ export function drawHud(ctx: CanvasRenderingContext2D, engine: GameEngine): void
     false,
     true
   );
+  const bonus1 = engine.superPowerBonus?.[1] ?? 0;
   ctx.textAlign = 'right';
-  ctx.fillStyle = (engine.superPowerBonus?.[1] ?? 0) > 0 ? '#fde047' : '#fca5a5';
+  ctx.fillStyle =
+    bonus1 >= 3
+      ? bonusPulse
+        ? '#f472b6'
+        : '#fde047'
+      : bonus1 === 2
+        ? '#38bdf8'
+        : bonus1 === 1
+          ? '#fde047'
+          : '#fca5a5';
   ctx.font = 'bold 6.5px "Segoe UI", Arial, sans-serif';
   const p2Lbl = engine.p2Controlled ? 'SUPER J2' : 'SUPER CPU';
   ctx.fillText(
-    (engine.superPowerBonus?.[1] ?? 0) > 0 ? `${p2Lbl} ⚡+1` : p2Lbl,
+    bonus1 >= 3
+      ? `${p2Lbl} 👑+3 MAX`
+      : bonus1 > 0
+        ? `${p2Lbl} ⚡+${bonus1}`
+        : p2Lbl,
     302,
     y0 + 10.5
   );

@@ -63,6 +63,7 @@ export interface NetMatchSnapshot {
   score: [number, number];
   koCount: [number, number];
   superCharge: [number, number];
+  superPowerBonus?: [number, number];
   superFlashTimer: [number, number];
   team0Index: number;
   team1Index: number;
@@ -83,6 +84,7 @@ export interface NetMatchSnapshot {
     spin: number;
     superType: SuperShotType | null;
     superTimer: number;
+    superBonusLevel?: number;
     trail: Array<{ x: number; y: number; z: number }>;
   };
   players: NetPlayerState[];

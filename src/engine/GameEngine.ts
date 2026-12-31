@@ -77,6 +77,7 @@ export interface PlayerEntity extends RenderablePlayer {
   shockTimer: number;
   rockCooldown: number;
   hurricaneUsedInJump: boolean;
+  hurricaneBoostAwarded: boolean;
   hurricaneCharge: number; // 0..3 (3 planchas/agarres o combo Barrida+Agarre -> carga la Batidora!)
   hurricaneReady: boolean;
   lastCombatMove: 'none' | 'slide' | 'shoulder' | 'hurricane' | 'dive';
@@ -149,7 +150,7 @@ export class GameEngine {
   public score: [number, number] = [0, 0];
   /** Barra de carga de Súper Tiro (0..100) — se llena con jugadas del capitán Y compañeros */
   public superCharge: [number, number] = [0, 0];
-  /** +1 punto de poder extra para el próximo Súper Tiro al conectar una Batidora contra un rival! */
+  /** Cargas acumulables de Batidora (0..3 MAX) — cada Batidora conectada a un rival suma +1 punto al próximo Súper Tiro! */
   public superPowerBonus: [number, number] = [0, 0];
   public superFlashTimer: [number, number] = [0, 0];
   public koCount: [number, number] = [0, 0];
@@ -315,6 +316,7 @@ export class GameEngine {
       lastTouchTeam: 0,
       superType: null,
       superTimer: 0,
+      superBonusLevel: 0,
       superHitsRemaining: 0,
       superBaseDirX: 1,
       superBaseDirY: 0,
@@ -399,6 +401,7 @@ export class GameEngine {
           shockTimer: 0,
           rockCooldown: 0,
           hurricaneUsedInJump: false,
+          hurricaneBoostAwarded: false,
           hurricaneCharge: 0,
           hurricaneReady: false,
           lastCombatMove: 'none',
@@ -1280,6 +1283,7 @@ export class GameEngine {
     p.stateTimer = 0.54;
     p.tackleConnected = false;
     p.hurricaneUsedInJump = true;
+    p.hurricaneBoostAwarded = false;
     p.hurricaneCharge = 0;
     p.hurricaneReady = false;
     p.z = Math.max(4, p.z);
@@ -1441,9 +1445,10 @@ export class GameEngine {
       this.ball.superBaseDirX = dirX;
       this.ball.superBaseDirY = dirY;
       this.ball.superTimer = 0;
-      // El Tiro Fénix aguanta 4 puntos; los demás 3 puntos + bono (+1) si conectaste una Batidora contra un rival!
+      // El Tiro Fénix aguanta 4 puntos; los demás 3 puntos + cargas acumuladas de Batidora (hasta +3 MAX)!
       const bonusPts = this.superPowerBonus[shooter.teamIndex];
       this.superPowerBonus[shooter.teamIndex] = 0;
+      this.ball.superBonusLevel = bonusPts;
       this.ball.superHitsRemaining = (superType === 'phoenix' ? 4 : 3) + bonusPts;
       this.ball.portalUsed = false;
       if (superType === 'phoenix') {
@@ -1461,48 +1466,72 @@ export class GameEngine {
       }
       this.keeperCutInTriggered = false;
       this.banner = null;
-      this.shakeTimer = 0.22;
-      const shotName = SUPER_SHOT_NAMES[superType];
+      this.shakeTimer = bonusPts >= 3 ? 0.42 : bonusPts === 2 ? 0.34 : bonusPts === 1 ? 0.28 : 0.22;
+      const baseShotName = SUPER_SHOT_NAMES[superType];
+      const shotName =
+        bonusPts >= 3
+          ? `${baseShotName} 👑+3`
+          : bonusPts > 0
+            ? `${baseShotName} ⚡+${bonusPts}`
+            : baseShotName;
       const accentColor =
-        superType === 'shark' || superType === 'portal'
-          ? '#38bdf8'
-          : superType === 'meteor' || superType === 'bomb' || superType === 'phoenix'
-            ? '#f97316'
-            : superType === 'lightning' || superType === 'bees'
-              ? '#fde047'
-              : superType === 'freeze'
-                ? '#67e8f9'
-                : superType === 'rubik'
-                  ? '#3b82f6'
-                  : superType === 'tornado' || superType === 'trex' || superType === 'cactus' || superType === 'ufo'
-                    ? '#22c55e'
-                    : superType === 'heart' || superType === 'unicorn' || superType === 'disco'
-                      ? '#ec4899'
-                      : superType === 'octopus'
-                        ? '#a855f7'
-                        : superType === 'rhino'
-                          ? '#94a3b8'
-                          : '#ef4444';
+        bonusPts >= 3
+          ? '#f43f5e'
+          : superType === 'shark' || superType === 'portal'
+            ? '#38bdf8'
+            : superType === 'meteor' || superType === 'bomb' || superType === 'phoenix'
+              ? '#f97316'
+              : superType === 'lightning' || superType === 'bees'
+                ? '#fde047'
+                : superType === 'freeze'
+                  ? '#67e8f9'
+                  : superType === 'rubik'
+                    ? '#3b82f6'
+                    : superType === 'tornado' || superType === 'trex' || superType === 'cactus' || superType === 'ufo'
+                      ? '#22c55e'
+                      : superType === 'heart' || superType === 'unicorn' || superType === 'disco'
+                        ? '#ec4899'
+                        : superType === 'octopus'
+                          ? '#a855f7'
+                          : superType === 'rhino'
+                            ? '#94a3b8'
+                            : '#ef4444';
       this.cutIn = {
         cosmetics: shooter.cosmetics,
         shotName,
-        shout: getShoutForShot(shotName),
+        shout:
+          bonusPts >= 3
+            ? '¡ULTRA OVERDRIVE MÁXIMO!'
+            : bonusPts === 2
+              ? '¡MEGA PODER x2!'
+              : getShoutForShot(baseShotName),
         accentColor,
         side: this.getTeamSide(shooter.teamIndex),
         timer: 1.35,
         duration: 1.35,
       };
+      const impactText =
+        bonusPts >= 3
+          ? '👑 ULTRA OVERDRIVE +3!'
+          : bonusPts === 2
+            ? '⚡ MEGA SUPER +2!'
+            : bonusPts === 1
+              ? '🔥 SUPER +1!'
+              : 'SUPER!';
       this.spawnImpact(
         shooter.x,
         shooter.y,
         shooter.z,
-        accentColor,
+        bonusPts >= 3 ? '#f43f5e' : bonusPts === 2 ? '#38bdf8' : accentColor,
         '#fde047',
-        bonusPts > 0 ? 1.65 : 1.4,
-        bonusPts > 0 ? '🔥 SUPER +1!' : 'SUPER!',
-        0.075
+        bonusPts >= 3 ? 2.15 : bonusPts === 2 ? 1.85 : bonusPts === 1 ? 1.65 : 1.4,
+        impactText,
+        bonusPts >= 3 ? 0.11 : bonusPts === 2 ? 0.095 : 0.075
       );
-      if (superType === 'lightning') {
+      if (bonusPts > 0) {
+        audio.superShotBoosted(bonusPts);
+        if (superType === 'lightning') audio.thunder();
+      } else if (superType === 'lightning') {
         audio.thunder();
       } else {
         audio.superShot();
@@ -1538,6 +1567,7 @@ export class GameEngine {
     this.ball.vy = vy;
     this.ball.vz = vz;
     this.ball.superType = superType;
+    if (!superType) this.ball.superBonusLevel = 0;
     this.ball.trail = [];
     this.ball.pickupCooldown = 0.16;
   }
@@ -2652,14 +2682,24 @@ export class GameEngine {
 
             this.damagePlayer(other, dmg, knockX, knockY, p.teamIndex);
             // A los rivales golpeados por la Batidora les suma +1 segundo extra aturdidos (2.0s en total)
-            // Y ¡carga +1 PUNTO ADICIONAL de poder para el próximo Súper Tiro de tu equipo!
+            // Y ¡acumula +1 carga de poder (hasta +3 MAX) por cada Batidora encadenada!
             if (isHurricane && !isAlly) {
               if (other.koTimer <= 0) {
                 other.stateTimer = Math.max(other.stateTimer, 2.0);
               }
-              if (this.superPowerBonus[p.teamIndex] < 1) {
-                this.superPowerBonus[p.teamIndex] = 1;
-                this.spawnImpact(p.x, p.y, p.z + 12, '#f97316', '#fde047', 1.15, '🌀 +1 PODER!', 0.04);
+              if (!p.hurricaneBoostAwarded && this.superPowerBonus[p.teamIndex] < 3) {
+                p.hurricaneBoostAwarded = true;
+                this.superPowerBonus[p.teamIndex] = Math.min(3, this.superPowerBonus[p.teamIndex] + 1);
+                const lvl = this.superPowerBonus[p.teamIndex];
+                const lbl =
+                  lvl >= 3
+                    ? '👑 +3 OVERDRIVE MÁX!'
+                    : lvl === 2
+                      ? '⚡ +2 MEGA PODER!'
+                      : '🌀 +1 PODER!';
+                const c1 = lvl >= 3 ? '#f43f5e' : lvl === 2 ? '#38bdf8' : '#f97316';
+                this.spawnImpact(p.x, p.y, p.z + 12, c1, '#fde047', 1.15 + lvl * 0.14, lbl, 0.045);
+                audio.hurricaneChargeUp(lvl);
               }
             } else if (isHurricane && other.koTimer <= 0) {
               other.stateTimer = Math.max(other.stateTimer, 2.0);
@@ -3466,6 +3506,7 @@ export class GameEngine {
       score: [this.score[0], this.score[1]],
       koCount: [this.koCount[0], this.koCount[1]],
       superCharge: [Math.round(this.superCharge[0]), Math.round(this.superCharge[1])],
+      superPowerBonus: [this.superPowerBonus[0], this.superPowerBonus[1]],
       superFlashTimer: [this.superFlashTimer[0], this.superFlashTimer[1]],
       team0Index,
       team1Index,
@@ -3492,6 +3533,7 @@ export class GameEngine {
         spin: Math.round(this.ball.spin * 10) / 10,
         superType: this.ball.superType,
         superTimer: Math.round(this.ball.superTimer * 100) / 100,
+        superBonusLevel: this.ball.superBonusLevel ?? 0,
         trail: this.ball.trail.slice(-8),
       },
       players: this.players.map((p) => ({

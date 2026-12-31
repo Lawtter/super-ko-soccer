@@ -94,6 +94,42 @@ class RetroAudio {
     this.tone(680, 160, 0.22, 'square', 0.14, 0.12);
   }
 
+  /** Sonido ascendente al acumular una carga de Batidora (+1, +2, +3 MAX) */
+  public hurricaneChargeUp(level: number): void {
+    const base = level >= 3 ? 660 : level === 2 ? 520 : 420;
+    this.tone(base, base * 1.35, 0.08, 'square', 0.1, 0);
+    this.tone(base * 1.35, base * 1.75, 0.11, 'triangle', 0.11, 0.07);
+    if (level >= 3) {
+      this.tone(base * 1.75, base * 2.2, 0.16, 'sawtooth', 0.12, 0.14);
+    }
+  }
+
+  /** Sonido especial distinto por cada nivel de carga de Batidora (+1, +2, +3 MAX) en un Súper Tiro */
+  public superShotBoosted(level: number): void {
+    if (level <= 1) {
+      // Nivel 1 (+1): Descarga eléctrica ascendente dorada
+      this.tone(310, 1080, 0.18, 'sawtooth', 0.16, 0);
+      this.tone(520, 1320, 0.16, 'square', 0.12, 0.06);
+      this.tone(880, 220, 0.22, 'sawtooth', 0.14, 0.16);
+    } else if (level === 2) {
+      // Nivel 2 (+2): Rugido de plasma + arpegio turbo rápido
+      this.tone(180, 75, 0.26, 'sawtooth', 0.18, 0);
+      this.tone(440, 660, 0.07, 'square', 0.12, 0.02);
+      this.tone(660, 990, 0.07, 'square', 0.13, 0.08);
+      this.tone(990, 1480, 0.14, 'sawtooth', 0.15, 0.14);
+      this.tone(1180, 260, 0.24, 'triangle', 0.14, 0.22);
+    } else {
+      // Nivel 3 (+3 MAX — ULTRA OVERDRIVE): Fanfarria épica multi-etapa estilo anime arcade
+      this.tone(130, 55, 0.34, 'sawtooth', 0.2, 0);
+      this.tone(523.25, 523.25, 0.08, 'square', 0.13, 0.02);
+      this.tone(659.25, 659.25, 0.08, 'square', 0.13, 0.09);
+      this.tone(783.99, 783.99, 0.08, 'square', 0.14, 0.16);
+      this.tone(1046.5, 1568, 0.24, 'sawtooth', 0.17, 0.23);
+      this.tone(523.25, 784, 0.26, 'triangle', 0.13, 0.23);
+      this.tone(1568, 340, 0.28, 'sawtooth', 0.14, 0.38);
+    }
+  }
+
   public whistle(): void {
     this.tone(1320, 1360, 0.14, 'sine', 0.1, 0);
     this.tone(1340, 1280, 0.2, 'sine', 0.1, 0.17);

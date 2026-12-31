@@ -628,6 +628,7 @@ function update(dt: number): void {
       cur.score = target.score;
       cur.koCount = target.koCount;
       cur.superCharge = target.superCharge;
+      cur.superPowerBonus = target.superPowerBonus;
       cur.superFlashTimer = target.superFlashTimer;
       cur.banner = target.banner;
       cur.cutIn = target.cutIn;
@@ -649,6 +650,7 @@ function update(dt: number): void {
         cur.ball.spin = target.ball.spin;
         cur.ball.superType = target.ball.superType;
         cur.ball.superTimer = target.ball.superTimer;
+        cur.ball.superBonusLevel = target.ball.superBonusLevel ?? 0;
         cur.ball.trail = target.ball.trail;
       }
 
@@ -1022,6 +1024,7 @@ function render(): void {
         clockSec: snap.clockSec,
         isGoldenGoal: snap.isGoldenGoal,
         superCharge: snap.superCharge,
+        superPowerBonus: snap.superPowerBonus ?? [0, 0],
         superFlashTimer: snap.superFlashTimer,
         players: snap.players,
         ball: snap.ball,

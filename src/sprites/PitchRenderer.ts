@@ -64,6 +64,7 @@ export interface BallRenderState {
   spin: number;
   superType: SuperShotType | null;
   superTimer?: number;
+  superBonusLevel?: number;
   portalUsed?: boolean;
   trail: Array<{ x: number; y: number; z: number }>;
 }
@@ -494,6 +495,203 @@ function drawGoal(
 }
 
 export function drawBall(
+  ctx: CanvasRenderingContext2D,
+  ball: BallRenderState,
+  camX: number,
+  camY: number
+): void {
+  const bonusLevel = ball.superType ? (ball.superBonusLevel ?? 0) : 0;
+  const bx = Math.round(ball.x - camX);
+  const by = Math.round(ball.y - camY);
+  const bz = Math.round(ball.z);
+  const dir = (ball.vx ?? 1) >= 0 ? 1 : -1;
+
+  if (bonusLevel > 0) {
+    drawSuperOverdriveBack(ctx, bx, by, bz, dir, bonusLevel);
+  }
+  drawBallCore(ctx, ball, camX, camY);
+  if (bonusLevel > 0) {
+    drawSuperOverdriveFront(ctx, bx, by, bz, dir, bonusLevel);
+  }
+}
+
+/** Aura trasera de Overdrive cuando el Súper Tiro lleva cargas de Batidora (+1, +2, +3 MAX) */
+function drawSuperOverdriveBack(
+  ctx: CanvasRenderingContext2D,
+  bx: number,
+  by: number,
+  bz: number,
+  dir: number,
+  level: number
+): void {
+  const now = performance.now() / 1000;
+  const cy = by - bz;
+  ctx.save();
+
+  // 1. Resplandor extra en el césped según nivel
+  const groundR = 24 + level * 9;
+  const gGrad = ctx.createRadialGradient(bx, by, 2, bx, by, groundR);
+  if (level >= 3) {
+    gGrad.addColorStop(0, 'rgba(244, 63, 94, 0.72)');
+    gGrad.addColorStop(0.45, 'rgba(253, 224, 71, 0.42)');
+    gGrad.addColorStop(1, 'rgba(244, 63, 94, 0)');
+  } else if (level === 2) {
+    gGrad.addColorStop(0, 'rgba(56, 189, 248, 0.65)');
+    gGrad.addColorStop(0.5, 'rgba(251, 146, 60, 0.3)');
+    gGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+  } else {
+    gGrad.addColorStop(0, 'rgba(253, 224, 71, 0.58)');
+    gGrad.addColorStop(0.55, 'rgba(249, 115, 22, 0.25)');
+    gGrad.addColorStop(1, 'rgba(249, 115, 22, 0)');
+  }
+  ctx.fillStyle = gGrad;
+  ctx.beginPath();
+  ctx.ellipse(bx, by, groundR, groundR * 0.45, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 2. Nivel 3 (+3 MAX): Estrella explosiva dorada-carmesí estilo Guilty Gear + ondas de choque atrás!
+  if (level >= 3) {
+    // Ondas de choque detrás del balón
+    for (let r = 0; r < 3; r++) {
+      const phase = (now * 4.5 + r * 0.33) % 1;
+      const rx = bx - dir * (10 + phase * 34);
+      const rad = 10 + phase * 16;
+      ctx.strokeStyle = r % 2 === 0 ? `rgba(253, 224, 71, ${0.85 * (1 - phase)})` : `rgba(244, 63, 94, ${0.85 * (1 - phase)})`;
+      ctx.lineWidth = 2.2 * (1 - phase * 0.5);
+      ctx.beginPath();
+      ctx.ellipse(rx, cy, rad * 0.38, rad, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Estrella giratoria de 12 puntas detrás del proyectil
+    ctx.save();
+    ctx.translate(bx, cy);
+    ctx.rotate(now * 7.5);
+    const spikes = 12;
+    ctx.fillStyle = 'rgba(244, 63, 94, 0.38)';
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    for (let i = 0; i < spikes * 2; i++) {
+      const a = (i / (spikes * 2)) * Math.PI * 2;
+      const rad = i % 2 === 0 ? 28 + Math.sin(now * 22 + i) * 4 : 13;
+      if (i === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+      else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  } else if (level === 2) {
+    // Nivel 2 (+2): Estela de ondas cian detrás del proyectil
+    for (let r = 0; r < 2; r++) {
+      const phase = (now * 4 + r * 0.5) % 1;
+      const rx = bx - dir * (8 + phase * 26);
+      const rad = 9 + phase * 12;
+      ctx.strokeStyle = `rgba(56, 189, 248, ${0.8 * (1 - phase)})`;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.ellipse(rx, cy, rad * 0.35, rad, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+
+  ctx.restore();
+}
+
+/** Efectos frontales de Overdrive (+1 anillo eléctrico dorado, +2 plasma doble + cono sónico, +3 rayos + corona) */
+function drawSuperOverdriveFront(
+  ctx: CanvasRenderingContext2D,
+  bx: number,
+  by: number,
+  bz: number,
+  dir: number,
+  level: number
+): void {
+  const now = performance.now() / 1000;
+  const cy = by - bz;
+  ctx.save();
+
+  if (level === 1) {
+    // NIVEL 1 (+1): Anillo giratorio dorado-naranja + 4 chispas orbitando
+    ctx.save();
+    ctx.translate(bx, cy);
+    ctx.rotate(now * 9);
+    ctx.strokeStyle = 'rgba(253, 224, 71, 0.9)';
+    ctx.lineWidth = 1.8;
+    ctx.setLineDash([7, 5]);
+    ctx.beginPath();
+    ctx.arc(0, 0, 17, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2;
+      ctx.fillStyle = i % 2 === 0 ? '#fde047' : '#f97316';
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * 17, Math.sin(a) * 17, 2.3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  } else if (level === 2) {
+    // NIVEL 2 (+2): Doble anillo de plasma contra-rotando + cono aerodinámico supersónico!
+    ctx.save();
+    ctx.translate(bx, cy);
+    ctx.rotate(now * 10);
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 21, 10, 0.35, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.rotate(-now * 20);
+    ctx.strokeStyle = '#fb923c';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 20, 9, -0.35, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    // Cono aerodinámico cortando el viento al frente
+    ctx.strokeStyle = 'rgba(224, 242, 254, 0.92)';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(bx - dir * 6, cy - 16);
+    ctx.quadraticCurveTo(bx + dir * 24, cy, bx - dir * 6, cy + 16);
+    ctx.stroke();
+  } else {
+    // NIVEL 3 (+3 MAX — ULTRA OVERDRIVE): Cono dorado-carmesí + rayos eléctricos quebrados crepitando!
+    ctx.strokeStyle = 'rgba(253, 224, 71, 0.95)';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(bx - dir * 8, cy - 21);
+    ctx.quadraticCurveTo(bx + dir * 28, cy, bx - dir * 8, cy + 21);
+    ctx.stroke();
+
+    // 4 arcos de relámpago anime crepitando alrededor
+    for (let i = 0; i < 4; i++) {
+      const a0 = now * 11 + (i * Math.PI) / 2;
+      const a1 = a0 + 0.9;
+      const r = 19 + Math.sin(now * 25 + i * 2) * 3;
+      const x0 = bx + Math.cos(a0) * r;
+      const y0 = cy + Math.sin(a0) * r;
+      const xm = bx + Math.cos((a0 + a1) * 0.5) * (r + 7);
+      const ym = cy + Math.sin((a0 + a1) * 0.5) * (r + 7);
+      const x1 = bx + Math.cos(a1) * r;
+      const y1 = cy + Math.sin(a1) * r;
+
+      ctx.strokeStyle = i % 2 === 0 ? '#ffffff' : '#fde047';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.lineTo(xm, ym);
+      ctx.lineTo(x1, y1);
+      ctx.stroke();
+    }
+  }
+
+  ctx.restore();
+}
+
+function drawBallCore(
   ctx: CanvasRenderingContext2D,
   ball: BallRenderState,
   camX: number,
