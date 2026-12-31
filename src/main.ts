@@ -860,18 +860,23 @@ function render(): void {
     drawSurfaceParticles(ctx, activeEngine.surfaceParticles, camX, camY);
 
     type DrawItem = { y: number; draw: () => void };
-    const items: DrawItem[] = activeEngine.players.map((p) => ({
-      y: p.y,
-      draw: () =>
-        drawLayeredPlayer(
-          ctx,
-          activeEngine.p2Controlled && p.teamIndex === 1 && p.isCaptain
-            ? { ...p, isP2Captain: true }
-            : p,
-          camX,
-          camY
-        ),
-    }));
+    const items: DrawItem[] = activeEngine.players.map((p) => {
+      const teamBonus = activeEngine.superPowerBonus[p.teamIndex] ?? 0;
+      const showAura = teamBonus > 0 && (p.isCaptain || p.hasBall) && !p.isKeeper;
+      const isP2Cap = activeEngine.p2Controlled && p.teamIndex === 1 && p.isCaptain;
+      return {
+        y: p.y,
+        draw: () =>
+          drawLayeredPlayer(
+            ctx,
+            isP2Cap || showAura
+              ? { ...p, ...(isP2Cap ? { isP2Captain: true } : {}), ...(showAura ? { overdriveLevel: teamBonus } : {}) }
+              : p,
+            camX,
+            camY
+          ),
+      };
+    });
     items.push({
       y: activeEngine.ball.y + 0.5,
       draw: () => drawBall(ctx, activeEngine.ball, camX, camY),
@@ -970,6 +975,8 @@ function render(): void {
           p.cosmetics ??
           guestCosmeticsById.get(p.id) ??
           buildPlayerCosmetics(team, idx % 6, p.isKeeper, p.isCaptain, 'male');
+        const teamBonus = snap.superPowerBonus?.[p.teamIndex] ?? 0;
+        const showAura = teamBonus > 0 && (p.isCaptain || p.hasBall) && !p.isKeeper;
         return {
           y: p.y,
           draw: () =>
@@ -979,6 +986,7 @@ function render(): void {
                 ...p,
                 cosmetics,
                 isP2Captain: p.teamIndex === 1 && p.isCaptain,
+                overdriveLevel: showAura ? teamBonus : 0,
               },
               camX,
               camY

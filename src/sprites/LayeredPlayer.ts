@@ -44,6 +44,8 @@ export interface RenderablePlayer {
   shockTimer?: number;
   keeperMarked?: boolean;
   hurricaneReady?: boolean;
+  /** Nivel de carga de Batidora acumulada (0..3) para mostrar aura de poder alrededor del jugador */
+  overdriveLevel?: number;
   cosmetics: PlayerCosmetics;
 }
 
@@ -98,6 +100,12 @@ export function drawLayeredPlayer(
   }
 
   const drawY = Math.round(sy - p.z);
+  const odLevel = p.state !== 'ko' ? (p.overdriveLevel ?? 0) : 0;
+
+  // --- AURA DE PODER DE BATIDORA DETRÁS DEL JUGADOR (+1 Dorado, +2 Plasma Cian, +3 MAX Overdrive Carmesí-Dorado) ---
+  if (odLevel > 0) {
+    drawPlayerOverdriveBack(ctx, sx, sy, drawY, odLevel);
+  }
 
   ctx.save();
   ctx.translate(sx, drawY);
@@ -143,6 +151,11 @@ export function drawLayeredPlayer(
   }
 
   ctx.restore();
+
+  // --- PARTÍCULAS Y RAYOS DE OVERDRIVE AL FRENTE DEL JUGADOR (+1 / +2 / +3 MAX) ---
+  if (odLevel > 0) {
+    drawPlayerOverdriveFront(ctx, sx, drawY, odLevel);
+  }
 
   // Bloque de hielo translúcido si está congelado por el Tiro Congelador!
   if ((p.frozenTimer ?? 0) > 0) {
@@ -1484,4 +1497,151 @@ function hdRect(
   ctx.strokeStyle = stroke;
   ctx.lineWidth = lineWidth;
   ctx.stroke();
+}
+
+/** Aura de poder detrás del jugador + círculo luminoso en sus pies según nivel de Batidora (+1, +2, +3 MAX) */
+function drawPlayerOverdriveBack(
+  ctx: CanvasRenderingContext2D,
+  sx: number,
+  sy: number,
+  drawY: number,
+  level: number
+): void {
+  const now = performance.now() / 1000;
+  const pulse = 0.8 + Math.sin(now * (level >= 3 ? 14 : 9)) * 0.2;
+
+  ctx.save();
+
+  // 1. Área luminosa / anillo energético en el césped que acompaña al jugador y cambia de color por nivel
+  const ringRx = 12 + level * 2.2;
+  const ringRy = 4.8 + level * 0.9;
+  const groundGrad = ctx.createRadialGradient(sx, sy, 2, sx, sy, ringRx + 4);
+  if (level >= 3) {
+    groundGrad.addColorStop(0, 'rgba(244, 63, 94, 0.55)');
+    groundGrad.addColorStop(0.55, 'rgba(253, 224, 71, 0.35)');
+    groundGrad.addColorStop(1, 'rgba(244, 63, 94, 0)');
+  } else if (level === 2) {
+    groundGrad.addColorStop(0, 'rgba(56, 189, 248, 0.52)');
+    groundGrad.addColorStop(0.6, 'rgba(14, 165, 233, 0.24)');
+    groundGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+  } else {
+    groundGrad.addColorStop(0, 'rgba(250, 204, 21, 0.45)');
+    groundGrad.addColorStop(0.6, 'rgba(249, 115, 22, 0.2)');
+    groundGrad.addColorStop(1, 'rgba(249, 115, 22, 0)');
+  }
+  ctx.fillStyle = groundGrad;
+  ctx.beginPath();
+  ctx.ellipse(sx, sy, ringRx + 4, ringRy + 2, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Borde animado del anillo del suelo
+  ctx.strokeStyle =
+    level >= 3
+      ? `rgba(244, 63, 94, ${pulse})`
+      : level === 2
+        ? `rgba(56, 189, 248, ${pulse})`
+        : `rgba(253, 224, 71, ${pulse})`;
+  ctx.lineWidth = level >= 3 ? 2.2 : 1.7;
+  ctx.beginPath();
+  ctx.ellipse(sx, sy, ringRx, ringRy, 0, 0, Math.PI * 2);
+  ctx.stroke();
+
+  if (level >= 2) {
+    ctx.strokeStyle = level >= 3 ? 'rgba(253, 224, 71, 0.9)' : 'rgba(251, 146, 60, 0.85)';
+    ctx.lineWidth = 1.2;
+    ctx.setLineDash([5, 4]);
+    ctx.lineDashOffset = -now * 28;
+    ctx.beginPath();
+    ctx.ellipse(sx, sy, ringRx + 2.5, ringRy + 1.1, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // 2. Llama de ki anime flameando detrás del cuerpo del jugador!
+  const auraH = 26 + level * 5;
+  const auraW = 10 + level * 2.4;
+  const flicker = Math.sin(now * 20) * 1.8;
+
+  const kiGrad = ctx.createRadialGradient(sx, drawY - 12, 2, sx, drawY - 14, auraH * 0.72);
+  if (level >= 3) {
+    kiGrad.addColorStop(0, 'rgba(254, 240, 138, 0.78)');
+    kiGrad.addColorStop(0.5, 'rgba(244, 63, 94, 0.52)');
+    kiGrad.addColorStop(1, 'rgba(244, 63, 94, 0)');
+  } else if (level === 2) {
+    kiGrad.addColorStop(0, 'rgba(224, 242, 254, 0.72)');
+    kiGrad.addColorStop(0.5, 'rgba(56, 189, 248, 0.48)');
+    kiGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+  } else {
+    kiGrad.addColorStop(0, 'rgba(254, 240, 138, 0.58)');
+    kiGrad.addColorStop(0.55, 'rgba(249, 115, 22, 0.34)');
+    kiGrad.addColorStop(1, 'rgba(249, 115, 22, 0)');
+  }
+
+  ctx.fillStyle = kiGrad;
+  ctx.beginPath();
+  ctx.moveTo(sx - auraW, drawY - 1);
+  ctx.quadraticCurveTo(sx - auraW * 1.15, drawY - auraH * 0.55, sx - auraW * 0.45, drawY - auraH * 0.85 - flicker);
+  ctx.lineTo(sx, drawY - auraH - flicker * 1.4);
+  ctx.lineTo(sx + auraW * 0.45, drawY - auraH * 0.85 + flicker);
+  ctx.quadraticCurveTo(sx + auraW * 1.15, drawY - auraH * 0.55, sx + auraW, drawY - 1);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.restore();
+}
+
+/** Chispas ascendentes y rayos eléctricos al frente del jugador según nivel de Batidora (+1, +2, +3 MAX) */
+function drawPlayerOverdriveFront(
+  ctx: CanvasRenderingContext2D,
+  sx: number,
+  drawY: number,
+  level: number
+): void {
+  const now = performance.now() / 1000;
+  ctx.save();
+
+  // Chispas de energía subiendo alrededor del jugador
+  const sparkCount = level >= 3 ? 7 : level === 2 ? 5 : 3;
+  for (let i = 0; i < sparkCount; i++) {
+    const phase = (now * (1.8 + level * 0.35) + i / sparkCount) % 1;
+    const angle = i * 2.1 + now * 3.5;
+    const px = sx + Math.cos(angle) * (8 + level * 1.5);
+    const py = drawY - 2 - phase * (26 + level * 4);
+    const alpha = Math.sin(phase * Math.PI);
+    const rad = (level >= 3 ? 2.1 : 1.7) * (1 - phase * 0.45);
+
+    ctx.fillStyle =
+      level >= 3
+        ? i % 2 === 0
+          ? `rgba(253, 224, 71, ${alpha})`
+          : `rgba(244, 63, 94, ${alpha})`
+        : level === 2
+          ? i % 2 === 0
+            ? `rgba(125, 211, 252, ${alpha})`
+            : `rgba(253, 224, 71, ${alpha})`
+          : `rgba(253, 224, 71, ${alpha})`;
+    ctx.beginPath();
+    ctx.arc(px, py, rad, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Nivel 3 (+3 MAX): ¡Rayitos eléctricos anime crepitando alrededor del cuerpo!
+  if (level >= 3) {
+    const zapSeed = Math.floor(now * 16);
+    for (let z = 0; z < 2; z++) {
+      const side = z === 0 ? -1 : 1;
+      const j1 = Math.sin(zapSeed * 7.3 + z * 4) * 3.5;
+      const j2 = Math.cos(zapSeed * 5.1 + z * 3) * 3.5;
+      ctx.strokeStyle = z === 0 ? '#ffffff' : '#fde047';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(sx + side * 11, drawY - 26 + j1);
+      ctx.lineTo(sx + side * 7 + j2, drawY - 17);
+      ctx.lineTo(sx + side * 12, drawY - 9 + j1);
+      ctx.lineTo(sx + side * 8, drawY - 2);
+      ctx.stroke();
+    }
+  }
+
+  ctx.restore();
 }
