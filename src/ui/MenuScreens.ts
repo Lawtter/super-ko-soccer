@@ -170,8 +170,16 @@ export function drawSelectScreen(
   const W = GAME_CONFIG.CANVAS_W;
   const H = GAME_CONFIG.CANVAS_H;
 
-  ctx.fillStyle = '#0b1320';
+  ctx.fillStyle = '#070b14';
   ctx.fillRect(0, 0, W, H);
+  const bg = getTitleHeroImage();
+  if (bg) {
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.globalAlpha = 0.24;
+    ctx.drawImage(bg, 0, 0, W, H);
+    ctx.restore();
+  }
 
   // Encabezado con monedas, diamantes, modo y división Masculino/Femenino!
   ctx.textAlign = 'left';

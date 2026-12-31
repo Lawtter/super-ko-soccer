@@ -7,106 +7,177 @@ export function drawHud(ctx: CanvasRenderingContext2D, engine: GameEngine): void
   const h = GAME_CONFIG.HUD_H;
   const w = GAME_CONFIG.CANVAS_W;
 
-  // Fondo oscuro estilizado estilo Guilty Gear Strive con línea metálica superior
+  // Fondo metálico oscuro estilizado (referencia Chibi-Anime 2D HD!)
   const bgGrad = ctx.createLinearGradient(0, y0, 0, y0 + h);
-  bgGrad.addColorStop(0, '#090d16');
-  bgGrad.addColorStop(1, '#111827');
+  bgGrad.addColorStop(0, '#070b14');
+  bgGrad.addColorStop(0.5, '#0f172a');
+  bgGrad.addColorStop(1, '#060911');
   ctx.fillStyle = bgGrad;
   ctx.fillRect(0, y0, w, h);
-  ctx.fillStyle = '#fde047';
-  ctx.fillRect(0, y0, w, 1.5);
 
-  // Paneles inclinados con contorno de tinta + acento dorado/carmesí
-  drawAnimePanel(ctx, 4, y0 + 4, 124, h - 8, '#fde047');
-  drawAnimePanel(ctx, 132, y0 + 4, 108, h - 8, '#ef4444');
-  drawAnimePanel(ctx, 244, y0 + 4, 104, h - 8, '#38bdf8');
+  // Riel superior plateado-metálico brillante
+  const railGrad = ctx.createLinearGradient(0, y0, w, y0);
+  railGrad.addColorStop(0, '#334155');
+  railGrad.addColorStop(0.25, '#94a3b8');
+  railGrad.addColorStop(0.5, '#38bdf8');
+  railGrad.addColorStop(0.75, '#94a3b8');
+  railGrad.addColorStop(1, '#334155');
+  ctx.fillStyle = railGrad;
+  ctx.fillRect(0, y0, w, 1.8);
 
   const uTeam = engine.teams[0];
   const cTeam = engine.teams[1];
-
-  // --- CAJA 1: Usuario + Barra de Súper Tiro ---
-  drawMiniFlag(ctx, 10, y0 + 8, uTeam.flagColors);
-  ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 9px monospace';
-  ctx.textAlign = 'left';
-  ctx.fillText(uTeam.code, 26, y0 + 16);
-
-  ctx.fillStyle = '#38bdf8';
-  ctx.font = 'bold 8px monospace';
-  ctx.fillText(`KO:${engine.koCount[0]}`, 48, y0 + 16);
-
-  // Indicador visual de carga de BATIDORA (3 punticos o 🌀 brillante cuando está lista!)
   const userCap = engine.getUserCaptain();
+  const capInAttack = engine.isInAttackingHalf(userCap);
+
+  // --- ALA IZQUIERDA METÁLICA: MARCADOR [COL 2 - 1 BRA] + KO + BATIDORA ---
+  drawMetallicWing(ctx, 4, y0 + 5, 114, h - 10, 'left', '#facc15');
+
+  drawMiniFlag(ctx, 10, y0 + 10, uTeam.flagColors);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#fde047';
+  ctx.font = 'bold 8.5px "Segoe UI", Arial, sans-serif';
+  ctx.fillText(uTeam.code, 24, y0 + 18);
+
+  // Marcador central grande
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '900 13px "Segoe UI", Arial, sans-serif';
+  ctx.fillText(`${engine.score[0]} - ${engine.score[1]}`, 62, y0 + 19);
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#4ade80';
+  ctx.font = 'bold 8.5px "Segoe UI", Arial, sans-serif';
+  ctx.fillText(cTeam.code, 98, y0 + 18);
+  drawMiniFlag(ctx, 100, y0 + 10, cTeam.flagColors);
+
+  // Fila inferior izquierda: KO + indicador de Batidora (3 punticos o 🌀) + J2/CPU
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#38bdf8';
+  ctx.font = 'bold 7.5px monospace';
+  ctx.fillText(`KO:${engine.koCount[0]}`, 10, y0 + 31);
+
   if (userCap.hurricaneReady) {
     const pulse = Math.floor(performance.now() / 130) % 2 === 0;
     ctx.fillStyle = pulse ? '#fde047' : '#f97316';
     ctx.font = 'bold 8px monospace';
-    ctx.fillText('🌀', 78, y0 + 16);
+    ctx.fillText('🌀LISTA', 42, y0 + 31);
   } else {
     for (let i = 0; i < 3; i++) {
       ctx.fillStyle = i < userCap.hurricaneCharge ? '#f97316' : '#334155';
       ctx.beginPath();
-      ctx.arc(80 + i * 6, y0 + 13, 2.2, 0, Math.PI * 2);
+      ctx.arc(46 + i * 6, y0 + 28.5, 2.1, 0, Math.PI * 2);
       ctx.fill();
     }
   }
 
-  ctx.fillStyle = '#fde047';
-  ctx.font = 'bold 14px monospace';
   ctx.textAlign = 'right';
-  ctx.fillText(String(engine.score[0]), 121, y0 + 18);
+  ctx.fillStyle = engine.p2Controlled ? '#38bdf8' : '#94a3b8';
+  ctx.font = 'bold 7.5px monospace';
+  ctx.fillText(engine.p2Controlled ? 'VS J2' : 'VS CPU', 110, y0 + 31);
 
-  const capInAttack = engine.isInAttackingHalf(engine.getUserCaptain());
-  drawSuperBar(
+  // --- CENTRO: BARRAS SUPER BRILLANTES FLANQUEANDO EL RELOJ CIRCULAR METÁLICO! ---
+  const clockCx = 213;
+  const clockCy = y0 + h / 2 + 1;
+
+  // Barra SUPER Equipo 1 (Izquierda del reloj)
+  drawGlowSuperBar(
     ctx,
-    10,
-    y0 + 24,
-    112,
+    122,
+    y0 + 13,
+    70,
     10,
     engine.superCharge[0],
     engine.superFlashTimer[0] > 0,
     true,
     capInAttack
   );
-
-  // --- CAJA 2: CPU + Barra de Súper Tiro ---
-  drawMiniFlag(ctx, 138, y0 + 8, cTeam.flagColors);
-  ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 9px monospace';
   ctx.textAlign = 'left';
-  ctx.fillText(cTeam.code, 154, y0 + 16);
+  ctx.fillStyle = '#7dd3fc';
+  ctx.font = 'bold 6.5px "Segoe UI", Arial, sans-serif';
+  ctx.fillText('SUPER J1', 124, y0 + 10.5);
 
-  ctx.fillStyle = engine.p2Controlled ? '#38bdf8' : '#94a3b8';
-  ctx.font = 'bold 8px monospace';
-  ctx.fillText(engine.p2Controlled ? 'J2' : 'CPU', 180, y0 + 16);
-
-  ctx.fillStyle = '#f87171';
-  ctx.font = 'bold 14px monospace';
-  ctx.textAlign = 'right';
-  ctx.fillText(String(engine.score[1]), 233, y0 + 18);
-
-  drawSuperBar(
+  // Barra SUPER Equipo 2 (Derecha del reloj)
+  drawGlowSuperBar(
     ctx,
-    138,
-    y0 + 24,
-    96,
+    234,
+    y0 + 13,
+    70,
     10,
     engine.superCharge[1],
     engine.superFlashTimer[1] > 0,
     false,
     true
   );
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#fca5a5';
+  ctx.font = 'bold 6.5px "Segoe UI", Arial, sans-serif';
+  ctx.fillText(engine.p2Controlled ? 'SUPER J2' : 'SUPER CPU', 302, y0 + 10.5);
 
-  // --- CAJA 3: Minimapa en vivo ---
-  const mapX = 248;
-  const mapY = y0 + 7;
-  const mapW = 98;
-  const mapH = 28;
-  ctx.fillStyle = '#16a34a';
+  // Texto de estado debajo de las barras SUPER
+  const superReady = engine.superCharge[0] >= GAME_CONFIG.SUPER_MAX && capInAttack;
+  ctx.textAlign = 'center';
+  ctx.font = 'bold 6.8px "Segoe UI", Arial, sans-serif';
+  ctx.fillStyle = superReady ? '#fde047' : '#94a3b8';
+  ctx.fillText(
+    superReady
+      ? '🔥 ¡DISPARA CON B!'
+      : engine.superCharge[0] >= GAME_CONFIG.SUPER_MAX
+        ? 'CRUZA A ATAQUE'
+        : `${uTeam.superShotName}`,
+    157,
+    y0 + 32
+  );
+  ctx.fillStyle = '#94a3b8';
+  ctx.fillText(cTeam.superShotName, 269, y0 + 32);
+
+  // RELOJ CIRCULAR METÁLICO CENTRAL (estilo referencia Chibi-Anime!)
+  ctx.save();
+  // Aro exterior brillante cian/acero
+  const ringGrad = ctx.createLinearGradient(clockCx, clockCy - 19, clockCx, clockCy + 19);
+  ringGrad.addColorStop(0, '#e0f2fe');
+  ringGrad.addColorStop(0.5, '#38bdf8');
+  ringGrad.addColorStop(1, '#1e3a8a');
+  ctx.beginPath();
+  ctx.arc(clockCx, clockCy, 19.5, 0, Math.PI * 2);
+  ctx.fillStyle = '#090d16';
+  ctx.fill();
+  ctx.strokeStyle = engine.clockSec < 15 && !engine.isGoldenGoal ? '#ef4444' : ringGrad;
+  ctx.lineWidth = 2.6;
+  ctx.stroke();
+
+  // Aro interior sutil
+  ctx.beginPath();
+  ctx.arc(clockCx, clockCy, 16, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+  ctx.lineWidth = 0.8;
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#7dd3fc';
+  ctx.font = 'bold 6.5px monospace';
+  ctx.fillText(engine.isGoldenGoal ? 'ORO' : `${engine.half}T`, clockCx, clockCy - 5.5);
+
+  const mins = Math.floor(engine.clockSec / 60);
+  const secs = Math.floor(engine.clockSec % 60);
+  const timeStr = `${mins}:${secs.toString().padStart(2, '0')}`;
+  ctx.fillStyle = engine.clockSec < 15 && !engine.isGoldenGoal ? '#f87171' : '#ffffff';
+  ctx.font = '900 10.5px monospace';
+  ctx.fillText(engine.isGoldenGoal ? '∞' : timeStr, clockCx, clockCy + 7.5);
+  ctx.restore();
+
+  // --- ALA DERECHA METÁLICA: MINIMAPA EN VIVO ---
+  drawMetallicWing(ctx, 310, y0 + 5, 112, h - 10, 'right', '#38bdf8');
+
+  const mapX = 319;
+  const mapY = y0 + 8;
+  const mapW = 94;
+  const mapH = 26;
+  ctx.fillStyle = '#15803d';
   ctx.fillRect(mapX, mapY, mapW, mapH);
-  ctx.strokeStyle = '#ffffff';
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
   ctx.lineWidth = 1;
-  ctx.strokeRect(mapX + 1, mapY + 1, mapW - 2, mapH - 2);
+  ctx.strokeRect(mapX + 0.5, mapY + 0.5, mapW - 1, mapH - 1);
   ctx.beginPath();
   ctx.moveTo(mapX + mapW / 2, mapY + 1);
   ctx.lineTo(mapX + mapW / 2, mapY + mapH - 1);
@@ -123,8 +194,8 @@ export function drawHud(ctx: CanvasRenderingContext2D, engine: GameEngine): void
       2 +
       ((p.y - GAME_CONFIG.FIELD_TOP) / (GAME_CONFIG.FIELD_BOTTOM - GAME_CONFIG.FIELD_TOP)) *
         (mapH - 4);
-    ctx.fillStyle = p.koTimer > 0 ? '#111111' : p.teamIndex === 0 ? '#fde047' : '#f43f5e';
-    ctx.fillRect(Math.round(mx) - 1, Math.round(my) - 1, 2, 2);
+    ctx.fillStyle = p.koTimer > 0 ? '#090d16' : p.teamIndex === 0 ? '#fde047' : '#fb7185';
+    ctx.fillRect(Math.round(mx) - 1, Math.round(my) - 1, 2.2, 2.2);
   }
 
   const bx =
@@ -142,45 +213,6 @@ export function drawHud(ctx: CanvasRenderingContext2D, engine: GameEngine): void
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(Math.round(bx) - 1, Math.round(by) - 1, 3, 3);
 
-  // --- CAJA 4: EMBLEMA CIRCULAR DE RELOJ ESTILO GUILTY GEAR ---
-  const clockCx = 388;
-  const clockCy = y0 + h / 2 + 1;
-  // Alas/puntas de tinta oscuras laterales del emblema
-  ctx.fillStyle = '#1e293b';
-  ctx.beginPath();
-  ctx.moveTo(clockCx - 30, clockCy);
-  ctx.lineTo(clockCx - 16, clockCy - 10);
-  ctx.lineTo(clockCx + 16, clockCy - 10);
-  ctx.lineTo(clockCx + 30, clockCy);
-  ctx.lineTo(clockCx + 16, clockCy + 10);
-  ctx.lineTo(clockCx - 16, clockCy + 10);
-  ctx.closePath();
-  ctx.fill();
-  ctx.strokeStyle = '#fde047';
-  ctx.lineWidth = 1.2;
-  ctx.stroke();
-
-  // Círculo metálico central del reloj
-  ctx.fillStyle = '#090d16';
-  ctx.beginPath();
-  ctx.arc(clockCx, clockCy, 17, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = engine.clockSec < 15 && !engine.isGoldenGoal ? '#ef4444' : '#fde047';
-  ctx.lineWidth = 2;
-  ctx.stroke();
-
-  ctx.textAlign = 'center';
-  ctx.fillStyle = '#94a3b8';
-  ctx.font = 'bold 6.5px monospace';
-  ctx.fillText(engine.isGoldenGoal ? 'ORO' : `${engine.half}T`, clockCx, clockCy - 5);
-
-  const mins = Math.floor(engine.clockSec / 60);
-  const secs = Math.floor(engine.clockSec % 60);
-  const timeStr = `${mins}:${secs.toString().padStart(2, '0')}`;
-  ctx.fillStyle = engine.clockSec < 15 && !engine.isGoldenGoal ? '#f87171' : '#ffffff';
-  ctx.font = 'italic bold 11px monospace';
-  ctx.fillText(engine.isGoldenGoal ? '∞' : timeStr, clockCx, clockCy + 8);
-
   // --- CUENTA REGRESIVA FINAL (últimos 10 segundos de cada tiempo) ---
   if (
     engine.phase === 'playing' &&
@@ -189,7 +221,7 @@ export function drawHud(ctx: CanvasRenderingContext2D, engine: GameEngine): void
     engine.clockSec <= 10
   ) {
     const secNum = Math.ceil(engine.clockSec);
-    const frac = engine.clockSec - Math.floor(engine.clockSec); // 1 -> 0 cada segundo
+    const frac = engine.clockSec - Math.floor(engine.clockSec);
     const popScale = 1 + frac * 0.28;
     const urgent = secNum <= 3;
 
@@ -197,7 +229,7 @@ export function drawHud(ctx: CanvasRenderingContext2D, engine: GameEngine): void
     ctx.translate(GAME_CONFIG.CANVAS_W / 2, 42);
     ctx.scale(popScale, popScale);
     ctx.textAlign = 'center';
-    ctx.font = 'bold 28px monospace';
+    ctx.font = '900 28px "Segoe UI", Arial, sans-serif';
     ctx.lineWidth = 4;
     ctx.strokeStyle = 'rgba(0, 0, 0, 0.85)';
     ctx.strokeText(String(secNum), 0, 0);
@@ -216,7 +248,6 @@ export function drawHud(ctx: CanvasRenderingContext2D, engine: GameEngine): void
     ctx.translate(cx, cy);
     ctx.rotate(-0.04);
 
-    // Estrella cómic puntiaguda detrás del cartel (como el "Go!" de Guilty Gear!)
     ctx.fillStyle = '#090d16';
     ctx.strokeStyle = engine.banner.color;
     ctx.lineWidth = 2.2;
@@ -235,9 +266,8 @@ export function drawHud(ctx: CanvasRenderingContext2D, engine: GameEngine): void
     ctx.fill();
     ctx.stroke();
 
-    // Texto principal inclinado con doble contorno grueso estilo anime
     ctx.textAlign = 'center';
-    ctx.font = 'italic bold 14px monospace';
+    ctx.font = 'italic 900 14px "Segoe UI", Arial, sans-serif';
     ctx.lineWidth = 4;
     ctx.strokeStyle = '#000000';
     ctx.strokeText(engine.banner.text, 0, engine.banner.subtext ? -1 : 5);
@@ -255,7 +285,7 @@ export function drawHud(ctx: CanvasRenderingContext2D, engine: GameEngine): void
   }
 }
 
-function drawSuperBar(
+function drawGlowSuperBar(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
@@ -270,66 +300,101 @@ function drawSuperBar(
   const full = ratio >= 1;
   const activeReady = full && inAttackHalf;
 
-  ctx.fillStyle = '#1e293b';
-  ctx.fillRect(x, y, w, h);
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, 3);
+  ctx.fillStyle = '#0f172a';
+  ctx.fill();
 
-  const fillW = Math.round((w - 2) * ratio);
-  if (fillW > 0) {
+  const fillW = Math.max(0, (w - 2) * ratio);
+  if (fillW > 0.5) {
+    const g = ctx.createLinearGradient(x, y, x + w, y);
     if (activeReady) {
-      ctx.fillStyle = Math.floor(performance.now() / 110) % 2 === 0 ? '#fde047' : '#f97316';
-    } else if (full && !inAttackHalf) {
-      ctx.fillStyle = '#94a3b8';
+      const pulse = Math.floor(performance.now() / 110) % 2 === 0;
+      g.addColorStop(0, pulse ? '#fef08a' : '#f97316');
+      g.addColorStop(1, pulse ? '#f97316' : '#ef4444');
     } else if (flashing) {
-      ctx.fillStyle = '#ffffff';
+      g.addColorStop(0, '#ffffff');
+      g.addColorStop(1, '#fef08a');
+    } else if (isUser) {
+      g.addColorStop(0, '#0ea5e9');
+      g.addColorStop(0.55, '#facc15');
+      g.addColorStop(1, '#f97316');
     } else {
-      ctx.fillStyle = isUser ? '#eab308' : '#ef4444';
+      g.addColorStop(0, '#f97316');
+      g.addColorStop(1, '#dc2626');
     }
-    ctx.fillRect(x + 1, y + 1, fillW, h - 2);
+    ctx.beginPath();
+    ctx.roundRect(x + 1, y + 1, fillW, h - 2, 2);
+    ctx.fillStyle = g;
+    ctx.fill();
+    // Brillo cristalino superior
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+    ctx.fillRect(x + 2, y + 1.5, Math.max(0, fillW - 2), 2.2);
   }
 
-  ctx.strokeStyle = activeReady ? '#fde047' : '#64748b';
-  ctx.lineWidth = 1;
-  ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, 3);
+  ctx.strokeStyle = activeReady ? '#fde047' : '#94a3b8';
+  ctx.lineWidth = 1.1;
+  ctx.stroke();
 
   ctx.textAlign = 'center';
-  ctx.font = 'bold 7px monospace';
-  ctx.fillStyle = activeReady || (full && !inAttackHalf) ? '#0f172a' : '#f8fafc';
-  const label = activeReady
-    ? '★ SUPER LISTO!'
-    : full && isUser
-      ? 'CRUZA A ATAQUE'
-      : `SUPER ${Math.floor(ratio * 100)}%`;
-  ctx.fillText(label, x + w / 2, y + 8);
+  ctx.font = 'bold 6.8px monospace';
+  ctx.fillStyle = activeReady ? '#090d16' : '#ffffff';
+  ctx.fillText(activeReady ? '★ LISTO!' : `${Math.floor(ratio * 100)}%`, x + w / 2, y + 7.5);
+  ctx.restore();
 }
 
-function drawAnimePanel(
+function drawMetallicWing(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
   w: number,
   h: number,
+  side: 'left' | 'right',
   accent: string
 ): void {
-  const cut = 5;
+  const cut = 7;
   ctx.save();
   ctx.beginPath();
-  ctx.moveTo(x + cut, y);
-  ctx.lineTo(x + w, y);
-  ctx.lineTo(x + w - cut, y + h);
-  ctx.lineTo(x, y + h);
+  if (side === 'left') {
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + w, y);
+    ctx.lineTo(x + w - cut, y + h);
+    ctx.lineTo(x + 4, y + h);
+  } else {
+    ctx.moveTo(x + cut, y);
+    ctx.lineTo(x + w, y);
+    ctx.lineTo(x + w - 4, y + h);
+    ctx.lineTo(x, y + h);
+  }
   ctx.closePath();
-  ctx.fillStyle = '#0f172a';
+
+  const fillGrad = ctx.createLinearGradient(x, y, x, y + h);
+  fillGrad.addColorStop(0, '#1e293b');
+  fillGrad.addColorStop(1, '#090d16');
+  ctx.fillStyle = fillGrad;
   ctx.fill();
-  ctx.strokeStyle = '#334155';
-  ctx.lineWidth = 1.4;
+
+  const borderGrad = ctx.createLinearGradient(x, y, x, y + h);
+  borderGrad.addColorStop(0, '#cbd5e1');
+  borderGrad.addColorStop(1, '#475569');
+  ctx.strokeStyle = borderGrad;
+  ctx.lineWidth = 1.6;
   ctx.stroke();
 
-  // Línea de acento brillante en el borde izquierdo inclinado (estilo Guilty Gear)
+  // Línea interior de acento
   ctx.strokeStyle = accent;
-  ctx.lineWidth = 2;
+  ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.moveTo(x + cut, y);
-  ctx.lineTo(x, y + h);
+  if (side === 'left') {
+    ctx.moveTo(x + 2, y + 2);
+    ctx.lineTo(x + w - 3, y + 2);
+  } else {
+    ctx.moveTo(x + cut + 1, y + 2);
+    ctx.lineTo(x + w - 2, y + 2);
+  }
   ctx.stroke();
   ctx.restore();
 }
@@ -341,11 +406,11 @@ export function drawMiniFlag(
   colors: [string, string, string]
 ): void {
   ctx.fillStyle = '#000000';
-  ctx.fillRect(x - 1, y - 1, 14, 11);
+  ctx.fillRect(x - 1, y - 1, 13, 10);
   ctx.fillStyle = colors[0];
-  ctx.fillRect(x, y, 12, 3);
+  ctx.fillRect(x, y, 11, 2.7);
   ctx.fillStyle = colors[1];
-  ctx.fillRect(x, y + 3, 12, 3);
+  ctx.fillRect(x, y + 2.7, 11, 2.7);
   ctx.fillStyle = colors[2];
-  ctx.fillRect(x, y + 6, 12, 3);
+  ctx.fillRect(x, y + 5.4, 11, 2.7);
 }

@@ -421,38 +421,57 @@ function drawGoal(
 ): void {
   const shake = ripple > 0 ? Math.round(Math.sin(ripple * 35) * 2.5) : 0;
   const rx = x + (side === 'left' ? -shake : shake);
+  const frontX = side === 'left' ? x + w : x;
+  const backX = side === 'left' ? rx : rx + w;
 
-  // Fondo semitransparente de la red
-  ctx.fillStyle = 'rgba(20, 30, 25, 0.35)';
+  ctx.save();
+  // Sombra interior suave en el césped dentro del arco
+  const shadeGrad = ctx.createLinearGradient(frontX, y, backX, y);
+  shadeGrad.addColorStop(0, 'rgba(9, 13, 22, 0.16)');
+  shadeGrad.addColorStop(1, 'rgba(9, 13, 22, 0.48)');
+  ctx.fillStyle = shadeGrad;
   ctx.fillRect(rx, y, w, h);
 
-  // Cuadrícula de red
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
-  ctx.lineWidth = 1;
+  // Malla de red 2D HD (cuadrícula fina + perspectiva lateral!)
+  ctx.strokeStyle = 'rgba(241, 245, 249, 0.58)';
+  ctx.lineWidth = 0.85;
   ctx.beginPath();
-  for (let gx = 4; gx < w; gx += 5) {
-    ctx.moveTo(rx + gx, y);
-    ctx.lineTo(rx + gx, y + h);
+  for (let gx = 4; gx < w; gx += 4.5) {
+    ctx.moveTo(rx + gx, y + 1);
+    ctx.lineTo(rx + gx, y + h - 1);
   }
-  for (let gy = 4; gy < h; gy += 5) {
-    ctx.moveTo(rx, y + gy);
-    ctx.lineTo(rx + w, y + gy);
+  for (let gy = 4; gy < h; gy += 4.5) {
+    ctx.moveTo(rx + 1, y + gy);
+    ctx.lineTo(rx + w - 1, y + gy);
   }
   ctx.stroke();
 
-  // Marco y postes blancos gruesos
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 2;
+  // Soportes metálicos traseros
+  ctx.strokeStyle = '#94a3b8';
+  ctx.lineWidth = 1.6;
   ctx.strokeRect(rx, y, w, h);
 
-  // Postes frontales con borde oscuro para dar profundidad 8-bit
-  const postX = side === 'left' ? x + w : x;
-  ctx.fillStyle = '#111111';
-  ctx.fillRect(postX - 2, y - 2, 4, 4);
-  ctx.fillRect(postX - 2, y + h - 2, 4, 4);
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(postX - 1, y - 1, 2, 2);
-  ctx.fillRect(postX - 1, y + h - 1, 2, 2);
+  // Postes frontales 3D tubulares blancos con contorno oscuro de tinta!
+  ctx.fillStyle = '#090d16';
+  ctx.fillRect(frontX - 2.4, y - 2.4, 4.8, h + 4.8);
+  const postGrad = ctx.createLinearGradient(frontX - 1.5, y, frontX + 1.5, y);
+  postGrad.addColorStop(0, '#ffffff');
+  postGrad.addColorStop(0.6, '#e2e8f0');
+  postGrad.addColorStop(1, '#94a3b8');
+  ctx.fillStyle = postGrad;
+  ctx.fillRect(frontX - 1.4, y - 1.4, 2.8, h + 2.8);
+
+  // Esquinas reforzadas de los postes
+  for (const py of [y, y + h]) {
+    ctx.beginPath();
+    ctx.arc(frontX, py, 2.6, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    ctx.strokeStyle = '#090d16';
+    ctx.lineWidth = 1.1;
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 export function drawBall(
@@ -2235,24 +2254,40 @@ export function drawBall(
     // Balón clásico pixelado blanco y negro
     ctx.fillStyle = '#111111';
     ctx.fillRect(bx - 4, drawY - 4, 8, 8);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(bx - 3, drawY - 3, 6, 6);
-    // Pentágono que rota
-    const rot = Math.floor(ball.spin * 6) % 4;
-    ctx.fillStyle = '#111111';
-    if (rot === 0) {
-      ctx.fillRect(bx - 1, drawY - 1, 2, 2);
-      ctx.fillRect(bx - 3, drawY - 3, 1, 1);
-    } else if (rot === 1) {
-      ctx.fillRect(bx, drawY - 2, 2, 2);
-      ctx.fillRect(bx - 2, drawY + 1, 2, 1);
-    } else if (rot === 2) {
-      ctx.fillRect(bx - 2, drawY, 2, 2);
-      ctx.fillRect(bx + 1, drawY - 2, 1, 2);
-    } else {
-      ctx.fillRect(bx - 1, drawY - 2, 2, 2);
-      ctx.fillRect(bx + 1, drawY + 1, 2, 1);
+    // Balón clásico 2D HD redondo con pentágonos giratorios y contorno negro anime!
+    const r = 4.6;
+    ctx.save();
+    ctx.translate(bx, drawY);
+    const bGrad = ctx.createRadialGradient(-1.5, -1.6, 0.6, 0, 0, r);
+    bGrad.addColorStop(0, '#ffffff');
+    bGrad.addColorStop(0.7, '#e2e8f0');
+    bGrad.addColorStop(1, '#94a3b8');
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fillStyle = bGrad;
+    ctx.fill();
+    ctx.strokeStyle = '#090d16';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    // Pentágonos negros rotando con ball.spin
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(0, 0, r - 0.5, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.rotate(ball.spin * 2.2);
+    ctx.fillStyle = '#111827';
+    ctx.beginPath();
+    ctx.arc(0, 0, 1.55, 0, Math.PI * 2);
+    ctx.fill();
+    for (let i = 0; i < 5; i++) {
+      const a = (i * Math.PI * 2) / 5;
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * 3.7, Math.sin(a) * 3.7, 1.35, 0, Math.PI * 2);
+      ctx.fill();
     }
+    ctx.restore();
+    ctx.restore();
   }
 }
 
