@@ -125,25 +125,35 @@ function getRecoloredSheet(
         ng = Math.min(255, Math.round(shortsRgb.g * lum));
         nb = Math.min(255, Math.round(shortsRgb.b * lum));
       }
-      // 4) ARQUERO: Camisa MANGA LARGA + GUANTES BLANCOS sobre los brazos/manos ilustrados!
+      // 4) ARQUERO PRO: Camisa MANGA LARGA + GUANTES BLANCOS/CELESTES + LICRA LARGA OSCURA debajo de la pantaloneta!
       else if (isKeeper) {
-        const isSkin = r > 185 && g > 125 && g < 218 && b > 85 && b < 178 && r - b > 40 && r > g;
+        const isSkin =
+          r > 152 && g > 96 && g < 228 && b > 66 && b < 192 && r - b > 26 && r > g;
+        const isWhiteSock = r > 188 && g > 188 && b > 188 && Math.abs(r - b) < 25;
         const relX = (px % cellW) / cellW;
-        // Zona de antebrazos y manos (debajo del mentón, arriba de las rodillas)
-        const inArmBand =
-          (row === 0 && relY >= 0.49 && relY <= 0.72) ||
-          (row === 1 && relY >= 0.52 && relY <= 0.74);
 
-        if (isSkin && inArmBand) {
-          // Las puntas exteriores de los brazos son las manos -> ¡GUANTES BLANCOS DE ARQUERO!
-          const isHandTip = relX < 0.36 || relX > 0.64;
-          const lum = Math.min(1.12, Math.max(0.72, (r * 0.5 + g * 0.35 + b * 0.15) / 215));
+        // A) Piernas/rodillas/medias (zona inferior relY >= 0.68) -> ¡LICRA LARGA OSCURA DE ARQUERO!
+        if (relY >= 0.68 && (isSkin || isWhiteSock)) {
+          const lum = Math.min(1.15, Math.max(0.55, (r + g + b) / (3 * 210)));
+          nr = Math.round(24 * lum);
+          ng = Math.round(32 * lum);
+          nb = Math.round(48 * lum);
+        }
+        // B) Antebrazos y manos (debajo del mentón, arriba de la licra)
+        else if (
+          isSkin &&
+          ((row === 0 && relY >= 0.48 && relY < 0.72) ||
+            (row === 1 && relY >= 0.5 && relY < 0.73))
+        ) {
+          // Las puntas exteriores de los brazos son las manos -> ¡GUANTES PRO BLANCO-CELESTE!
+          const isHandTip = relX < 0.37 || relX > 0.63;
+          const lum = Math.min(1.15, Math.max(0.68, (r * 0.5 + g * 0.35 + b * 0.15) / 205));
           if (isHandTip) {
-            nr = Math.min(255, Math.round(248 * lum));
-            ng = Math.min(255, Math.round(250 * lum));
+            nr = Math.min(255, Math.round(224 * lum));
+            ng = Math.min(255, Math.round(245 * lum));
             nb = Math.min(255, Math.round(255 * lum));
           } else {
-            // Antebrazo -> ¡MANGA LARGA del color de la camiseta del arquero!
+            // Todo el antebrazo (luz y sombra) -> ¡MANGA LARGA del color del arquero!
             nr = Math.min(255, Math.round(jerseyRgb.r * lum));
             ng = Math.min(255, Math.round(jerseyRgb.g * lum));
             nb = Math.min(255, Math.round(jerseyRgb.b * lum));
