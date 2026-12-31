@@ -11,6 +11,19 @@ import {
 
 export { drawStadiumFloodlights };
 
+let stadiumStandsImg: HTMLImageElement | null = null;
+let stadiumStandsReady = false;
+function getStadiumStandsImage(): HTMLImageElement | null {
+  if (!stadiumStandsImg && typeof Image !== 'undefined') {
+    stadiumStandsImg = new Image();
+    stadiumStandsImg.onload = () => {
+      stadiumStandsReady = true;
+    };
+    stadiumStandsImg.src = './assets/stadium_stands_hd.jpg';
+  }
+  return stadiumStandsReady ? stadiumStandsImg : null;
+}
+
 export interface SurfaceParticle {
   x: number;
   y: number;
@@ -90,8 +103,8 @@ export function drawPitch(
     GOAL_DEPTH,
   } = GAME_CONFIG;
 
-  // Fondo exterior oscuro tipo estadio indoor
-  ctx.fillStyle = '#0f172a';
+  // Fondo exterior oscuro tipo estadio nocturno + GRADAS ILUSTRADAS 2D HD con paralaje arriba!
+  ctx.fillStyle = '#070c18';
   ctx.fillRect(0, 0, GAME_CONFIG.CANVAS_W, GAME_CONFIG.VIEW_H);
 
   // Superficie HD texturizada en caché (pasto real, tierra agrietada, hielo con rayones, dunas de arena o césped húmedo!)
@@ -99,6 +112,28 @@ export function drawPitch(
   const fieldY = Math.round(FIELD_TOP - camY);
   const fieldW = FIELD_RIGHT - FIELD_LEFT;
   const fieldH = FIELD_BOTTOM - FIELD_TOP;
+
+  // Gradas nocturnas ilustradas HD (reflectores + público + vallas LED SUPER KO SOCCER) sobre el borde superior
+  if (fieldY > 0) {
+    const stands = getStadiumStandsImage();
+    if (stands) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, GAME_CONFIG.CANVAS_W, fieldY + 2);
+      ctx.clip();
+      ctx.imageSmoothingEnabled = true;
+      const panW = GAME_CONFIG.CANVAS_W + 170;
+      const panH = Math.max(fieldY + 4, 48);
+      const scrollRatio = Math.max(
+        0,
+        Math.min(1, camX / Math.max(1, GAME_CONFIG.WORLD_W - GAME_CONFIG.CANVAS_W))
+      );
+      const panX = -Math.round(scrollRatio * 150);
+      ctx.drawImage(stands, panX, fieldY - panH + 2, panW, panH);
+      ctx.restore();
+    }
+  }
+
   const surfaceCanvas = getPitchSurfaceCanvas(pitch);
   ctx.drawImage(surfaceCanvas, fieldX, fieldY, fieldW, fieldH);
 
@@ -423,6 +458,29 @@ export function drawBall(
   const bx = Math.round(ball.x - camX);
   const by = Math.round(ball.y - camY);
   const bz = Math.round(ball.z);
+
+  // Reflejo luminoso cálido sobre el césped debajo de cualquier Súper Tiro (estilo ilustración 2D HD!)
+  if (ball.superType) {
+    ctx.save();
+    const glowR = 22 + Math.min(12, bz * 0.25);
+    const groundGlow = ctx.createRadialGradient(bx, by, 2, bx, by, glowR);
+    const glowRgb =
+      ball.superType === 'freeze' || ball.superType === 'lightning' || ball.superType === 'shark'
+        ? '56, 189, 248'
+        : ball.superType === 'ufo' || ball.superType === 'trex' || ball.superType === 'cactus'
+          ? '74, 222, 128'
+          : ball.superType === 'portal' || ball.superType === 'octopus'
+            ? '168, 85, 247'
+            : '251, 146, 60';
+    groundGlow.addColorStop(0, `rgba(${glowRgb}, 0.52)`);
+    groundGlow.addColorStop(0.55, `rgba(${glowRgb}, 0.2)`);
+    groundGlow.addColorStop(1, `rgba(${glowRgb}, 0)`);
+    ctx.fillStyle = groundGlow;
+    ctx.beginPath();
+    ctx.ellipse(bx, by, glowR, glowR * 0.42, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
 
   // --- TIRO TIBURÓN: aleta cortando el césped + cabeza de tiburón mordiendo con dientes grandes! ---
   if (ball.superType === 'shark') {

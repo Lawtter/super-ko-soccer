@@ -971,33 +971,46 @@ function drawHdStandingPose(
     hdRect(ctx, 6 + armSwing, -13.6 - bounce, 3.2, 4, 1.4, c.skin, '#0f172a', 1);
   }
 
-  // Cabeza suave 2D HD
-  const headY = -22.5 - bounce;
-  const skinGrad = ctx.createRadialGradient(2, headY - 2, 1, 0, headY, 8);
+  // Cabeza Chibi-Anime 2D HD expresiva con contorno de tinta negra y cejas intensas
+  const headY = -22.6 - bounce;
+  const skinGrad = ctx.createRadialGradient(2, headY - 2, 1, 0, headY, 8.2);
   skinGrad.addColorStop(0, '#fff7ed');
-  skinGrad.addColorStop(0.35, c.skin);
+  skinGrad.addColorStop(0.38, c.skin);
   skinGrad.addColorStop(1, c.skin);
   ctx.fillStyle = skinGrad;
-  ctx.strokeStyle = '#0f172a';
-  ctx.lineWidth = 1.2;
+  ctx.strokeStyle = '#090d16';
+  ctx.lineWidth = 1.45;
   ctx.beginPath();
-  ctx.arc(0, headY, 6.2, 0, Math.PI * 2);
+  ctx.arc(0, headY, 6.6, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
-  // Ojos expresivos
+  // Ojos Chibi-Anime grandes con brillo + cejas determinadas inclinadas!
   ctx.fillStyle = '#ffffff';
+  ctx.strokeStyle = '#090d16';
+  ctx.lineWidth = 0.7;
   ctx.beginPath();
-  ctx.ellipse(1.5, headY - 0.5, 1.8, 2.1, 0, 0, Math.PI * 2);
-  ctx.ellipse(4.6, headY - 0.5, 1.4, 2.0, 0, 0, Math.PI * 2);
+  ctx.ellipse(1.5, headY - 0.3, 2.0, 2.4, 0, 0, Math.PI * 2);
+  ctx.ellipse(4.8, headY - 0.3, 1.55, 2.2, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = '#0f172a';
+  ctx.stroke();
+  ctx.fillStyle = '#090d16';
   ctx.beginPath();
-  ctx.arc(2.0, headY - 0.3, 1.0, 0, Math.PI * 2);
-  ctx.arc(4.9, headY - 0.3, 0.9, 0, Math.PI * 2);
+  ctx.arc(2.1, headY - 0.1, 1.15, 0, Math.PI * 2);
+  ctx.arc(5.1, headY - 0.1, 0.95, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = '#ffffff';
-  ctx.fillRect(1.5, headY - 1.2, 0.7, 0.7);
+  ctx.fillRect(1.5, headY - 1.3, 0.85, 0.85);
+  ctx.fillRect(4.7, headY - 1.2, 0.7, 0.7);
+  // Cejas anime determinadas
+  ctx.strokeStyle = '#090d16';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(-0.3, headY - 3.0);
+  ctx.lineTo(3.1, headY - 2.2);
+  ctx.moveTo(3.7, headY - 2.2);
+  ctx.lineTo(6.1, headY - 2.9);
+  ctx.stroke();
 
   // Barba
   if (c.beard !== 'none') {
@@ -1202,21 +1215,48 @@ function drawHdKoPose(ctx: CanvasRenderingContext2D, p: RenderablePlayer): void 
     ctx.stroke();
   }
 
-  // Ojos brotados gigantes HD con temblor cómico
+  // Ojos brotados gigantes + espiral mareada estilo Chibi-Anime KO!
   const jitter = Math.sin(p.animTime * 42) * 0.45;
   ctx.fillStyle = '#ffffff';
-  ctx.strokeStyle = '#0f172a';
-  ctx.lineWidth = 1.1;
+  ctx.strokeStyle = '#090d16';
+  ctx.lineWidth = 1.15;
   ctx.beginPath();
-  ctx.arc(8.2, -10.8, 3.1, 0, Math.PI * 2);
-  ctx.arc(12.0, -10.2, 2.7, 0, Math.PI * 2);
+  ctx.arc(8.2, -10.8, 3.2, 0, Math.PI * 2);
+  ctx.arc(12.2, -10.2, 2.8, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
-  ctx.fillStyle = '#111827';
-  ctx.beginPath();
-  ctx.arc(8.5 + jitter, -10.8, 1.15, 0, Math.PI * 2);
-  ctx.arc(12.3 + jitter, -10.2, 1.05, 0, Math.PI * 2);
-  ctx.fill();
+  if (airborne) {
+    // Ojos saltones de susto volando!
+    ctx.fillStyle = '#090d16';
+    ctx.beginPath();
+    ctx.arc(8.5 + jitter, -10.8, 1.15, 0, Math.PI * 2);
+    ctx.arc(12.4 + jitter, -10.2, 1.05, 0, Math.PI * 2);
+    ctx.fill();
+    // Gotitas de sudor cómicas volando
+    ctx.fillStyle = '#7dd3fc';
+    ctx.beginPath();
+    ctx.arc(5.5, -15.5, 1.2, 0, Math.PI * 2);
+    ctx.arc(14.8, -14.8, 1.1, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    // Espirales mareadas estilo anime cuando cae al césped!
+    ctx.strokeStyle = '#090d16';
+    ctx.lineWidth = 0.85;
+    for (const [ex, ey] of [
+      [8.2, -10.8],
+      [12.2, -10.2],
+    ]) {
+      ctx.beginPath();
+      for (let a = 0; a < Math.PI * 3.2; a += 0.5) {
+        const rr = a * 0.22;
+        const pxS = ex + Math.cos(a + p.animTime * 8) * rr;
+        const pyS = ey + Math.sin(a + p.animTime * 8) * rr;
+        if (a === 0) ctx.moveTo(pxS, pyS);
+        else ctx.lineTo(pxS, pyS);
+      }
+      ctx.stroke();
+    }
+  }
 
   // Boca abierta gritando
   ctx.fillStyle = '#991b1b';

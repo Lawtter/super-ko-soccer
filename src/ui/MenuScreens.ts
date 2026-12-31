@@ -33,132 +33,122 @@ export interface CupProgress {
 
 export const CUP_ROUND_NAMES = ['CUARTOS DE FINAL', 'SEMIFINAL', 'GRAN FINAL'] as const;
 
+let titleHeroImg: HTMLImageElement | null = null;
+let titleHeroReady = false;
+function getTitleHeroImage(): HTMLImageElement | null {
+  if (!titleHeroImg && typeof Image !== 'undefined') {
+    titleHeroImg = new Image();
+    titleHeroImg.onload = () => {
+      titleHeroReady = true;
+    };
+    titleHeroImg.src = './assets/title_hero_hd.jpg';
+  }
+  return titleHeroReady ? titleHeroImg : null;
+}
+
 export function drawTitleScreen(ctx: CanvasRenderingContext2D, time: number): void {
   const W = GAME_CONFIG.CANVAS_W;
   const H = GAME_CONFIG.CANVAS_H;
 
-  ctx.fillStyle = '#0b1320';
+  ctx.fillStyle = '#06090d';
   ctx.fillRect(0, 0, W, H);
 
-  for (let i = 0; i < 6; i++) {
-    ctx.fillStyle = i % 2 === 0 ? '#1ca62c' : '#24c436';
-    ctx.fillRect(0, 152 + i * 15, W, 15);
-  }
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, 152, W, 2);
+  const hero = getTitleHeroImage();
+  if (hero) {
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(hero, 0, 0, W, H);
+    // Viñeta suave arriba y abajo para máxima legibilidad del logo y botón
+    const topVignette = ctx.createLinearGradient(0, 0, 0, 92);
+    topVignette.addColorStop(0, 'rgba(6, 9, 18, 0.78)');
+    topVignette.addColorStop(1, 'rgba(6, 9, 18, 0)');
+    ctx.fillStyle = topVignette;
+    ctx.fillRect(0, 0, W, 92);
 
-  ctx.fillStyle = '#334155';
-  for (let i = 0; i < 24; i++) {
-    const sx = (i * 53 + 17) % W;
-    const sy = (i * 29 + 11) % 70;
-    ctx.fillRect(sx, sy, 2, 2);
+    const botVignette = ctx.createLinearGradient(0, H - 54, 0, H);
+    botVignette.addColorStop(0, 'rgba(6, 9, 18, 0)');
+    botVignette.addColorStop(1, 'rgba(6, 9, 18, 0.88)');
+    ctx.fillStyle = botVignette;
+    ctx.fillRect(0, H - 54, W, 54);
+    ctx.restore();
+  } else {
+    for (let i = 0; i < 6; i++) {
+      ctx.fillStyle = i % 2 === 0 ? '#1ca62c' : '#24c436';
+      ctx.fillRect(0, 152 + i * 15, W, 15);
+    }
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 152, W, 2);
   }
 
   // Monedas, Diamantes y Copas ganadas arriba izquierda
   ctx.textAlign = 'left';
+  ctx.fillStyle = 'rgba(6, 10, 20, 0.72)';
+  ctx.beginPath();
+  ctx.roundRect(6, 5, 166, 15, 4);
+  ctx.fill();
   ctx.fillStyle = '#fde047';
   ctx.font = 'bold 8px monospace';
   ctx.fillText(
     `🪙 ${playerProfile.data.coins}   💎 ${playerProfile.data.diamonds}   🔥 ${playerProfile.data.winStreak % 5}/5   🏆 ${playerProfile.data.stats.cupsWon}`,
     10,
-    14
+    15
   );
 
+  // Logo estilo Guilty Gear / Arcade Chibi 2D HD arriba
+  ctx.save();
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#000000';
-  ctx.font = 'bold 28px monospace';
-  ctx.fillText('SUPER KO', W / 2 + 2, 48 + 2);
-  ctx.fillStyle = '#fde047';
-  ctx.fillText('SUPER KO', W / 2, 48);
+  ctx.font = '900 26px "Segoe UI", Arial, sans-serif';
+  ctx.lineWidth = 4.5;
+  ctx.strokeStyle = '#090d16';
+  ctx.strokeText('SUPER KO', W / 2, 46);
+  const logoGrad = ctx.createLinearGradient(0, 22, 0, 48);
+  logoGrad.addColorStop(0, '#fef08a');
+  logoGrad.addColorStop(0.55, '#facc15');
+  logoGrad.addColorStop(1, '#ea580c');
+  ctx.fillStyle = logoGrad;
+  ctx.fillText('SUPER KO', W / 2, 46);
 
-  ctx.fillStyle = '#000000';
-  ctx.font = 'bold 30px monospace';
-  ctx.fillText('SOCCER', W / 2 + 2, 78 + 2);
-  ctx.fillStyle = '#38bdf8';
-  ctx.fillText('SOCCER', W / 2, 78);
+  ctx.font = '900 25px "Segoe UI", Arial, sans-serif';
+  ctx.strokeText('SOCCER', W / 2, 72);
+  const subGrad = ctx.createLinearGradient(0, 50, 0, 74);
+  subGrad.addColorStop(0, '#e0f2fe');
+  subGrad.addColorStop(0.5, '#38bdf8');
+  subGrad.addColorStop(1, '#1d4ed8');
+  ctx.fillStyle = subGrad;
+  ctx.fillText('SOCCER', W / 2, 72);
 
   ctx.fillStyle = '#e2e8f0';
-  ctx.font = 'bold 9px monospace';
-  ctx.fillText('BY LAW GAMES · 6 VS 6 SHOWBOL ARCADE', W / 2, 95);
-
-  const demoTeamA = TEAMS[0];
-  const demoTeamB = TEAMS[3];
-  const bounceZ = Math.abs(Math.sin(time * 5)) * 14;
-
-  drawLayeredPlayer(
-    ctx,
-    {
-      x: W / 2 - 58,
-      y: 188,
-      z: bounceZ,
-      facing: 1,
-      state: bounceZ > 4 ? 'jump' : 'run',
-      animTime: time,
-      isCaptain: true,
-      isUserTeam: true,
-      isKeeper: false,
-      hasBall: false,
-      flashTimer: 0,
-      hp: 100,
-      maxHp: 100,
-      koTimer: 0,
-      koMaxDuration: 4.5,
-      cosmetics: playerProfile.applyToCaptainCosmetics(
-        buildPlayerCosmetics(demoTeamA, 5, false, true)
-      ),
-    },
-    0,
-    0
-  );
-
-  drawLayeredPlayer(
-    ctx,
-    {
-      x: W / 2 + 58,
-      y: 188,
-      z: 0,
-      facing: -1,
-      state: 'ko',
-      animTime: time,
-      isCaptain: true,
-      isUserTeam: false,
-      isKeeper: false,
-      hasBall: false,
-      flashTimer: 0,
-      hp: 0,
-      maxHp: 100,
-      koTimer: 2.5,
-      koMaxDuration: 4.5,
-      cosmetics: buildPlayerCosmetics(demoTeamB, 5, false, true),
-    },
-    0,
-    0
-  );
-
-  const ballZ = Math.abs(Math.sin(time * 6.5)) * 22;
-  ctx.fillStyle = 'rgba(0,0,0,0.35)';
-  ctx.fillRect(W / 2 - 4, 186, 8, 3);
-  ctx.fillStyle = '#000000';
-  ctx.fillRect(W / 2 - 4, Math.round(182 - ballZ), 8, 8);
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(W / 2 - 3, Math.round(183 - ballZ), 6, 6);
-
-  if (Math.floor(time * 2.4) % 2 === 0) {
-    ctx.fillStyle = '#000000';
-    ctx.fillRect(W / 2 - 112, 112, 224, 22);
-    ctx.strokeStyle = '#fde047';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(W / 2 - 111, 113, 222, 20);
-    ctx.fillStyle = '#fde047';
-    ctx.font = 'bold 10px monospace';
-    ctx.fillText('TOCA AQUÍ O PRESIONA ENTER', W / 2, 127);
-  }
-
-  ctx.fillStyle = '#0f172a';
-  ctx.fillRect(0, H - 16, W, 16);
-  ctx.fillStyle = '#94a3b8';
   ctx.font = 'bold 8px monospace';
-  ctx.fillText('MODO COPA · 4 CANCHAS · TIENDA DE PRENDAS & SKINS 2D HD', W / 2, H - 5);
+  ctx.fillText('BY LAW GAMES · 6 VS 6 CHIBI-ANIME ARCADE', W / 2, 86);
+  ctx.restore();
+
+  // Botón pulsante limpio abajo para no tapar al capitán pateando el meteorito!
+  const pulse = 0.85 + Math.sin(time * 5.5) * 0.15;
+  ctx.save();
+  ctx.globalAlpha = pulse;
+  ctx.beginPath();
+  ctx.roundRect(W / 2 - 108, H - 44, 216, 22, 6);
+  const btnGrad = ctx.createLinearGradient(W / 2 - 108, H - 44, W / 2 + 108, H - 22);
+  btnGrad.addColorStop(0, '#ea580c');
+  btnGrad.addColorStop(0.5, '#f59e0b');
+  btnGrad.addColorStop(1, '#ea580c');
+  ctx.fillStyle = btnGrad;
+  ctx.fill();
+  ctx.strokeStyle = '#fef08a';
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#090d16';
+  ctx.font = '900 10px "Segoe UI", Arial, sans-serif';
+  ctx.fillText('⚽  TOCA AQUÍ O PULSA ENTER  ⚽', W / 2, H - 30);
+  ctx.restore();
+
+  ctx.fillStyle = 'rgba(9, 13, 22, 0.82)';
+  ctx.fillRect(0, H - 15, W, 15);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#cbd5e1';
+  ctx.font = 'bold 7.5px monospace';
+  ctx.fillText('COPA MUNDIAL · 25 SÚPER TIROS 2D HD · WI-FI 1 VS 1 · TIENDA', W / 2, H - 5);
 }
 
 export interface SelectScreenState {
