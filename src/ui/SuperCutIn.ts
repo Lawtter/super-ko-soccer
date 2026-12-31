@@ -147,6 +147,147 @@ function drawCloseUpPortrait(
   const talkingOpen = Math.floor(progress * 18) % 2 === 0;
   const jitter = Math.sin(progress * 45) * 0.8;
 
+  // Retrato Chibi-Anime 2D HD cuando el jugador usa estilo HD!
+  if (c.skinStyle !== '8bit') {
+    ctx.save();
+    ctx.translate(cx, cy + jitter);
+
+    // Resplandor radial anime detrás del rostro
+    const aura = ctx.createRadialGradient(0, -6, 4, 0, -6, 26);
+    aura.addColorStop(0, 'rgba(250, 204, 21, 0.45)');
+    aura.addColorStop(1, 'rgba(15, 23, 42, 0)');
+    ctx.fillStyle = aura;
+    ctx.fillRect(-24, -30, 48, 48);
+
+    // Hombros + camiseta con degradado 2D HD y contorno negro
+    ctx.beginPath();
+    ctx.roundRect(-20, 6, 40, 16, 6);
+    ctx.fillStyle = c.jerseyPrimary;
+    ctx.fill();
+    ctx.strokeStyle = '#090d16';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = c.jerseyAccent;
+    ctx.fillRect(-18, 11, 36, 4);
+
+    // Cuello
+    ctx.fillStyle = c.skin;
+    ctx.fillRect(-5, 2, 10, 6);
+
+    // Cabello trasero (si es largo / trenzas / colitas)
+    if (c.hairStyle === 'long' || c.hairStyle === 'braids' || c.hairStyle === 'ponytail' || c.hairStyle === 'pigtails') {
+      ctx.beginPath();
+      ctx.roundRect(-17, -14, 34, 25, 8);
+      ctx.fillStyle = c.hairColor;
+      ctx.fill();
+      ctx.strokeStyle = '#090d16';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+    }
+
+    // Cabeza redondeada Chibi-Anime con sombreado suave
+    const sGrad = ctx.createRadialGradient(-3, -12, 2, 0, -8, 17);
+    sGrad.addColorStop(0, '#fff7ed');
+    sGrad.addColorStop(0.45, c.skin);
+    sGrad.addColorStop(1, c.skin);
+    ctx.beginPath();
+    ctx.arc(0, -8, 13.5, 0, Math.PI * 2);
+    ctx.fillStyle = sGrad;
+    ctx.fill();
+    ctx.strokeStyle = '#090d16';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Cabello superior anime con picos
+    if (c.hairStyle === 'bald') {
+      ctx.fillStyle = 'rgba(255,255,255,0.72)';
+      ctx.beginPath();
+      ctx.ellipse(-4, -16, 4, 2, -0.3, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = c.hairColor;
+      ctx.strokeStyle = '#090d16';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(0, -11, 14, Math.PI * 0.94, Math.PI * 2.06);
+      ctx.lineTo(10, -10);
+      ctx.lineTo(4, -15);
+      ctx.lineTo(0, -10);
+      ctx.lineTo(-5, -15);
+      ctx.lineTo(-11, -10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Banda / Gorra / Corona
+    if (c.accessory === 'headband') {
+      ctx.beginPath();
+      ctx.roundRect(-13.5, -16, 27, 4.5, 2);
+      ctx.fillStyle = c.accessoryColor;
+      ctx.fill();
+      ctx.strokeStyle = '#090d16';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+    } else if (c.accessory === 'crown') {
+      ctx.fillStyle = '#facc15';
+      ctx.strokeStyle = '#090d16';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(-9, -20);
+      ctx.lineTo(-9, -27);
+      ctx.lineTo(-4, -23);
+      ctx.lineTo(0, -28);
+      ctx.lineTo(4, -23);
+      ctx.lineTo(9, -27);
+      ctx.lineTo(9, -20);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Ojos grandes Chibi-Anime brillantes + cejas furiosas determinadas!
+    for (const ex of [-5, 5]) {
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#090d16';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.ellipse(ex, -8.5, 3.6, 4.1, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#090d16';
+      ctx.beginPath();
+      ctx.arc(ex + 0.6, -8.2, 2.0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(ex - 0.6, -9.8, 1.0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.strokeStyle = '#090d16';
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.moveTo(-9.5, -14.2);
+    ctx.lineTo(-2.0, -12.0);
+    ctx.moveTo(9.5, -14.2);
+    ctx.lineTo(2.0, -12.0);
+    ctx.stroke();
+
+    // Boca gritando animada con dientes blancos!
+    ctx.fillStyle = '#991b1b';
+    ctx.strokeStyle = '#090d16';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.ellipse(0, -1.2, talkingOpen ? 5.8 : 4.2, talkingOpen ? 4.2 : 2.3, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(-4, -4.2, 8, 1.8);
+
+    ctx.restore();
+    return;
+  }
+
   ctx.save();
   ctx.translate(cx, cy + jitter);
 

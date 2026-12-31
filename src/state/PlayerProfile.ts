@@ -199,7 +199,7 @@ class PlayerProfileStore {
     if (hairColorDef) out.hairColor = hairColorDef.color;
 
     const skinItem = this.getEquippedItem('skin');
-    if (skinItem?.skinStyle) out.skinStyle = skinItem.skinStyle;
+    if (skinItem?.skinStyle === 'hd_legend') out.skinStyle = 'hd_legend';
 
     const hairItem = this.getEquippedItem('hair');
     if (hairItem?.hairStyle) out.hairStyle = hairItem.hairStyle;

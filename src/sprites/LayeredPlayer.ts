@@ -83,9 +83,17 @@ export function drawLayeredPlayer(
       drawKoPose(ctx, p);
     }
   } else if (p.state === 'hurt' || p.state === 'grabbed') {
-    drawHurtPose(ctx, p);
+    if (isHdSkin) {
+      drawHdHurtPose(ctx, p);
+    } else {
+      drawHurtPose(ctx, p);
+    }
   } else if (p.state === 'slide') {
-    drawSlidePose(ctx, p);
+    if (isHdSkin) {
+      drawHdSlidePose(ctx, p);
+    } else {
+      drawSlidePose(ctx, p);
+    }
   } else if (p.state === 'bicycle') {
     drawBicyclePose(ctx, p);
   } else if (p.state === 'volley') {
@@ -1120,6 +1128,140 @@ function drawHdStandingPose(
     hdRect(ctx, -1.5, headY - 8.4, 2.5, 2.2, 1, '#ffffff', '#0f172a', 0.6);
   }
 
+  ctx.restore();
+}
+
+function drawHdSlidePose(ctx: CanvasRenderingContext2D, p: RenderablePlayer): void {
+  const c = p.cosmetics;
+  ctx.save();
+  ctx.scale(0.94, 0.94);
+
+  // Chispas / polvo de barrida
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
+  ctx.beginPath();
+  ctx.arc(-11, -3, 2.2, 0, Math.PI * 2);
+  ctx.arc(-14, -5.5, 1.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Pierna estirada al frente + guayo
+  hdRect(ctx, 2, -5.8, 7.5, 3.2, 1.3, c.socksColor, '#090d16', 1.1);
+  hdRect(ctx, 8.5, -6.2, 5.2, 3.8, 1.5, c.bootsColor, '#090d16', 1.15);
+
+  // Pierna doblada atrás
+  hdRect(ctx, -6, -4.5, 4.5, 3.0, 1.2, c.bootsColor, '#090d16', 1.0);
+
+  // Pantaloneta + camiseta inclinada hacia atrás
+  hdRect(ctx, -5, -8.5, 8.5, 5.5, 2, c.shortsColor, '#090d16', 1.2);
+  hdRect(ctx, -10.5, -13.2, 9.5, 7.2, 2.6, c.jerseyPrimary, '#090d16', 1.25);
+  ctx.fillStyle = c.jerseyAccent;
+  ctx.fillRect(-9.2, -10.5, 7.2, 2.1);
+
+  // Brazo apoyado atrás
+  hdRect(ctx, -13, -8.8, 4.8, 3.0, 1.2, c.skin, '#090d16', 1.05);
+
+  // Cabeza Chibi-Anime inclinada con mirada intensa!
+  const hx = -6.5;
+  const hy = -18.2;
+  ctx.fillStyle = c.skin;
+  ctx.strokeStyle = '#090d16';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.arc(hx, hy, 6.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Pelo
+  if (c.hairStyle !== 'bald') {
+    ctx.fillStyle = c.hairColor;
+    ctx.strokeStyle = '#090d16';
+    ctx.lineWidth = 1.0;
+    ctx.beginPath();
+    ctx.arc(hx - 0.5, hy - 1.2, 6.3, Math.PI * 0.9, Math.PI * 2.02);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // Ojos determinados mirando hacia adelante
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.ellipse(hx + 2.2, hy - 0.2, 1.8, 2.1, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#090d16';
+  ctx.beginPath();
+  ctx.arc(hx + 2.8, hy - 0.1, 1.0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#090d16';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(hx + 0.4, hy - 2.8);
+  ctx.lineTo(hx + 4.0, hy - 2.0);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+function drawHdHurtPose(ctx: CanvasRenderingContext2D, p: RenderablePlayer): void {
+  const c = p.cosmetics;
+  const shake = Math.sin(p.animTime * 48) * 1.4;
+  ctx.save();
+  ctx.scale(0.94, 0.94);
+  ctx.translate(shake, 0);
+
+  // Piernas
+  hdRect(ctx, -4.5, -6, 3.6, 4.5, 1.3, c.socksColor, '#090d16', 1.0);
+  hdRect(ctx, -5, -3, 5, 3, 1.3, c.bootsColor, '#090d16', 1.0);
+  hdRect(ctx, 1, -6, 3.6, 4.5, 1.3, c.socksColor, '#090d16', 1.0);
+  hdRect(ctx, 1, -3, 5, 3, 1.3, c.bootsColor, '#090d16', 1.0);
+
+  // Brazos abiertos por el impacto
+  hdRect(ctx, -10.5, -18, 4.2, 3.4, 1.3, c.skin, '#090d16', 1.1);
+  hdRect(ctx, 6.2, -18, 4.2, 3.4, 1.3, c.skin, '#090d16', 1.1);
+
+  // Pantaloneta + camiseta
+  hdRect(ctx, -5.5, -11, 11, 6, 2, c.shortsColor, '#090d16', 1.15);
+  hdRect(ctx, -6.5, -17.5, 13, 8, 3, c.jerseyPrimary, '#090d16', 1.25);
+  ctx.fillStyle = c.jerseyAccent;
+  ctx.fillRect(-5.5, -14, 11, 2.2);
+
+  // Cabeza Chibi-Anime aturdida con ojos > < y boca abierta!
+  const headY = -22.5;
+  ctx.fillStyle = c.skin;
+  ctx.strokeStyle = '#090d16';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.arc(0, headY, 6.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  if (c.hairStyle !== 'bald') {
+    ctx.fillStyle = c.hairColor;
+    ctx.strokeStyle = '#090d16';
+    ctx.lineWidth = 1.0;
+    ctx.beginPath();
+    ctx.arc(-0.3, headY - 1.4, 6.6, Math.PI * 0.92, Math.PI * 2.04);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // Ojos de dolor (> <)
+  ctx.strokeStyle = '#090d16';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(0.2, headY - 1.8);
+  ctx.lineTo(2.4, headY - 0.5);
+  ctx.lineTo(0.2, headY + 0.8);
+  ctx.moveTo(5.6, headY - 1.8);
+  ctx.lineTo(3.6, headY - 0.5);
+  ctx.lineTo(5.6, headY + 0.8);
+  ctx.stroke();
+
+  // Boca de susto
+  ctx.fillStyle = '#991b1b';
+  ctx.beginPath();
+  ctx.ellipse(2.8, headY + 2.6, 2.0, 1.5, 0, 0, Math.PI * 2);
+  ctx.fill();
   ctx.restore();
 }
 
