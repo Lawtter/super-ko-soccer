@@ -28,6 +28,8 @@ export interface RenderablePlayer {
   facing: number; // 1 derecha, -1 izquierda
   state: PlayerAnimState;
   animTime: number;
+  runPhase?: number;
+  moveSpeed?: number;
   isCaptain: boolean;
   isUserTeam: boolean;
   isP2Captain?: boolean;

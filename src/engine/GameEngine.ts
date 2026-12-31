@@ -365,6 +365,8 @@ export class GameEngine {
           facing: teamIndex === 0 ? 1 : -1,
           state: 'idle',
           animTime: Math.random() * 5,
+          runPhase: Math.random() * 8,
+          moveSpeed: 0,
           isCaptain: slot.isCaptain,
           isUserTeam: teamIndex === 0,
           isKeeper,
@@ -2450,12 +2452,16 @@ export class GameEngine {
         }
       }
 
-      // Actualizar animación
+      // Actualizar animación con cadencia proporcional a la velocidad real (caminar/trotar vs sprint!)
       if (p.stateTimer <= 0) {
+        const speed = Math.hypot(p.vx, p.vy);
+        p.moveSpeed = speed;
         if (p.z > 2) {
           p.state = 'jump';
-        } else if (Math.hypot(p.vx, p.vy) > 12) {
+        } else if (p.state === 'run' ? speed > 12 : speed > 22) {
           p.state = 'run';
+          const cadence = clamp((speed / 66) * 12.2, 4.2, 13.0);
+          p.runPhase = ((p.runPhase ?? 0) + dt * cadence) % 8000;
         } else {
           p.state = 'idle';
         }

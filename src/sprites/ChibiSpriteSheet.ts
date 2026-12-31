@@ -259,14 +259,19 @@ export function drawChibiSprite(ctx: CanvasRenderingContext2D, p: RenderablePlay
     rot = -0.22;
     offsetY = -4;
   } else if (p.state === 'run' && run8Sheet) {
-    // ¡SECUENCIA FLUIDA REAL DE 8 CUADROS DE CARRERA (Google Flow)!
+    // ¡SECUENCIA FLUIDA REAL DE 8 CUADROS CON VELOCIDAD PROPORCIONAL (caminar/trotar vs correr rápido)!
     activeSheet = run8Sheet;
     cellW = run8Sheet.width / 8;
     cellH = run8Sheet.height;
-    col = Math.floor(p.animTime * 13) % 8;
+    col =
+      p.runPhase !== undefined
+        ? Math.floor(p.runPhase) % 8
+        : Math.floor(p.animTime * 11) % 8;
     row = 0;
+    const isJogging = (p.moveSpeed ?? 65) < 44;
     drawH = 35;
-    offsetY = -0.5;
+    offsetY = isJogging ? 0 : -0.5;
+    rot = isJogging ? -0.04 : 0.03;
   } else if (p.state === 'run' || p.state === 'jump') {
     col = 1;
     row = 0;
