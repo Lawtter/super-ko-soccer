@@ -379,199 +379,114 @@ function drawGoal(
   side: 'left' | 'right',
   ripple: number
 ): void {
-  const dir = side === 'left' ? -1 : 1; // dirección hacia el fondo de la red
+  const dir = side === 'left' ? -1 : 1; // hacia afuera/atrás de la cancha
   const shake = ripple > 0 ? Math.sin(ripple * 38) * 2.5 : 0;
-
-  // Perspectiva 2.5D clásica estilo SNES / Arcade (palo lejano desplazado para ver ambos postes y el travesaño sin encimarse!)
   const frontX = side === 'left' ? x + w : x;
-  const postH = 22;
-  const farBaseX = frontX + dir * 7;
-  const farBaseY = y;
-  const nearBaseX = frontX;
-  const nearBaseY = y + h;
-
-  const farTopX = farBaseX;
-  const farTopY = farBaseY - postH;
-  const nearTopX = nearBaseX;
-  const nearTopY = nearBaseY - postH;
-
-  // Fondo de la red (soporte trasero inclinado)
-  const backGroundX = frontX + dir * w + dir * shake;
-  const backFarY = farBaseY + 2;
-  const backNearY = nearBaseY - 2;
-  const backTopX = frontX + dir * (w * 0.78) + dir * shake * 0.8;
-  const backFarTopY = farTopY + 3;
-  const backNearTopY = nearTopY - 1;
+  const backX = frontX + dir * w + dir * shake;
+  const taper = 4; // ligera perspectiva hacia atrás (trapecio limpio estilo arcade pro!)
 
   ctx.save();
 
-  // 1) Sombra interior en el suelo de la portería
-  const floorGrad = ctx.createLinearGradient(frontX, y, backGroundX, y);
-  floorGrad.addColorStop(0, 'rgba(6, 12, 18, 0.14)');
-  floorGrad.addColorStop(1, 'rgba(6, 12, 18, 0.44)');
-  ctx.fillStyle = floorGrad;
+  // 1) Fondo interior sombreado del arco (profundidad limpia sin cajas raras)
+  const depthGrad = ctx.createLinearGradient(frontX, y, backX, y);
+  depthGrad.addColorStop(0, 'rgba(10, 20, 16, 0.28)');
+  depthGrad.addColorStop(1, 'rgba(6, 10, 18, 0.72)');
+  ctx.fillStyle = depthGrad;
   ctx.beginPath();
-  ctx.moveTo(farBaseX, farBaseY);
-  ctx.lineTo(backGroundX, backFarY);
-  ctx.lineTo(backGroundX, backNearY);
-  ctx.lineTo(nearBaseX, nearBaseY);
+  ctx.moveTo(frontX, y);
+  ctx.lineTo(backX, y + taper);
+  ctx.lineTo(backX, y + h - taper);
+  ctx.lineTo(frontX, y + h);
   ctx.closePath();
   ctx.fill();
 
-  // Helper para dibujar paneles de malla cuadrangular limpia
-  const drawNetPanel = (
-    p1: [number, number],
-    p2: [number, number],
-    p3: [number, number],
-    p4: [number, number],
-    cols: number,
-    rows: number,
-    fillAlpha: number,
-    lineAlpha: number
-  ) => {
-    ctx.fillStyle = `rgba(241, 245, 249, ${fillAlpha})`;
-    ctx.beginPath();
-    ctx.moveTo(p1[0], p1[1]);
-    ctx.lineTo(p2[0], p2[1]);
-    ctx.lineTo(p3[0], p3[1]);
-    ctx.lineTo(p4[0], p4[1]);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.strokeStyle = `rgba(255, 255, 255, ${lineAlpha})`;
-    ctx.lineWidth = 0.75;
-    ctx.beginPath();
-    for (let i = 1; i < cols; i++) {
-      const t = i / cols;
-      const ax = p1[0] + (p2[0] - p1[0]) * t;
-      const ay = p1[1] + (p2[1] - p1[1]) * t;
-      const bx = p4[0] + (p3[0] - p4[0]) * t;
-      const by = p4[1] + (p3[1] - p4[1]) * t;
-      ctx.moveTo(ax, ay);
-      ctx.lineTo(bx, by);
-    }
-    for (let j = 1; j < rows; j++) {
-      const t = j / rows;
-      const ax = p1[0] + (p4[0] - p1[0]) * t;
-      const ay = p1[1] + (p4[1] - p1[1]) * t;
-      const bx = p2[0] + (p3[0] - p2[0]) * t;
-      const by = p2[1] + (p3[1] - p2[1]) * t;
-      ctx.moveTo(ax, ay);
-      ctx.lineTo(bx, by);
-    }
-    ctx.stroke();
-  };
-
-  // 2) Red trasera inclinada
-  drawNetPanel(
-    [backTopX, backFarTopY],
-    [backGroundX, backFarY],
-    [backGroundX, backNearY],
-    [backTopX, backNearTopY],
-    4,
-    11,
-    0.16,
-    0.55
-  );
-
-  // 3) Red lateral lejana (norte)
-  drawNetPanel(
-    [farTopX, farTopY],
-    [backTopX, backFarTopY],
-    [backGroundX, backFarY],
-    [farBaseX, farBaseY],
-    4,
-    5,
-    0.15,
-    0.55
-  );
-
-  // 4) Techo de la red
-  drawNetPanel(
-    [farTopX, farTopY],
-    [backTopX, backFarTopY],
-    [backTopX, backNearTopY],
-    [nearTopX, nearTopY],
-    4,
-    11,
-    0.12,
-    0.48
-  );
-
-  // 5) Red lateral cercana (sur)
-  drawNetPanel(
-    [nearTopX, nearTopY],
-    [backTopX, backNearTopY],
-    [backGroundX, backNearY],
-    [nearBaseX, nearBaseY],
-    4,
-    5,
-    0.2,
-    0.65
-  );
-
-  // 6) Soportes metálicos traseros discretos
-  ctx.strokeStyle = '#64748b';
-  ctx.lineWidth = 1.6;
+  // 2) Malla blanca nítida recortada exactamente al trapecio del arco
+  ctx.save();
   ctx.beginPath();
-  ctx.moveTo(farBaseX, farBaseY);
-  ctx.lineTo(backGroundX, backFarY);
-  ctx.lineTo(backGroundX, backNearY);
-  ctx.lineTo(nearBaseX, nearBaseY);
-  ctx.moveTo(farTopX, farTopY);
-  ctx.lineTo(backTopX, backFarTopY);
-  ctx.lineTo(backGroundX, backFarY);
-  ctx.moveTo(nearTopX, nearTopY);
-  ctx.lineTo(backTopX, backNearTopY);
-  ctx.lineTo(backGroundX, backNearY);
-  ctx.moveTo(backTopX, backFarTopY);
-  ctx.lineTo(backTopX, backNearTopY);
+  ctx.moveTo(frontX, y);
+  ctx.lineTo(backX, y + taper);
+  ctx.lineTo(backX, y + h - taper);
+  ctx.lineTo(frontX, y + h);
+  ctx.closePath();
+  ctx.clip();
+
+  // Cuadrícula de red fina y uniforme (con ondulación al meter gol!)
+  ctx.strokeStyle = 'rgba(248, 250, 252, 0.62)';
+  ctx.lineWidth = 0.85;
+  ctx.beginPath();
+  const minX = Math.min(frontX, backX);
+  const maxX = Math.max(frontX, backX);
+  for (let gx = minX + 4; gx < maxX; gx += 4.5) {
+    ctx.moveTo(gx, y);
+    ctx.lineTo(gx, y + h);
+  }
+  for (let gy = y + 4; gy < y + h; gy += 4.5) {
+    ctx.moveTo(minX, gy);
+    ctx.lineTo(maxX, gy);
+  }
   ctx.stroke();
 
-  // 7) MARCO FRONTAL BLANCO TUBULAR (palo lejano -> travesaño diagonal -> palo cercano, súper claro!)
-  const drawPost = (x1: number, y1: number, x2: number, y2: number, width: number) => {
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = '#090d16';
-    ctx.lineWidth = width + 2;
+  // Borde interior trasero de la red (sutil, marca el fondo del arco)
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.75)';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(backX, y + taper);
+  ctx.lineTo(backX, y + h - taper);
+  ctx.stroke();
+  ctx.restore();
+
+  // 3) Soportes laterales de acero (conectando los dos postes con el fondo de la red)
+  ctx.strokeStyle = '#090d16';
+  ctx.lineWidth = 3.4;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(frontX, y);
+  ctx.lineTo(backX, y + taper);
+  ctx.lineTo(backX, y + h - taper);
+  ctx.lineTo(frontX, y + h);
+  ctx.stroke();
+
+  ctx.strokeStyle = '#cbd5e1';
+  ctx.lineWidth = 1.8;
+  ctx.stroke();
+
+  // 4) Sombra proyectada del travesaño sobre el césped
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
+  ctx.fillRect(frontX - dir * 3, y + 1, 3, h - 2);
+
+  // 5) Travesaño frontal blanco tubular brillante con contorno negro de tinta
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = '#090d16';
+  ctx.lineWidth = 5.0;
+  ctx.beginPath();
+  ctx.moveTo(frontX, y);
+  ctx.lineTo(frontX, y + h);
+  ctx.stroke();
+
+  ctx.strokeStyle = '#e2e8f0';
+  ctx.lineWidth = 3.0;
+  ctx.stroke();
+
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  ctx.moveTo(frontX - dir * 0.6, y + 1);
+  ctx.lineTo(frontX - dir * 0.6, y + h - 1);
+  ctx.stroke();
+
+  // 6) Los 2 postes redondos con tapa metálica brillante en las esquinas
+  for (const py of [y, y + h]) {
     ctx.beginPath();
-    ctx.moveTo(x1, y1);
-    ctx.lineTo(x2, y2);
-    ctx.stroke();
-
-    ctx.strokeStyle = '#e2e8f0';
-    ctx.lineWidth = width;
-    ctx.beginPath();
-    ctx.moveTo(x1, y1);
-    ctx.lineTo(x2, y2);
-    ctx.stroke();
-
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = width * 0.45;
-    ctx.beginPath();
-    ctx.moveTo(x1 - 0.5, y1 - 0.5);
-    ctx.lineTo(x2 - 0.5, y2 - 0.5);
-    ctx.stroke();
-  };
-
-  // Palo lejano (arriba)
-  drawPost(farBaseX, farBaseY, farTopX, farTopY, 3.0);
-  // Travesaño superior conectando ambos palos en perspectiva real!
-  drawPost(farTopX, farTopY, nearTopX, nearTopY, 3.2);
-  // Palo cercano (abajo)
-  drawPost(nearBaseX, nearBaseY, nearTopX, nearTopY, 3.2);
-
-  // Bases en el césped
-  for (const [bx, by] of [
-    [farBaseX, farBaseY],
-    [nearBaseX, nearBaseY],
-  ]) {
+    ctx.arc(frontX, py, 3.3, 0, Math.PI * 2);
     ctx.fillStyle = '#090d16';
-    ctx.beginPath();
-    ctx.ellipse(bx, by, 2.8, 1.5, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#ffffff';
     ctx.beginPath();
-    ctx.ellipse(bx, by - 0.4, 1.8, 0.9, 0, 0, Math.PI * 2);
+    ctx.arc(frontX, py, 2.3, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(frontX - 0.5, py - 0.5, 0.9, 0, Math.PI * 2);
+    ctx.fillStyle = '#e0f2fe';
     ctx.fill();
   }
 
