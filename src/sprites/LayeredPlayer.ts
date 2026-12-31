@@ -219,7 +219,7 @@ export function drawLayeredPlayer(
     const barW = 15;
     const barH = 4;
     const bx = sx - barW / 2;
-    const by = drawY - 30;
+    const by = drawY - 37;
 
     ctx.save();
     // Marco exterior fino crema-dorado + fondo oscuro interior
@@ -261,7 +261,7 @@ export function drawLayeredPlayer(
   if (showPointer) {
     const isP2 = Boolean(p.isP2Captain) && !p.isUserTeam;
     const bob = Math.sin(p.animTime * 9) * 1.2;
-    const indY = drawY - 35 + bob;
+    const indY = drawY - 43 + bob;
     ctx.save();
     ctx.beginPath();
     ctx.moveTo(sx, indY + 3.6);
