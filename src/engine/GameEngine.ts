@@ -149,6 +149,8 @@ export class GameEngine {
   public score: [number, number] = [0, 0];
   /** Barra de carga de Súper Tiro (0..100) — se llena con jugadas del capitán Y compañeros */
   public superCharge: [number, number] = [0, 0];
+  /** +1 punto de poder extra para el próximo Súper Tiro al conectar una Batidora contra un rival! */
+  public superPowerBonus: [number, number] = [0, 0];
   public superFlashTimer: [number, number] = [0, 0];
   public koCount: [number, number] = [0, 0];
 
@@ -1439,8 +1441,10 @@ export class GameEngine {
       this.ball.superBaseDirX = dirX;
       this.ball.superBaseDirY = dirY;
       this.ball.superTimer = 0;
-      // El Tiro Fénix (al nacer de un huevo blindado en llamas) aguanta 1 impacto más (4 defensas para detenerlo)!
-      this.ball.superHitsRemaining = superType === 'phoenix' ? 4 : 3;
+      // El Tiro Fénix aguanta 4 puntos; los demás 3 puntos + bono (+1) si conectaste una Batidora contra un rival!
+      const bonusPts = this.superPowerBonus[shooter.teamIndex];
+      this.superPowerBonus[shooter.teamIndex] = 0;
+      this.ball.superHitsRemaining = (superType === 'phoenix' ? 4 : 3) + bonusPts;
       this.ball.portalUsed = false;
       if (superType === 'phoenix') {
         this.ball.z = 2;
@@ -1488,7 +1492,16 @@ export class GameEngine {
         timer: 1.35,
         duration: 1.35,
       };
-      this.spawnImpact(shooter.x, shooter.y, shooter.z, accentColor, '#fde047', 1.4, 'SUPER!', 0.075);
+      this.spawnImpact(
+        shooter.x,
+        shooter.y,
+        shooter.z,
+        accentColor,
+        '#fde047',
+        bonusPts > 0 ? 1.65 : 1.4,
+        bonusPts > 0 ? '🔥 SUPER +1!' : 'SUPER!',
+        0.075
+      );
       if (superType === 'lightning') {
         audio.thunder();
       } else {
@@ -2638,8 +2651,17 @@ export class GameEngine {
             }
 
             this.damagePlayer(other, dmg, knockX, knockY, p.teamIndex);
-            // A los rivales golpeados por la Batidora les suma +1 segundo extra aturdidos (2.0s en total)!
-            if (isHurricane && other.koTimer <= 0) {
+            // A los rivales golpeados por la Batidora les suma +1 segundo extra aturdidos (2.0s en total)
+            // Y ¡carga +1 PUNTO ADICIONAL de poder para el próximo Súper Tiro de tu equipo!
+            if (isHurricane && !isAlly) {
+              if (other.koTimer <= 0) {
+                other.stateTimer = Math.max(other.stateTimer, 2.0);
+              }
+              if (this.superPowerBonus[p.teamIndex] < 1) {
+                this.superPowerBonus[p.teamIndex] = 1;
+                this.spawnImpact(p.x, p.y, p.z + 12, '#f97316', '#fde047', 1.15, '🌀 +1 PODER!', 0.04);
+              }
+            } else if (isHurricane && other.koTimer <= 0) {
               other.stateTimer = Math.max(other.stateTimer, 2.0);
             }
 
@@ -3151,9 +3173,10 @@ export class GameEngine {
               const remainingPts = Math.max(1, this.ball.superHitsRemaining);
               const shotPowerHp = remainingPts * 30;
 
-              // Si el arquero tiene TODA su vida (3 rayas = 90 HP) y llega un Súper Tiro limpio (3 pts, nadie se metió)
+              // Si el arquero tiene TODA su vida (3 rayas = 90 HP) y llega un Súper Tiro estándar de 3 pts (sin bono +1)
               // -> ¡Atajada heroica SIN mandarlo a volar, queda con 1 sola raya (30 HP)!
-              if (p.hp >= p.maxHp && remainingPts >= 3 && !isSecondMarkedHit) {
+              // Si el Súper Tiro viene POTENCIADO con 4+ pts (por Batidora acertada o Fénix), ¡LO LEVANTA PARA GOL!
+              if (p.hp >= p.maxHp && remainingPts === 3 && !isSecondMarkedHit) {
                 if (isMarkableShot) {
                   this.keeperMeteorSaves[p.teamIndex] += 1;
                   p.keeperMarked = true;

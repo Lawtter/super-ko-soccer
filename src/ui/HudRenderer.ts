@@ -93,9 +93,13 @@ export function drawHud(ctx: CanvasRenderingContext2D, engine: GameEngine): void
     capInAttack
   );
   ctx.textAlign = 'left';
-  ctx.fillStyle = '#7dd3fc';
+  ctx.fillStyle = (engine.superPowerBonus?.[0] ?? 0) > 0 ? '#fde047' : '#7dd3fc';
   ctx.font = 'bold 6.5px "Segoe UI", Arial, sans-serif';
-  ctx.fillText('SUPER J1', 124, y0 + 10.5);
+  ctx.fillText(
+    (engine.superPowerBonus?.[0] ?? 0) > 0 ? 'SUPER J1 ⚡+1' : 'SUPER J1',
+    124,
+    y0 + 10.5
+  );
 
   // Barra SUPER Equipo 2 (Derecha del reloj)
   drawGlowSuperBar(
@@ -110,9 +114,14 @@ export function drawHud(ctx: CanvasRenderingContext2D, engine: GameEngine): void
     true
   );
   ctx.textAlign = 'right';
-  ctx.fillStyle = '#fca5a5';
+  ctx.fillStyle = (engine.superPowerBonus?.[1] ?? 0) > 0 ? '#fde047' : '#fca5a5';
   ctx.font = 'bold 6.5px "Segoe UI", Arial, sans-serif';
-  ctx.fillText(engine.p2Controlled ? 'SUPER J2' : 'SUPER CPU', 302, y0 + 10.5);
+  const p2Lbl = engine.p2Controlled ? 'SUPER J2' : 'SUPER CPU';
+  ctx.fillText(
+    (engine.superPowerBonus?.[1] ?? 0) > 0 ? `${p2Lbl} ⚡+1` : p2Lbl,
+    302,
+    y0 + 10.5
+  );
 
   // Texto de estado debajo de las barras SUPER
   const superReady = engine.superCharge[0] >= GAME_CONFIG.SUPER_MAX && capInAttack;
