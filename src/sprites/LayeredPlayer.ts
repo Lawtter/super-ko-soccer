@@ -60,6 +60,23 @@ export function drawLayeredPlayer(
   const sx = Math.round(p.x - camX);
   const sy = Math.round(p.y - camY);
 
+  // Aro luminoso en el césped bajo los pies del jugador que controlas (J1 dorado / J2 azul cian -> súper visible en celular!)
+  const isControlledPlayer =
+    ((p.isCaptain && p.isUserTeam) || Boolean(p.isP2Captain)) && p.state !== 'ko';
+  if (isControlledPlayer) {
+    const isP2 = Boolean(p.isP2Captain) && !p.isUserTeam;
+    const pulse = 0.78 + Math.sin(p.animTime * 8) * 0.22;
+    ctx.save();
+    ctx.strokeStyle = isP2 ? `rgba(56, 189, 248, ${pulse})` : `rgba(250, 204, 21, ${pulse})`;
+    ctx.lineWidth = 1.9;
+    ctx.beginPath();
+    ctx.ellipse(sx, sy, 11.5, 4.6, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = isP2 ? 'rgba(56, 189, 248, 0.16)' : 'rgba(250, 204, 21, 0.16)';
+    ctx.fill();
+    ctx.restore();
+  }
+
   // Sombra ovalada suave 2D HD en el césped (se encoge suavemente al saltar!)
   const jumpShrink = Math.max(0.45, 1 - p.z * 0.012);
   const shadowRx = (p.state === 'ko' || p.state === 'slide' ? 9.5 : 7.2) * jumpShrink;
@@ -257,30 +274,35 @@ export function drawLayeredPlayer(
     ctx.restore();
   }
 
-  // Indicador de Capitán (puntero minimalista dorado para J1 o azul cian para J2) + ícono 🌀 si la BATIDORA está cargada!
+  // Indicador GRANDE y claro del Capitán que controlas (dorado para J1 / azul cian para J2 en celular!) + ícono 🌀 si la BATIDORA está cargada
   const showPointer =
     ((p.isCaptain && p.isUserTeam) || Boolean(p.isP2Captain)) && p.state !== 'ko';
   if (showPointer) {
     const isP2 = Boolean(p.isP2Captain) && !p.isUserTeam;
-    const bob = Math.sin(p.animTime * 9) * 1.2;
-    const indY = drawY - 43 + bob;
+    const bob = Math.sin(p.animTime * 9) * 1.8;
+    const indY = drawY - 47 + bob;
     ctx.save();
+    // Triángulo grande con bisel brillante y contorno negro fuerte
     ctx.beginPath();
-    ctx.moveTo(sx, indY + 3.6);
-    ctx.lineTo(sx - 3.2, indY);
-    ctx.lineTo(sx + 3.2, indY);
+    ctx.moveTo(sx, indY + 7.2);
+    ctx.lineTo(sx - 5.8, indY);
+    ctx.lineTo(sx + 5.8, indY);
     ctx.closePath();
-    ctx.fillStyle = isP2 ? '#38bdf8' : '#fde047';
+    const ptrGrad = ctx.createLinearGradient(sx, indY, sx, indY + 7.2);
+    ptrGrad.addColorStop(0, isP2 ? '#e0f2fe' : '#fef9c3');
+    ptrGrad.addColorStop(0.5, isP2 ? '#38bdf8' : '#facc15');
+    ptrGrad.addColorStop(1, isP2 ? '#0284c7' : '#d97706');
+    ctx.fillStyle = ptrGrad;
     ctx.fill();
-    ctx.strokeStyle = 'rgba(9, 13, 22, 0.85)';
-    ctx.lineWidth = 0.8;
+    ctx.strokeStyle = '#090d16';
+    ctx.lineWidth = 1.4;
     ctx.stroke();
     ctx.restore();
 
     if (p.hurricaneReady) {
       // Ícono espiral/remolino naranja-dorado girando junto al capitán avisando que la Batidora está LISTA!
-      const ix = sx + 9;
-      const iy = indY + 1.5;
+      const ix = sx + 12;
+      const iy = indY + 3.2;
       ctx.save();
       ctx.translate(ix, iy);
       ctx.rotate(p.animTime * 11);
