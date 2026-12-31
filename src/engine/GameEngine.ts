@@ -1495,7 +1495,12 @@ export class GameEngine {
 
     if (isSuper && this.canUseSuperShot(shooter)) {
       this.superCharge[shooter.teamIndex] = 0;
-      const customShot = shooter.teamIndex === 0 ? playerProfile.getEquippedSuperShotOverride() : null;
+      const rawCustomShot = shooter.teamIndex === 0 ? playerProfile.getEquippedSuperShotOverride() : null;
+      // ¡El Tiro Corazón SOLO está habilitado para equipos femeninos (♀)!
+      const customShot =
+        rawCustomShot === 'heart' && this.teamDivisions[shooter.teamIndex] !== 'female'
+          ? null
+          : rawCustomShot;
       const superType: SuperShotType = customShot ?? this.teams[shooter.teamIndex].superShot;
       let speed =
         superType === 'bowling'

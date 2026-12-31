@@ -154,6 +154,7 @@ export function drawTitleScreen(ctx: CanvasRenderingContext2D, time: number): vo
 export interface SelectScreenState {
   mode: GameMode;
   division: GenderDivision;
+  cpuDivision: GenderDivision;
   difficultyIdx: number;
   userTeamIdx: number;
   cpuTeamIdx: number;
@@ -187,28 +188,18 @@ export function drawSelectScreen(
   ctx.font = 'bold 8px monospace';
   ctx.fillText(`🪙${playerProfile.data.coins} 💎${playerProfile.data.diamonds}`, 14, 15);
 
-  // Botones de modo + División Masculino / Femenino + Dificultad CPU
+  // Botones de modo + Dificultad CPU (el sexo ♂/♀ ahora está dentro de cada tarjeta de equipo!)
   const quickActive = sel.mode === 'quick';
   const diff = DIFFICULTIES[sel.difficultyIdx] ?? DIFFICULTIES[1];
-  drawPillBtn(ctx, 82, 4, 68, 16, '⚽ RÁPIDO', quickActive, '#2563eb');
-  drawPillBtn(ctx, 154, 4, 62, 16, '🏆 COPA', !quickActive, '#d97706');
+  drawPillBtn(ctx, 108, 4, 72, 16, '⚽ RÁPIDO', quickActive, '#2563eb');
+  drawPillBtn(ctx, 186, 4, 68, 16, '🏆 COPA', !quickActive, '#d97706');
   drawPillBtn(
     ctx,
-    220,
+    260,
     4,
-    64,
+    92,
     16,
-    sel.division === 'female' ? '♀ FEM' : '♂ MASC',
-    true,
-    sel.division === 'female' ? '#db2777' : '#0284c7'
-  );
-  drawPillBtn(
-    ctx,
-    288,
-    4,
-    78,
-    16,
-    sel.mode === 'cup' ? '📈 PROGRES.' : diff.label,
+    sel.mode === 'cup' ? '📈 PROGRESIVA' : diff.label,
     true,
     sel.mode === 'cup' ? '#475569' : diff.color
   );
@@ -219,9 +210,9 @@ export function drawSelectScreen(
   const tactic = TACTICS[sel.tacticIdx];
 
   const cardW = 188;
-  drawTeamCard(ctx, 18, 25, cardW, 112, 'TU EQUIPO (TOCA)', uTeam, sel.cursorRow === 0, time, true, sel.division);
+  drawTeamCard(ctx, 18, 25, cardW, 112, 'TU EQUIPO', uTeam, sel.cursorRow === 0, time, true, sel.division);
   if (sel.mode === 'quick') {
-    drawTeamCard(ctx, W - 18 - cardW, 25, cardW, 112, 'RIVAL CPU (TOCA)', cTeam, sel.cursorRow === 1, time, false, sel.division);
+    drawTeamCard(ctx, W - 18 - cardW, 25, cardW, 112, 'RIVAL CPU', cTeam, sel.cursorRow === 1, time, false, sel.cpuDivision);
   } else {
     drawCupInfoCard(ctx, W - 18 - cardW, 25, cardW, 112);
   }
@@ -368,16 +359,28 @@ function drawTeamCard(
   ctx.lineWidth = 2;
   ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
 
-  ctx.textAlign = 'center';
+  ctx.textAlign = 'left';
   ctx.fillStyle = selected ? '#fde047' : '#94a3b8';
   ctx.font = 'bold 8px monospace';
-  ctx.fillText(label, x + w / 2, y + 12);
+  ctx.fillText(label, x + 8, y + 13);
 
-  drawMiniFlag(ctx, x + 12, y + 18, team.flagColors);
+  // Botón selector de sexo (♂ MASC / ♀ FEM) DENTRO de la etiqueta del equipo para enfrentar Mujeres vs Hombres!
+  drawPillBtn(
+    ctx,
+    x + w - 58,
+    y + 3,
+    54,
+    14,
+    division === 'female' ? '♀ FEM' : '♂ MASC',
+    true,
+    division === 'female' ? '#db2777' : '#0284c7'
+  );
+
+  drawMiniFlag(ctx, x + 12, y + 20, team.flagColors);
   ctx.textAlign = 'left';
   ctx.fillStyle = '#ffffff';
   ctx.font = 'bold 11px monospace';
-  ctx.fillText(`◀ ${team.name} ▶`, x + 30, y + 26);
+  ctx.fillText(`◀ ${team.name} ▶`, x + 30, y + 28);
 
   const baseCosmetics = buildPlayerCosmetics(team, 5, false, true, division);
   const previewCosmetics = isUser
@@ -412,7 +415,8 @@ function drawTeamCard(
   drawStatBar(ctx, x + 68, y + 53, 'POT', team.stats.power, '#f97316');
   drawStatBar(ctx, x + 68, y + 66, 'AGU', team.stats.toughness, '#22c55e');
 
-  const customShot = isUser ? playerProfile.getEquippedSuperShotOverride() : null;
+  const rawCustomShot = isUser ? playerProfile.getEquippedSuperShotOverride() : null;
+  const customShot = rawCustomShot === 'heart' && division !== 'female' ? null : rawCustomShot;
   const shotLabel = customShot ? SUPER_SHOT_NAMES[customShot] : team.superShotName;
 
   ctx.fillStyle = '#1e293b';

@@ -258,6 +258,7 @@ const lanLobby = new LanLobbyModal(lanClient, {
 const selectState: SelectScreenState = {
   mode: 'quick',
   division: playerProfile.data.avatar.gender,
+  cpuDivision: playerProfile.data.avatar.gender,
   difficultyIdx: 1, // Normal por defecto
   userTeamIdx: 0,
   cpuTeamIdx: 3,
@@ -362,19 +363,15 @@ canvas.addEventListener('pointerdown', (e) => {
   }
 
   if (screen === 'select') {
-    // Selector de modo, División Masculino/Femenino y Dificultad CPU arriba
+    // Selector de modo y Dificultad CPU arriba
     if (cy <= 22) {
-      if (cx >= 80 && cx <= 152) {
+      if (cx >= 106 && cx <= 182) {
         selectState.mode = 'quick';
         audio.blip();
-      } else if (cx >= 153 && cx <= 218) {
+      } else if (cx >= 184 && cx <= 256) {
         selectState.mode = 'cup';
         audio.blip();
-      } else if (cx >= 219 && cx <= 286) {
-        selectState.division = selectState.division === 'male' ? 'female' : 'male';
-        playerProfile.setAvatarGender(selectState.division);
-        audio.blip();
-      } else if (cx >= 287 && cx <= 370 && selectState.mode === 'quick') {
+      } else if (cx >= 258 && cx <= 355 && selectState.mode === 'quick') {
         selectState.difficultyIdx = (selectState.difficultyIdx + 1) % DIFFICULTIES.length;
         audio.blip();
       }
@@ -382,6 +379,20 @@ canvas.addEventListener('pointerdown', (e) => {
     }
 
     if (cy >= 25 && cy <= 138) {
+      // Botón ♂/♀ DENTRO de la tarjeta TU EQUIPO (x: 148..204, y: 27..44)
+      if (cx >= 146 && cx <= 206 && cy <= 44) {
+        selectState.division = selectState.division === 'male' ? 'female' : 'male';
+        playerProfile.setAvatarGender(selectState.division);
+        audio.blip();
+        return;
+      }
+      // Botón ♂/♀ DENTRO de la tarjeta RIVAL CPU (x: 348..408, y: 27..44)
+      if (selectState.mode === 'quick' && cx >= 348 && cx <= 408 && cy <= 44) {
+        selectState.cpuDivision = selectState.cpuDivision === 'male' ? 'female' : 'male';
+        audio.blip();
+        return;
+      }
+
       if (cx < GAME_CONFIG.CANVAS_W / 2) {
         selectState.cursorRow = 0;
         selectState.userTeamIdx = (selectState.userTeamIdx + 1) % TEAMS.length;
@@ -503,7 +514,15 @@ function launchMatch(
   lastReward = null;
   rewardGrantedForMatch = false;
   fulltimeElapsed = 0;
-  engine = new GameEngine(uTeam, cTeam, tactic, pitch.id, difficultyId, selectState.division);
+  engine = new GameEngine(
+    uTeam,
+    cTeam,
+    tactic,
+    pitch.id,
+    difficultyId,
+    selectState.division,
+    selectState.mode === 'quick' ? selectState.cpuDivision : selectState.division
+  );
   if (cupLabel) {
     engine.banner = {
       text: `🏆 ${cupLabel}`,

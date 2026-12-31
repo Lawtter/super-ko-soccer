@@ -411,7 +411,7 @@ export const SHOP_CATALOG: ShopItem[] = [
     id: 'shot_heart',
     category: 'supershot',
     name: 'Tiro Corazón',
-    desc: 'Deja 1s enamorados a los rivales al recuperarse',
+    desc: 'Solo equipo femenino ♀ · Enamora 1s a los rivales',
     price: 3,
     currency: 'diamonds',
     rarity: 'legendario',
