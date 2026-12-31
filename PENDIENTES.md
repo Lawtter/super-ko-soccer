@@ -5,6 +5,9 @@
 - [ ] **Animación de Celebración de Gol (`celebrate`):** Ilustrar pose/secuencia de los jugadores saltando felices con los brazos arriba al anotar un gol en 2D HD.
 - [ ] **Sprite sheet Femenino (`♀`) dedicado:** Diseñar jugadora femenina Chibi-Anime con anatomía deportiva femenina natural (caderas, torso femenino, rostro/cabello y uniforme ajustado deportivo) + ciclo fluido de 8 cuadros corriendo.
 - [ ] **Poses ilustradas extra en 2D HD (opcional):** Rodilla al suelo (`hurt`/`recover`), Chilena (`bicycle`) y Cabezazo en palomita (`header`).
+- [ ] **Cortes de cabello variados y animados en 2D HD:** Ilustrar peinados distintos (afro, mohawk, coleta, rastas, mullet, copete, trenzas, etc.) integrados y animados con el movimiento del jugador.
+- [ ] **Rostros, barbas y expresiones variadas en 2D HD:** Diferentes caras y expresiones (concentrado, celebrando, gritando, enamorado 💖, mareado 🍺, KO) para que cada jugador y avatar tenga personalidad única.
+- [ ] **Acabado / efecto pixelado HD pulido:** Definir filtro y estilo pixel-art HD nítido y uniforme en las generaciones de Nano Banana para que todos los sprites luzcan súper limpios y consistentes.
 
 ## 🚀 Fase 3 (Empaquetado y Publicación)
 - [ ] Empaquetado nativo con **Capacitor** (`.apk` para Android + proyecto Xcode para iOS).
