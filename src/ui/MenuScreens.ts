@@ -416,7 +416,11 @@ function drawTeamCard(
   drawStatBar(ctx, x + 68, y + 66, 'AGU', team.stats.toughness, '#22c55e');
 
   const rawCustomShot = isUser ? playerProfile.getEquippedSuperShotOverride() : null;
-  const customShot = rawCustomShot === 'heart' && division !== 'female' ? null : rawCustomShot;
+  const customShot =
+    (rawCustomShot === 'heart' && division !== 'female') ||
+    (rawCustomShot === 'beer' && division !== 'male')
+      ? null
+      : rawCustomShot;
   const shotLabel = customShot ? SUPER_SHOT_NAMES[customShot] : team.superShotName;
 
   ctx.fillStyle = '#1e293b';

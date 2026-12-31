@@ -63,13 +63,13 @@ body {
 }
 
 .top-utility button {
-  width: 28px;
-  height: 28px;
-  border-radius: 7px;
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  background: rgba(10, 15, 24, 0.72);
+  min-width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  border: 1.5px solid rgba(255, 255, 255, 0.34);
+  background: rgba(10, 15, 24, 0.82);
   color: #f8fafc;
-  font-size: 13px;
+  font-size: 16px;
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -78,15 +78,15 @@ body {
 }
 
 .top-utility button:hover {
-  background: rgba(30, 41, 59, 0.85);
+  background: rgba(30, 41, 59, 0.92);
 }
 
 .top-utility button.btn-shop-pill {
   width: auto;
-  padding: 0 9px;
+  padding: 0 14px;
   font-family: inherit;
-  font-size: 11px;
-  font-weight: 800;
+  font-size: 13px;
+  font-weight: 900;
   background: linear-gradient(135deg, #facc15, #f59e0b);
   color: #0f172a;
   border-color: #fef08a;
@@ -98,10 +98,10 @@ body {
 
 .top-utility button.btn-wifi-pill {
   width: auto;
-  padding: 0 8px;
+  padding: 0 13px;
   font-family: inherit;
-  font-size: 11px;
-  font-weight: 800;
+  font-size: 13px;
+  font-weight: 900;
   background: linear-gradient(135deg, #22c55e, #0ea5e9);
   color: #06131c;
   border-color: #bae6fd;
@@ -111,7 +111,7 @@ body {
   filter: brightness(1.1);
 }
 
-/* Durante el partido: ocultar Wi-Fi/Tienda y poner los 4 botones chiquitos arriba a la izquierda para NO tapar C/A/B */
+/* Durante el partido: ocultar Wi-Fi/Tienda y poner los botones compactos arriba a la izquierda para NO tapar C/A/B */
 body.in-match .top-utility {
   flex-direction: row;
   top: max(5px, env(safe-area-inset-top));
@@ -120,43 +120,48 @@ body.in-match .top-utility {
   gap: 5px;
 }
 
+body.in-match .top-utility button {
+  min-width: 30px;
+  height: 30px;
+  font-size: 14px;
+}
+
 body.in-match .btn-shop-pill,
 body.in-match .btn-wifi-pill {
   display: none;
 }
 
-/* En celulares horizontales anchos (iPhone), apilar discretamente en el borde derecho en menús */
+/* En celulares horizontales anchos (iPhone), apilar cómodamente en el borde derecho en menús */
 @media (max-height: 500px) and (orientation: landscape) {
   body:not(.in-match) .top-utility {
     flex-direction: column;
     align-items: flex-end;
     top: 8px;
     right: max(6px, env(safe-area-inset-right));
-    gap: 4px;
+    gap: 6px;
   }
   .top-utility button {
-    width: 26px;
-    height: 26px;
-    font-size: 12px;
+    min-width: 34px;
+    height: 34px;
+    font-size: 15px;
   }
   .top-utility button.btn-shop-pill,
   .top-utility button.btn-wifi-pill {
-    padding: 0 7px;
-    font-size: 10px;
+    padding: 0 12px;
+    font-size: 12px;
   }
 }
 
-/* Modal de Tienda y Vestuario (Fase 2) */
+/* Modal de Tienda y Creación de Skins -> FULL PANTALLA! */
 .shop-overlay {
   display: none;
   position: fixed;
   inset: 0;
   z-index: 60;
-  background: rgba(5, 9, 16, 0.82);
-  backdrop-filter: blur(5px);
-  align-items: center;
-  justify-content: center;
-  padding: 14px;
+  background: #070b14;
+  align-items: stretch;
+  justify-content: stretch;
+  padding: 0;
 }
 
 .shop-overlay.open {
@@ -164,16 +169,20 @@ body.in-match .btn-wifi-pill {
 }
 
 .shop-panel {
-  width: 100%;
-  max-width: 820px;
-  max-height: 92vh;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
   background: #0f172a;
-  border: 2px solid #fde047;
-  border-radius: 14px;
+  border: none;
+  border-radius: 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
 }
 
 .shop-header {
@@ -181,20 +190,20 @@ body.in-match .btn-wifi-pill {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 16px;
+  padding: 12px 18px;
   background: #090e1a;
-  border-bottom: 1px solid #1e293b;
+  border-bottom: 2px solid #1e293b;
 }
 
 .shop-title {
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 900;
   color: #fde047;
 }
 
 .shop-title span {
   color: #38bdf8;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .shop-header-right {
@@ -298,19 +307,19 @@ body.in-match .btn-wifi-pill {
   background: #dc2626;
   color: #ffffff;
   border: none;
-  border-radius: 8px;
-  padding: 6px 12px;
+  border-radius: 10px;
+  padding: 9px 16px;
   font-family: inherit;
-  font-size: 12px;
-  font-weight: 800;
+  font-size: 14px;
+  font-weight: 900;
   cursor: pointer;
 }
 
 .shop-tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  padding: 10px 16px;
+  gap: 8px;
+  padding: 12px 18px;
   background: #111a2e;
   border-bottom: 1px solid #1e293b;
 }
@@ -318,12 +327,12 @@ body.in-match .btn-wifi-pill {
 .shop-tab {
   background: #1e293b;
   color: #cbd5e1;
-  border: 1px solid #334155;
-  border-radius: 8px;
-  padding: 6px 11px;
+  border: 1.5px solid #334155;
+  border-radius: 10px;
+  padding: 9px 15px;
   font-family: inherit;
-  font-size: 12px;
-  font-weight: 700;
+  font-size: 14px;
+  font-weight: 800;
   cursor: pointer;
 }
 
@@ -334,10 +343,11 @@ body.in-match .btn-wifi-pill {
 }
 
 .shop-body {
+  flex: 1;
   display: grid;
-  grid-template-columns: 230px 1fr;
-  gap: 14px;
-  padding: 14px 16px;
+  grid-template-columns: 260px 1fr;
+  gap: 16px;
+  padding: 16px 18px;
   overflow-y: auto;
   min-height: 0;
 }

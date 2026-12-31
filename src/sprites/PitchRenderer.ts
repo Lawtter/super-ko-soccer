@@ -1071,6 +1071,96 @@ function drawBallCore(
     return;
   }
 
+  // --- TIRO CERVEZA (exclusivo hombres ♂: jarra dorada espumosa 2D HD volando con burbujas y espuma!) ---
+  if (ball.superType === 'beer') {
+    const now = performance.now() / 1000;
+    const drawY = by - bz;
+    const tilt = Math.sin(now * 16) * 0.22;
+
+    // Estela de burbujas doradas y copos de espuma blanca
+    for (let i = 0; i < ball.trail.length; i += 2) {
+      const pt = ball.trail[i];
+      const a = (i + 1) / (ball.trail.length + 1);
+      ctx.save();
+      ctx.globalAlpha = a * 0.85;
+      ctx.fillStyle = i % 4 === 0 ? '#ffffff' : '#fbbf24';
+      ctx.beginPath();
+      ctx.arc(Math.round(pt.x - camX), Math.round(pt.y - camY - pt.z), 3.6 * a + 1.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Aura dorada espumosa brillante
+    const bGrad = ctx.createRadialGradient(bx, drawY, 3, bx, drawY, 24);
+    bGrad.addColorStop(0, 'rgba(251, 191, 36, 0.78)');
+    bGrad.addColorStop(0.55, 'rgba(254, 243, 199, 0.35)');
+    bGrad.addColorStop(1, 'rgba(251, 191, 36, 0)');
+    ctx.fillStyle = bGrad;
+    ctx.beginPath();
+    ctx.arc(bx, drawY, 24, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Jarra de cerveza 2D HD
+    ctx.save();
+    ctx.translate(bx, drawY);
+    ctx.rotate(tilt);
+
+    // Asa de vidrio a la derecha
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(8, 1, 5.2, -Math.PI * 0.45, Math.PI * 0.45);
+    ctx.stroke();
+
+    // Cuerpo de la jarra con cerveza dorada ámbar
+    const mugGrad = ctx.createLinearGradient(-8, -9, 8, 11);
+    mugGrad.addColorStop(0, '#fde047');
+    mugGrad.addColorStop(0.5, '#f59e0b');
+    mugGrad.addColorStop(1, '#b45309');
+    ctx.fillStyle = mugGrad;
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.roundRect(-8.5, -8, 17, 19, 3);
+    ctx.fill();
+    ctx.stroke();
+
+    // Rayas de brillo vertical del vaso
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
+    ctx.fillRect(-5.5, -5, 2.5, 13);
+    ctx.fillRect(0.5, -5, 2, 13);
+
+    // Espuma blanca esponjosa rebosando arriba!
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 1;
+    const foams = [
+      { x: -6, y: -9, r: 4.5 },
+      { x: -1, y: -11, r: 5.5 },
+      { x: 5, y: -9.5, r: 4.6 },
+      { x: 8, y: -6.5, r: 3.2 },
+    ];
+    for (const f of foams) {
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Burbujas espumosas orbitando alrededor
+    for (let k = 0; k < 4; k++) {
+      const ang = now * 8 + (k * Math.PI) / 2;
+      const sx = bx + Math.cos(ang) * 16;
+      const sy = drawY + Math.sin(ang) * 13;
+      ctx.fillStyle = k % 2 === 0 ? '#ffffff' : '#fde047';
+      ctx.beginPath();
+      ctx.arc(sx, sy, 2.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    return;
+  }
+
   // --- TIRO RELÁMPAGO (trueno cayendo al disparo + rayo principal con venas eléctricas ramificadas a los lados!) ---
   if (ball.superType === 'lightning') {
     drawLightningBall(ctx, bx, by, bz, ball.trail, camX, camY);

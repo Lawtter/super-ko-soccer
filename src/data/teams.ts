@@ -10,6 +10,7 @@ export type SuperShotType =
   | 'rubik'
   | 'tornado'
   | 'heart'
+  | 'beer'
   | 'rhino'
   | 'trex'
   | 'unicorn'
@@ -105,6 +106,7 @@ export const SUPER_SHOT_NAMES: Record<SuperShotType, string> = {
   rubik: 'TIRO CUBO DE RUBIK',
   tornado: 'TIRO TORNADO',
   heart: 'TIRO CORAZÓN',
+  beer: 'TIRO CERVEZA',
   rhino: 'TIRO RINOCERONTE',
   trex: 'TIRO T-REX',
   unicorn: 'TIRO UNICORNIO',

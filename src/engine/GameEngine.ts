@@ -85,6 +85,7 @@ export interface PlayerEntity extends RenderablePlayer {
   comboTimer: number;
   cactusThornsPending: boolean;
   heartCharmedPending: boolean;
+  beerDizzyPending: boolean;
   beesStungPending: boolean;
   tornadoCooldown: number;
   cosmetics: PlayerCosmetics;
@@ -410,6 +411,7 @@ export class GameEngine {
           comboTimer: 0,
           cactusThornsPending: false,
           heartCharmedPending: false,
+          beerDizzyPending: false,
           beesStungPending: false,
           tornadoCooldown: 0,
           cosmetics,
@@ -495,6 +497,7 @@ export class GameEngine {
       p.hurricaneReady = false;
       p.cactusThornsPending = false;
       p.heartCharmedPending = false;
+      p.beerDizzyPending = false;
       p.beesStungPending = false;
       p.flashTimer = 0;
       p.rockCooldown = 0;
@@ -548,6 +551,7 @@ export class GameEngine {
       p.hurricaneReady = false;
       p.cactusThornsPending = false;
       p.heartCharmedPending = false;
+      p.beerDizzyPending = false;
       p.beesStungPending = false;
       p.flashTimer = 0;
       p.rockCooldown = 0;
@@ -1496,9 +1500,10 @@ export class GameEngine {
     if (isSuper && this.canUseSuperShot(shooter)) {
       this.superCharge[shooter.teamIndex] = 0;
       const rawCustomShot = shooter.teamIndex === 0 ? playerProfile.getEquippedSuperShotOverride() : null;
-      // ¡El Tiro Corazón SOLO está habilitado para equipos femeninos (♀)!
+      // ¡El Tiro Corazón SOLO está habilitado para mujeres (♀) y el Tiro Cerveza SOLO para hombres (♂)!
       const customShot =
-        rawCustomShot === 'heart' && this.teamDivisions[shooter.teamIndex] !== 'female'
+        (rawCustomShot === 'heart' && this.teamDivisions[shooter.teamIndex] !== 'female') ||
+        (rawCustomShot === 'beer' && this.teamDivisions[shooter.teamIndex] !== 'male')
           ? null
           : rawCustomShot;
       const superType: SuperShotType = customShot ?? this.teams[shooter.teamIndex].superShot;
@@ -1568,7 +1573,7 @@ export class GameEngine {
             ? '#38bdf8'
             : superType === 'meteor' || superType === 'bomb' || superType === 'phoenix'
               ? '#f97316'
-              : superType === 'lightning' || superType === 'bees'
+              : superType === 'lightning' || superType === 'bees' || superType === 'beer'
                 ? '#fde047'
                 : superType === 'freeze'
                   ? '#67e8f9'
@@ -2096,6 +2101,7 @@ export class GameEngine {
     // para que nunca salte hacia arriba dejando el arco vacío!
     const isWavingSuper =
       this.ball.superType === 'heart' ||
+      this.ball.superType === 'beer' ||
       this.ball.superType === 'dragon' ||
       this.ball.superType === 'unicorn' ||
       this.ball.superType === 'octopus' ||
@@ -2383,29 +2389,38 @@ export class GameEngine {
         if (p.koTimer <= 0) {
           p.hp = p.isKeeper ? p.maxHp : p.maxHp * 0.7;
           p.flashTimer = 0.8;
-          // ¡Si fue golpeado por el Tiro Cactus, al pararse queda pegado 1 segundo más sacándose las espinas!
+          // ¡Efectos post-KO de 2 segundos extra al levantarse (Cactus / Corazón / Cerveza / Enjambre)!
           if (p.cactusThornsPending) {
             p.cactusThornsPending = false;
             p.state = 'hurt';
-            p.stateTimer = 1.0;
+            p.stateTimer = 2.0;
             p.vx = 0;
             p.vy = 0;
-            this.spawnImpact(p.x, p.y, p.z, '#16a34a', '#fde047', 0.85, '🌵¡ESPINAS!');
+            this.spawnImpact(p.x, p.y, p.z, '#16a34a', '#fde047', 0.9, '🌵¡ESPINAS!');
             audio.tackle();
           } else if (p.heartCharmedPending) {
-            // ¡Si fue golpeado por el Tiro Corazón, al pararse queda 1 segundo enamorado!
+            // ¡Tiro Corazón (♀): al pararse queda 2 segundos enamorado!
             p.heartCharmedPending = false;
             p.state = 'hurt';
-            p.stateTimer = 1.0;
+            p.stateTimer = 2.0;
             p.vx = 0;
             p.vy = 0;
-            this.spawnImpact(p.x, p.y, p.z, '#ec4899', '#fde047', 0.9, '💖¡ENAMORADO!');
+            this.spawnImpact(p.x, p.y, p.z, '#ec4899', '#fde047', 0.95, '💖¡ENAMORADO!');
+            audio.blip();
+          } else if (p.beerDizzyPending) {
+            // ¡Tiro Cerveza (♂): al pararse queda 2 segundos mareado/borracho!
+            p.beerDizzyPending = false;
+            p.state = 'hurt';
+            p.stateTimer = 2.0;
+            p.vx = (Math.random() - 0.5) * 45;
+            p.vy = (Math.random() - 0.5) * 35;
+            this.spawnImpact(p.x, p.y, p.z, '#f59e0b', '#fef08a', 0.95, '🍺¡MAREADO!');
             audio.blip();
           } else if (p.beesStungPending) {
-            // ¡Si fue golpeado por el Tiro Enjambre, al pararse queda 1 segundo quitándose la abeja!
+            // ¡Tiro Enjambre: al pararse queda 2 segundos quitándose la abeja!
             p.beesStungPending = false;
             p.state = 'hurt';
-            p.stateTimer = 1.0;
+            p.stateTimer = 2.0;
             p.vx = 0;
             p.vy = 0;
             this.spawnImpact(p.x, p.y, p.z, '#eab308', '#fef08a', 0.9, '🐝¡ABEJA!');
@@ -3085,8 +3100,8 @@ export class GameEngine {
         const turbo = this.ball.superTimer > 0.32 ? 320 : 140;
         this.ball.vx = this.ball.superBaseDirX * turbo;
         this.ball.vy = this.ball.superBaseDirY * turbo;
-      } else if (this.ball.superType === 'heart') {
-        // Trayectoria suave ondulada en forma de corazón volando con estilo!
+      } else if (this.ball.superType === 'heart' || this.ball.superType === 'beer') {
+        // Trayectoria suave ondulada para Tiro Corazón (♀) y Tiro Cerveza (♂)!
         const perpX = -this.ball.superBaseDirY;
         const perpY = this.ball.superBaseDirX;
         const sway = Math.sin(this.ball.superTimer * 9) * 140;
@@ -3335,7 +3350,7 @@ export class GameEngine {
         const isGiantBowling = this.ball.superType === 'bowling';
         const isIceWall = this.ball.superType === 'freeze' || this.ball.superType === 'trex';
         const isDragon = this.ball.superType === 'dragon';
-        const isBigHeart = this.ball.superType === 'heart';
+        const isBigHeart = this.ball.superType === 'heart' || this.ball.superType === 'beer';
         const reach =
           p.state === 'hurricane'
             ? 22
@@ -3488,11 +3503,13 @@ export class GameEngine {
                 this.meteorCraters.push({ x: this.ball.x, y: this.ball.y, life: 5.5, maxLife: 5.5, kind: 'bomb' });
                 this.spawnImpact(this.ball.x, this.ball.y, 2, '#ef4444', '#fde047', 1.4, 'TNT!', 0.06);
               }
-              // Efectos post-KO de 1 segundo extra al levantarse (Cactus / Corazón / Enjambre)!
+              // Efectos post-KO de 2 segundos extra al levantarse (Cactus / Corazón / Cerveza / Enjambre)!
               if (this.ball.superType === 'cactus') {
                 p.cactusThornsPending = true;
               } else if (this.ball.superType === 'heart') {
                 p.heartCharmedPending = true;
+              } else if (this.ball.superType === 'beer') {
+                p.beerDizzyPending = true;
               } else if (this.ball.superType === 'bees') {
                 p.beesStungPending = true;
               }
