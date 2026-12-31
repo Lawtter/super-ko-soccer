@@ -119,17 +119,17 @@ export function drawPitch(
     if (stands) {
       ctx.save();
       ctx.beginPath();
-      ctx.rect(0, 0, GAME_CONFIG.CANVAS_W, fieldY + 2);
+      ctx.rect(0, 0, GAME_CONFIG.CANVAS_W, fieldY + 1);
       ctx.clip();
       ctx.imageSmoothingEnabled = true;
       const panW = GAME_CONFIG.CANVAS_W + 170;
-      const panH = Math.max(fieldY + 4, 48);
+      const panH = Math.max(fieldY + 2, 56);
       const scrollRatio = Math.max(
         0,
         Math.min(1, camX / Math.max(1, GAME_CONFIG.WORLD_W - GAME_CONFIG.CANVAS_W))
       );
       const panX = -Math.round(scrollRatio * 150);
-      ctx.drawImage(stands, panX, fieldY - panH + 2, panW, panH);
+      ctx.drawImage(stands, panX, fieldY - panH + 1, panW, panH);
       ctx.restore();
     }
   }
@@ -252,6 +252,11 @@ function drawIndoorWalls(
   const meshTop = wallTop - meshH;
   const now = performance.now() / 1000;
 
+  // Si ya cargó el fondo ilustrado HD del estadio nocturno, NO taparlo con el muro gris viejo!
+  if (getStadiumStandsImage()) {
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+    ctx.fillRect(L, T, fieldW, 4);
+  } else {
   // --- 1) GRADAS / PÚBLICO DE FONDO DETRÁS DE LA MALLA NORTE ---
   ctx.fillStyle = '#0b1220';
   ctx.fillRect(L - 12, meshTop - 8, fieldW + 24, meshH + 8);
@@ -348,6 +353,7 @@ function drawIndoorWalls(
     ctx.fillRect(px, wallTop + 3, w, 6.2);
     ctx.fillStyle = sp.fg;
     ctx.fillText(sp.text, px + w / 2, wallTop + 7.8);
+  }
   }
 
   // --- 4) MUROS LATERALES + MALLA LATERAL (IZQUIERDA Y DERECHA, FUERA DE LOS ARCOS) ---
