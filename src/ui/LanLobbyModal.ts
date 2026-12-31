@@ -1,9 +1,10 @@
 import { PITCHES } from '../data/pitches';
-import { TEAMS } from '../data/teams';
-import type { LanClient, OpenLanRoom } from '../net/LanClient';
+import { SUPER_SHOT_NAMES, TEAMS, type GenderDivision } from '../data/teams';
+import type { LanClient, LanRoomState, OpenLanRoom } from '../net/LanClient';
 
 export interface LanLobbyHooks {
-  onHostStartMatch: (team0Index: number, team1Index: number, pitchIndex: number) => void;
+  onHostStartMatch: (room: LanRoomState) => void;
+  onHostReturnToLobby: () => void;
   onLeaveMatch: () => void;
 }
 
@@ -15,10 +16,13 @@ export class LanLobbyModal {
   private statusMsg = '';
   private statusKind: 'info' | 'ok' | 'warn' = 'info';
   private team0Index = 0;
+  private team0Division: GenderDivision = 'male';
   private team1Index = 1;
+  private team1Division: GenderDivision = 'female';
   private pitchIndex = 0;
   private playerName = 'Walter';
   private manualCode = '';
+  private postMatchInfo: { score: [number, number]; team0Name: string; team1Name: string } | null = null;
   public isOpen = false;
 
   constructor(client: LanClient, hooks: LanLobbyHooks) {
@@ -32,6 +36,7 @@ export class LanLobbyModal {
   }
 
   public open(): void {
+    this.postMatchInfo = null;
     this.isOpen = true;
     this.overlay.classList.add('open');
     this.client.connect();
@@ -39,13 +44,30 @@ export class LanLobbyModal {
     this.render();
   }
 
+  public openPostMatch(score: [number, number], team0Name: string, team1Name: string): void {
+    this.postMatchInfo = { score, team0Name, team1Name };
+    this.isOpen = true;
+    this.overlay.classList.add('open');
+    this.render();
+  }
+
   public close(): void {
+    this.postMatchInfo = null;
     this.isOpen = false;
     this.overlay.classList.remove('open');
   }
 
   public setRooms(rooms: OpenLanRoom[]): void {
     this.rooms = rooms;
+    if (this.isOpen) this.render();
+  }
+
+  public syncRoom(room: LanRoomState): void {
+    this.team0Index = room.team0Index;
+    this.team0Division = room.team0Division;
+    this.team1Index = room.team1Index;
+    this.team1Division = room.team1Division;
+    this.pitchIndex = room.pitchIndex;
     if (this.isOpen) this.render();
   }
 
@@ -59,69 +81,152 @@ export class LanLobbyModal {
     if (this.isOpen) this.render();
   }
 
+  private renderTeamCard(
+    side: 0 | 1,
+    teamIdx: number,
+    division: GenderDivision,
+    playerLabel: string,
+    editable: boolean
+  ): string {
+    const team = TEAMS[teamIdx] ?? TEAMS[0];
+    const teamOptions = TEAMS.map(
+      (t, i) => `<option value="${i}" ${i === teamIdx ? 'selected' : ''}>${t.name}</option>`
+    ).join('');
+    const shotName = SUPER_SHOT_NAMES[team.superShot] ?? 'SÚPER TIRO';
+    const bars = (val: number, color: string) =>
+      Array.from({ length: 5 }, (_, i) => `<span class="lan-stat-pip" style="background:${i < val ? color : '#1e293b'}"></span>`).join('');
+
+    return `
+      <div class="lan-team-box ${side === 0 ? 'p1' : 'p2'} ${editable ? 'editable' : ''}">
+        <div class="lan-team-hdr">
+          <span class="lan-player-tag ${side === 0 ? 'p1' : 'p2'}">${playerLabel}</span>
+          ${editable ? '<span class="lan-edit-tag">TÚ ELIGES</span>' : '<span class="lan-wait-tag">EN VIVO</span>'}
+        </div>
+
+        ${
+          editable
+            ? `<select id="lan-team${side}" class="lan-team-select">${teamOptions}</select>`
+            : `<div class="lan-team-readonly">${team.name} ${division === 'female' ? '♀' : '♂'}</div>`
+        }
+
+        <div class="lan-gender-row">
+          <button type="button" class="lan-gender-btn ${division === 'male' ? 'active' : ''}"
+            data-side="${side}" data-gender="male" ${editable ? '' : 'disabled'}>
+            ♂ MASCULINO
+          </button>
+          <button type="button" class="lan-gender-btn female ${division === 'female' ? 'active' : ''}"
+            data-side="${side}" data-gender="female" ${editable ? '' : 'disabled'}>
+            ♀ FEMENINO
+          </button>
+        </div>
+
+        <div class="lan-stats">
+          <div><span>VEL</span><div class="lan-pips">${bars(team.stats.speed, '#38bdf8')}</div></div>
+          <div><span>POT</span><div class="lan-pips">${bars(team.stats.power, '#f97316')}</div></div>
+          <div><span>AGU</span><div class="lan-pips">${bars(team.stats.toughness, '#22c55e')}</div></div>
+        </div>
+        <div class="lan-shot-pill">⚡ ${shotName}</div>
+      </div>
+    `;
+  }
+
   private render(): void {
     const role = this.client.role;
     const connected = this.client.connected;
+    const room = this.client.roomState;
 
-    const teamOptions = (selected: number) =>
-      TEAMS.map((t, i) => `<option value="${i}" ${i === selected ? 'selected' : ''}>${t.name}</option>`).join('');
     const pitchOptions = PITCHES.map(
       (p, i) => `<option value="${i}" ${i === this.pitchIndex ? 'selected' : ''}>${p.name}</option>`
     ).join('');
 
     let bodyHtml = '';
 
-    if (role === 'host') {
-      const hasGuest = Boolean(this.client.peerName);
+    // --- PANTALLA DE FIN DE PARTIDO WI-FI 1 vs 1 (REVANCHA O CAMBIAR EQUIPOS) ---
+    if (this.postMatchInfo && (role === 'host' || role === 'guest')) {
+      const { score, team0Name, team1Name } = this.postMatchInfo;
+      const p1Won = score[0] > score[1];
+      const p2Won = score[1] > score[0];
+      const titleText =
+        p1Won
+          ? role === 'host'
+            ? '🏆 ¡GANASTE EL PARTIDO!'
+            : `🏆 GANÓ ${room?.hostName || 'JUGADOR 1'}`
+          : p2Won
+            ? role === 'guest'
+              ? '🏆 ¡GANASTE EL PARTIDO!'
+              : `🏆 GANÓ ${room?.guestName || 'JUGADOR 2'}`
+            : '🤝 ¡EMPATE!';
+
       bodyHtml = `
-        <div class="lan-card">
-          <div class="lan-badge">ANFITRIÓN · JUGADOR 1 (FLECHA DORADA)</div>
-          <div class="lan-code-box">
-            <small>CÓDIGO DE SALA WI-FI</small>
-            <div class="lan-code">${this.client.roomCode}</div>
+        <div class="lan-card lan-postmatch">
+          <h2 class="lan-pm-title">${titleText}</h2>
+          <div class="lan-pm-score">
+            <span>${team0Name}</span>
+            <strong>${score[0]} - ${score[1]}</strong>
+            <span>${team1Name}</span>
           </div>
           <p class="lan-hint">
-            En el otro celular abre <strong>http://${window.location.host}</strong> y toca <strong>📡 Wi-Fi</strong> para unirte con 1 toque.
-          </p>
-          <div class="lan-peer-status ${hasGuest ? 'ready' : ''}">
             ${
-              hasGuest
-                ? `✅ ¡${this.client.peerName} (Jugador 2) conectado y listo!`
-                : '⏳ Esperando a que Jugador 2 se una en tu red Wi-Fi...'
+              role === 'host'
+                ? 'Elige si quieren revancha inmediata o volver a la sala para cambiar equipos y cancha.'
+                : 'Puedes pedir revancha o cambiar de equipo; el partido arrancará sincronizado en ambos celulares.'
             }
-          </div>
-          <div class="lan-pickers">
-            <label>Equipo J1 (Tú)
-              <select id="lan-team0">${teamOptions(this.team0Index)}</select>
-            </label>
-            <label>Equipo J2 (Rival)
-              <select id="lan-team1">${teamOptions(this.team1Index)}</select>
-            </label>
-            <label>Cancha
-              <select id="lan-pitch">${pitchOptions}</select>
-            </label>
-          </div>
+          </p>
           <div class="lan-actions">
-            <button id="lan-start-btn" class="lan-btn primary" type="button" ${hasGuest ? '' : 'disabled'}>
-              ⚽ ¡INICIAR PARTIDO 1 vs 1!
+            <button id="lan-rematch-btn" class="lan-btn primary" type="button">
+              ⚽ ${role === 'host' ? '¡REVANCHA INMEDIATA!' : 'PEDIR REVANCHA'}
             </button>
-            <button id="lan-leave-btn" class="lan-btn danger" type="button">Cerrar Sala</button>
+            <button id="lan-back-lobby-btn" class="lan-btn blue" type="button">
+              📋 CAMBIAR EQUIPOS
+            </button>
+            <button id="lan-leave-btn" class="lan-btn danger" type="button">
+              Salir
+            </button>
           </div>
         </div>
       `;
-    } else if (role === 'guest') {
+    } else if (role === 'host' || role === 'guest') {
+      const isHost = role === 'host';
+      const hasGuest = Boolean(room?.guestName || this.client.peerName);
+      const p1Label = `🟡 J1 · ${room?.hostName || this.playerName}`;
+      const p2Label = `🔵 J2 · ${room?.guestName || (hasGuest ? this.client.peerName : 'Esperando...')}`;
+
       bodyHtml = `
-        <div class="lan-card">
-          <div class="lan-badge guest">INVITADO · JUGADOR 2 (FLECHA AZUL)</div>
-          <div class="lan-peer-status ready">
-            ✅ Conectado a la sala <strong>${this.client.roomCode}</strong> de <strong>${this.client.peerName}</strong>
+        <div class="lan-room-top">
+          <div class="lan-badge ${isHost ? '' : 'guest'}">
+            ${isHost ? `SALA ${this.client.roomCode} · ERES JUGADOR 1` : `SALA ${this.client.roomCode} · ERES JUGADOR 2`}
           </div>
-          <p class="lan-hint">
-            Esperando a que <strong>${this.client.peerName}</strong> toque <em>"¡INICIAR PARTIDO 1 vs 1!"</em>...<br/>
-            ¡Tu capitán tendrá la flecha <strong>AZUL CIAN</strong> arriba!
-          </p>
+          <div class="lan-peer-inline ${hasGuest ? 'ready' : ''}">
+            ${hasGuest ? '✅ 2/2 Listos en Wi-Fi' : '⏳ Esperando a J2 en Wi-Fi...'}
+          </div>
+        </div>
+
+        <div class="lan-grid">
+          ${this.renderTeamCard(0, this.team0Index, this.team0Division, p1Label, isHost)}
+          ${this.renderTeamCard(1, this.team1Index, this.team1Division, p2Label, !isHost)}
+        </div>
+
+        <div class="lan-bottom-bar">
+          <div class="lan-pitch-row">
+            <label>🏟️ Cancha:
+              ${
+                isHost
+                  ? `<select id="lan-pitch">${pitchOptions}</select>`
+                  : `<strong class="lan-pitch-name">${PITCHES[this.pitchIndex]?.name ?? 'Césped Pro'}</strong>`
+              }
+            </label>
+          </div>
           <div class="lan-actions">
-            <button id="lan-leave-btn" class="lan-btn danger" type="button">Salir de la Sala</button>
+            ${
+              isHost
+                ? `<button id="lan-start-btn" class="lan-btn primary" type="button" ${hasGuest ? '' : 'disabled'}>
+                    ⚽ ¡INICIAR PARTIDO 1 vs 1!
+                   </button>`
+                : `<div class="lan-wait-host">⏳ Elige tu equipo y género (♂/♀). Esperando que ${room?.hostName || 'J1'} inicie...</div>`
+            }
+            <button id="lan-leave-btn" class="lan-btn danger" type="button">
+              ${isHost ? 'Cerrar Sala' : 'Salir'}
+            </button>
           </div>
         </div>
       `;
@@ -134,39 +239,32 @@ export class LanLobbyModal {
                 <button class="lan-room-row" data-join-code="${r.code}" type="button">
                   <div>
                     <strong>Sala ${r.code}</strong> · de ${r.hostName}
-                    <small>${TEAMS[r.team0Index]?.name ?? 'Equipo 1'} vs ${TEAMS[r.team1Index]?.name ?? 'Equipo 2'}</small>
+                    <small>${TEAMS[r.team0Index]?.name ?? 'Equipo 1'} (${r.team0Division === 'female' ? '♀' : '♂'}) · ${PITCHES[r.pitchIndex]?.name ?? 'Césped'}</small>
                   </div>
                   <span class="lan-join-pill">UNIRSE ▶</span>
                 </button>`
               )
               .join('')
-          : `<div class="lan-empty">No hay salas abiertas en este Wi-Fi todavía. ¡Crea una abajo!</div>`;
+          : `<div class="lan-empty">No hay salas abiertas en este Wi-Fi todavía. ¡Crea una a la izquierda!</div>`;
 
       bodyHtml = `
         <div class="lan-grid">
           <div class="lan-card">
-            <h3>🏠 CREAR PARTIDA (JUGADOR 1)</h3>
+            <h3>🏠 CREAR SALA (JUGADOR 1)</h3>
             <label class="lan-field">Tu nombre
               <input id="lan-name" type="text" maxlength="16" value="${this.playerName}" placeholder="Tu nombre" />
             </label>
-            <div class="lan-pickers">
-              <label>Tu equipo (J1)
-                <select id="lan-team0">${teamOptions(this.team0Index)}</select>
-              </label>
-              <label>Equipo rival (J2)
-                <select id="lan-team1">${teamOptions(this.team1Index)}</select>
-              </label>
-              <label>Cancha
-                <select id="lan-pitch">${pitchOptions}</select>
-              </label>
-            </div>
+            <p class="lan-hint">Al crear la sala, tú y Jugador 2 podrán elegir cada uno su propio equipo y género (♂ / ♀) en vivo.</p>
             <button id="lan-create-btn" class="lan-btn primary" type="button" ${connected ? '' : 'disabled'}>
               📡 CREAR SALA WI-FI
             </button>
           </div>
 
           <div class="lan-card">
-            <h3>📲 UNIRSE A PARTIDA (JUGADOR 2)</h3>
+            <h3>📲 UNIRSE A SALA (JUGADOR 2)</h3>
+            <label class="lan-field">Tu nombre
+              <input id="lan-guest-name" type="text" maxlength="16" value="${this.playerName === 'Walter' ? 'Jugador 2' : this.playerName}" placeholder="Tu nombre" />
+            </label>
             <div class="lan-rooms-list">${roomsHtml}</div>
             <div class="lan-manual-join">
               <input id="lan-code-input" type="tel" maxlength="4" value="${this.manualCode}" placeholder="Código (4 dígitos)" />
@@ -196,31 +294,64 @@ export class LanLobbyModal {
 
     const nameEl = this.overlay.querySelector<HTMLInputElement>('#lan-name');
     nameEl?.addEventListener('input', () => {
-      this.playerName = nameEl.value.trim() || 'Jugador';
+      this.playerName = nameEl.value.trim() || 'Jugador 1';
     });
 
+    const guestNameEl = this.overlay.querySelector<HTMLInputElement>('#lan-guest-name');
+
+    // Selectores de equipo en vivo (J1 edita team0, J2 edita team1)
     const t0 = this.overlay.querySelector<HTMLSelectElement>('#lan-team0');
     t0?.addEventListener('change', () => {
       this.team0Index = Number(t0.value);
+      this.client.updateRoom({ team0Index: this.team0Index });
+      this.render();
     });
     const t1 = this.overlay.querySelector<HTMLSelectElement>('#lan-team1');
     t1?.addEventListener('change', () => {
       this.team1Index = Number(t1.value);
+      this.client.updateRoom({ team1Index: this.team1Index });
+      this.render();
     });
     const pt = this.overlay.querySelector<HTMLSelectElement>('#lan-pitch');
     pt?.addEventListener('change', () => {
       this.pitchIndex = Number(pt.value);
+      this.client.updateRoom({ pitchIndex: this.pitchIndex });
+    });
+
+    // Botones independientes ♂ MASCULINO / ♀ FEMENINO por cada jugador!
+    this.overlay.querySelectorAll<HTMLButtonElement>('.lan-gender-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const side = Number(btn.dataset.side);
+        const gender = btn.dataset.gender === 'female' ? 'female' : 'male';
+        if (side === 0 && role === 'host') {
+          this.team0Division = gender;
+          this.client.updateRoom({ team0Division: gender });
+          this.render();
+        } else if (side === 1 && role === 'guest') {
+          this.team1Division = gender;
+          this.client.updateRoom({ team1Division: gender });
+          this.render();
+        }
+      });
     });
 
     this.overlay.querySelector('#lan-create-btn')?.addEventListener('click', () => {
       this.setStatus('Creando sala Wi-Fi...', 'info');
-      this.client.createRoom(this.playerName || 'Jugador 1', this.team0Index, this.team1Index, this.pitchIndex);
+      this.client.createRoom(
+        this.playerName || 'Jugador 1',
+        this.team0Index,
+        this.team0Division,
+        this.team1Index,
+        this.team1Division,
+        this.pitchIndex
+      );
     });
 
     this.overlay.querySelectorAll<HTMLButtonElement>('[data-join-code]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const code = btn.dataset.joinCode || '';
-        this.client.joinRoom(code, this.playerName === 'Walter' ? 'Jugador 2' : this.playerName);
+        const gName = guestNameEl?.value.trim() || 'Jugador 2';
+        this.client.joinRoom(code, gName);
       });
     });
 
@@ -234,16 +365,63 @@ export class LanLobbyModal {
         this.setStatus('Escribe el código de 4 dígitos de la sala', 'warn');
         return;
       }
-      this.client.joinRoom(this.manualCode, this.playerName === 'Walter' ? 'Jugador 2' : this.playerName);
+      const gName = guestNameEl?.value.trim() || 'Jugador 2';
+      this.client.joinRoom(this.manualCode, gName);
     });
 
     this.overlay.querySelector('#lan-start-btn')?.addEventListener('click', () => {
-      this.client.startMatch(this.team0Index, this.team1Index, this.pitchIndex);
+      const currentRoom: LanRoomState = {
+        code: this.client.roomCode,
+        hostName: room?.hostName || this.playerName,
+        guestName: room?.guestName || this.client.peerName,
+        team0Index: this.team0Index,
+        team0Division: this.team0Division,
+        team1Index: this.team1Index,
+        team1Division: this.team1Division,
+        pitchIndex: this.pitchIndex,
+      };
+      this.client.startMatch(currentRoom);
       this.close();
-      this.hooks.onHostStartMatch(this.team0Index, this.team1Index, this.pitchIndex);
+      this.hooks.onHostStartMatch(currentRoom);
+    });
+
+    // Botones post-partido (Revancha / Cambiar equipos)
+    this.overlay.querySelector('#lan-rematch-btn')?.addEventListener('click', () => {
+      if (role === 'host') {
+        const currentRoom: LanRoomState = {
+          code: this.client.roomCode,
+          hostName: room?.hostName || this.playerName,
+          guestName: room?.guestName || this.client.peerName,
+          team0Index: this.team0Index,
+          team0Division: this.team0Division,
+          team1Index: this.team1Index,
+          team1Division: this.team1Division,
+          pitchIndex: this.pitchIndex,
+        };
+        this.client.startMatch(currentRoom);
+        this.close();
+        this.hooks.onHostStartMatch(currentRoom);
+      } else if (role === 'guest') {
+        this.client.requestGuestAction('rematch');
+        this.setStatus('📨 ¡Revancha solicitada! Esperando a que J1 confirme...', 'ok');
+      }
+    });
+
+    this.overlay.querySelector('#lan-back-lobby-btn')?.addEventListener('click', () => {
+      if (role === 'host') {
+        this.postMatchInfo = null;
+        this.client.returnToLobby();
+        this.hooks.onHostReturnToLobby();
+        this.setStatus('Elijan sus nuevos equipos (♂/♀) y cancha para el siguiente partido', 'info');
+        this.render();
+      } else if (role === 'guest') {
+        this.client.requestGuestAction('lobby');
+        this.setStatus('📨 Pediste cambiar de equipo. Esperando a J1...', 'info');
+      }
     });
 
     this.overlay.querySelector('#lan-leave-btn')?.addEventListener('click', () => {
+      this.postMatchInfo = null;
       this.client.leaveRoom();
       this.hooks.onLeaveMatch();
       this.setStatus('Saliste de la sala Wi-Fi', 'info');

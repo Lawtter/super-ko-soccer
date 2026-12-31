@@ -1,17 +1,28 @@
 import type { InputSnapshot } from '../engine/InputManager';
-import type { PlayerCosmetics, SuperShotType } from '../data/teams';
+import type { GenderDivision, PlayerCosmetics, SuperShotType } from '../data/teams';
 import type { PlayerAnimState } from '../sprites/LayeredPlayer';
 import type { PitchRock, RainPuddle, SandPit } from '../data/pitches';
-import type { TornadoRenderState, ImpactEffect, LightningRenderState, MeteorCrater, SurfaceParticle } from '../sprites/PitchRenderer';
+import type {
+  TornadoRenderState,
+  ImpactEffect,
+  LightningRenderState,
+  MeteorCrater,
+  SurfaceParticle,
+} from '../sprites/PitchRenderer';
 import type { SuperCutInState } from '../ui/SuperCutIn';
 
-export interface OpenLanRoom {
+export interface LanRoomState {
   code: string;
   hostName: string;
+  guestName: string;
   team0Index: number;
+  team0Division: GenderDivision;
   team1Index: number;
+  team1Division: GenderDivision;
   pitchIndex: number;
 }
+
+export type OpenLanRoom = LanRoomState;
 
 export interface NetPlayerState {
   id: number;
@@ -84,10 +95,13 @@ export type LanRole = 'none' | 'host' | 'guest';
 
 export interface LanClientCallbacks {
   onRooms?: (rooms: OpenLanRoom[]) => void;
-  onRoomCreated?: (code: string) => void;
-  onGuestJoined?: (guestName: string) => void;
-  onJoinedRoom?: (info: { code: string; hostName: string; team0Index: number; team1Index: number; pitchIndex: number }) => void;
-  onStartMatch?: (info: { team0Index: number; team1Index: number; pitchIndex: number }) => void;
+  onRoomCreated?: (room: LanRoomState) => void;
+  onGuestJoined?: (room: LanRoomState) => void;
+  onJoinedRoom?: (room: LanRoomState) => void;
+  onRoomUpdated?: (room: LanRoomState) => void;
+  onStartMatch?: (room: LanRoomState) => void;
+  onReturnToLobby?: (room: LanRoomState) => void;
+  onGuestRequest?: (action: 'rematch' | 'lobby') => void;
   onRemoteInput?: (input: InputSnapshot) => void;
   onSnapshot?: (snap: NetMatchSnapshot) => void;
   onPeerLeft?: (reason: string) => void;
@@ -100,6 +114,7 @@ export class LanClient {
   public role: LanRole = 'none';
   public roomCode = '';
   public peerName = '';
+  public roomState: LanRoomState | null = null;
   public connected = false;
   private cb: LanClientCallbacks;
 
@@ -134,29 +149,40 @@ export class LanClient {
       if (type === 'rooms') {
         this.cb.onRooms?.((msg.rooms as OpenLanRoom[]) || []);
       } else if (type === 'room_created') {
+        const room = msg.room as LanRoomState;
         this.role = 'host';
-        this.roomCode = String(msg.code ?? '');
-        this.cb.onRoomCreated?.(this.roomCode);
+        this.roomCode = room.code;
+        this.roomState = room;
+        this.cb.onRoomCreated?.(room);
       } else if (type === 'guest_joined') {
-        this.peerName = String(msg.guestName ?? 'Jugador 2');
-        this.cb.onGuestJoined?.(this.peerName);
+        const room = msg.room as LanRoomState;
+        this.peerName = room.guestName || 'Jugador 2';
+        this.roomState = room;
+        this.cb.onGuestJoined?.(room);
       } else if (type === 'joined_room') {
+        const room = msg.room as LanRoomState;
         this.role = 'guest';
-        this.roomCode = String(msg.code ?? '');
-        this.peerName = String(msg.hostName ?? 'Jugador 1');
-        this.cb.onJoinedRoom?.({
-          code: this.roomCode,
-          hostName: this.peerName,
-          team0Index: Number(msg.team0Index ?? 0),
-          team1Index: Number(msg.team1Index ?? 1),
-          pitchIndex: Number(msg.pitchIndex ?? 0),
-        });
+        this.roomCode = room.code;
+        this.peerName = room.hostName || 'Jugador 1';
+        this.roomState = room;
+        this.cb.onJoinedRoom?.(room);
+      } else if (type === 'room_updated') {
+        const room = msg.room as LanRoomState;
+        this.roomState = room;
+        this.cb.onRoomUpdated?.(room);
       } else if (type === 'start_match') {
-        this.cb.onStartMatch?.({
-          team0Index: Number(msg.team0Index ?? 0),
-          team1Index: Number(msg.team1Index ?? 1),
-          pitchIndex: Number(msg.pitchIndex ?? 0),
-        });
+        const room = msg.room as LanRoomState;
+        this.roomState = room;
+        this.cb.onStartMatch?.(room);
+      } else if (type === 'return_to_lobby') {
+        const room = msg.room as LanRoomState;
+        this.roomState = room;
+        this.cb.onReturnToLobby?.(room);
+      } else if (type === 'guest_request') {
+        const action = String(msg.action ?? '');
+        if (action === 'rematch' || action === 'lobby') {
+          this.cb.onGuestRequest?.(action);
+        }
       } else if (type === 'input') {
         this.cb.onRemoteInput?.(msg.input as InputSnapshot);
       } else if (type === 'state') {
@@ -166,6 +192,9 @@ export class LanClient {
         if (this.role === 'guest') {
           this.role = 'none';
           this.roomCode = '';
+          this.roomState = null;
+        } else if (this.roomState) {
+          this.roomState = { ...this.roomState, guestName: '' };
         }
         this.cb.onPeerLeft?.(String(msg.reason ?? 'El otro jugador salió'));
       } else if (type === 'error') {
@@ -193,12 +222,31 @@ export class LanClient {
     this.send({ type: 'list_rooms' });
   }
 
-  public createRoom(hostName: string, team0Index: number, team1Index: number, pitchIndex: number): void {
-    this.send({ type: 'create_room', hostName, team0Index, team1Index, pitchIndex });
+  public createRoom(
+    hostName: string,
+    team0Index: number,
+    team0Division: GenderDivision,
+    team1Index: number,
+    team1Division: GenderDivision,
+    pitchIndex: number
+  ): void {
+    this.send({
+      type: 'create_room',
+      hostName,
+      team0Index,
+      team0Division,
+      team1Index,
+      team1Division,
+      pitchIndex,
+    });
   }
 
   public joinRoom(code: string, guestName: string): void {
     this.send({ type: 'join_room', code, guestName });
+  }
+
+  public updateRoom(patch: Partial<Pick<LanRoomState, 'team0Index' | 'team0Division' | 'team1Index' | 'team1Division' | 'pitchIndex'>>): void {
+    this.send({ type: 'update_room', ...patch });
   }
 
   public leaveRoom(): void {
@@ -206,10 +254,28 @@ export class LanClient {
     this.role = 'none';
     this.roomCode = '';
     this.peerName = '';
+    this.roomState = null;
   }
 
-  public startMatch(team0Index: number, team1Index: number, pitchIndex: number): void {
-    this.send({ type: 'start_match', team0Index, team1Index, pitchIndex });
+  public startMatch(room: LanRoomState): void {
+    this.send({
+      type: 'start_match',
+      team0Index: room.team0Index,
+      team0Division: room.team0Division,
+      team1Index: room.team1Index,
+      team1Division: room.team1Division,
+      pitchIndex: room.pitchIndex,
+    });
+  }
+
+  public returnToLobby(): void {
+    this.send({ type: 'return_to_lobby' });
+  }
+
+  public requestGuestAction(action: 'rematch' | 'lobby'): void {
+    if (this.role === 'guest') {
+      this.send({ type: 'request_action', action });
+    }
   }
 
   public sendInput(input: InputSnapshot): void {

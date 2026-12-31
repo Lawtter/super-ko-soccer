@@ -1,6 +1,8 @@
 import type { Plugin } from 'vite';
 import { WebSocketServer, WebSocket } from 'ws';
 
+type GenderDiv = 'male' | 'female';
+
 interface Room {
   code: string;
   host: WebSocket;
@@ -8,12 +10,16 @@ interface Room {
   hostName: string;
   guestName: string;
   team0Index: number;
+  team0Division: GenderDiv;
   team1Index: number;
+  team1Division: GenderDiv;
   pitchIndex: number;
   started: boolean;
 }
 
-function attachLanRelay(httpServer: NonNullable<Parameters<NonNullable<Plugin['configureServer']>>[0]['httpServer']>) {
+function attachLanRelay(
+  httpServer: NonNullable<Parameters<NonNullable<Plugin['configureServer']>>[0]['httpServer']>
+) {
   const wss = new WebSocketServer({ noServer: true });
   const rooms = new Map<string, Room>();
   const clientRoom = new Map<WebSocket, { code: string; role: 'host' | 'guest' }>();
@@ -24,16 +30,21 @@ function attachLanRelay(httpServer: NonNullable<Parameters<NonNullable<Plugin['c
     }
   };
 
+  const serializeRoom = (r: Room) => ({
+    code: r.code,
+    hostName: r.hostName,
+    guestName: r.guestName,
+    team0Index: r.team0Index,
+    team0Division: r.team0Division,
+    team1Index: r.team1Index,
+    team1Division: r.team1Division,
+    pitchIndex: r.pitchIndex,
+  });
+
   const getOpenRooms = () =>
     Array.from(rooms.values())
       .filter((r) => !r.guest)
-      .map((r) => ({
-        code: r.code,
-        hostName: r.hostName,
-        team0Index: r.team0Index,
-        team1Index: r.team1Index,
-        pitchIndex: r.pitchIndex,
-      }));
+      .map(serializeRoom);
 
   const broadcastRooms = () => {
     const list = getOpenRooms();
@@ -42,6 +53,12 @@ function attachLanRelay(httpServer: NonNullable<Parameters<NonNullable<Plugin['c
         safeSend(client, { type: 'rooms', rooms: list });
       }
     }
+  };
+
+  const syncRoomToBoth = (room: Room) => {
+    const payload = { type: 'room_updated', room: serializeRoom(room) };
+    safeSend(room.host, payload);
+    safeSend(room.guest, payload);
   };
 
   const removeClient = (ws: WebSocket) => {
@@ -103,13 +120,15 @@ function attachLanRelay(httpServer: NonNullable<Parameters<NonNullable<Plugin['c
           hostName: String(msg.hostName || 'Jugador 1'),
           guestName: '',
           team0Index: Number(msg.team0Index ?? 0),
+          team0Division: msg.team0Division === 'female' ? 'female' : 'male',
           team1Index: Number(msg.team1Index ?? 1),
+          team1Division: msg.team1Division === 'female' ? 'female' : 'male',
           pitchIndex: Number(msg.pitchIndex ?? 0),
           started: false,
         };
         rooms.set(code, room);
         clientRoom.set(ws, { code, role: 'host' });
-        safeSend(ws, { type: 'room_created', code });
+        safeSend(ws, { type: 'room_created', code, room: serializeRoom(room) });
         broadcastRooms();
         return;
       }
@@ -129,18 +148,8 @@ function attachLanRelay(httpServer: NonNullable<Parameters<NonNullable<Plugin['c
         room.guest = ws;
         room.guestName = String(msg.guestName || 'Jugador 2');
         clientRoom.set(ws, { code, role: 'guest' });
-        safeSend(ws, {
-          type: 'joined_room',
-          code,
-          hostName: room.hostName,
-          team0Index: room.team0Index,
-          team1Index: room.team1Index,
-          pitchIndex: room.pitchIndex,
-        });
-        safeSend(room.host, {
-          type: 'guest_joined',
-          guestName: room.guestName,
-        });
+        safeSend(ws, { type: 'joined_room', room: serializeRoom(room) });
+        safeSend(room.host, { type: 'guest_joined', guestName: room.guestName, room: serializeRoom(room) });
         broadcastRooms();
         return;
       }
@@ -155,17 +164,46 @@ function attachLanRelay(httpServer: NonNullable<Parameters<NonNullable<Plugin['c
       const room = rooms.get(info.code);
       if (!room) return;
 
+      // Actualización en tiempo real de selección de equipo, género (♂/♀) y cancha por J1 o J2!
+      if (type === 'update_room') {
+        if (info.role === 'host') {
+          if (msg.team0Index !== undefined) room.team0Index = Number(msg.team0Index);
+          if (msg.team0Division === 'male' || msg.team0Division === 'female') {
+            room.team0Division = msg.team0Division;
+          }
+          if (msg.pitchIndex !== undefined) room.pitchIndex = Number(msg.pitchIndex);
+        } else if (info.role === 'guest') {
+          if (msg.team1Index !== undefined) room.team1Index = Number(msg.team1Index);
+          if (msg.team1Division === 'male' || msg.team1Division === 'female') {
+            room.team1Division = msg.team1Division;
+          }
+        }
+        syncRoomToBoth(room);
+        if (!room.guest) broadcastRooms();
+        return;
+      }
+
       if (info.role === 'host') {
         if (type === 'start_match') {
-          room.team0Index = Number(msg.team0Index ?? room.team0Index);
-          room.team1Index = Number(msg.team1Index ?? room.team1Index);
-          room.pitchIndex = Number(msg.pitchIndex ?? room.pitchIndex);
+          if (msg.team0Index !== undefined) room.team0Index = Number(msg.team0Index);
+          if (msg.team0Division === 'male' || msg.team0Division === 'female') {
+            room.team0Division = msg.team0Division;
+          }
+          if (msg.team1Index !== undefined) room.team1Index = Number(msg.team1Index);
+          if (msg.team1Division === 'male' || msg.team1Division === 'female') {
+            room.team1Division = msg.team1Division;
+          }
+          if (msg.pitchIndex !== undefined) room.pitchIndex = Number(msg.pitchIndex);
           room.started = true;
           safeSend(room.guest, {
             type: 'start_match',
-            team0Index: room.team0Index,
-            team1Index: room.team1Index,
-            pitchIndex: room.pitchIndex,
+            room: serializeRoom(room),
+          });
+        } else if (type === 'return_to_lobby') {
+          room.started = false;
+          safeSend(room.guest, {
+            type: 'return_to_lobby',
+            room: serializeRoom(room),
           });
         } else if (type === 'state' || type === 'sfx') {
           safeSend(room.guest, msg);
@@ -173,6 +211,9 @@ function attachLanRelay(httpServer: NonNullable<Parameters<NonNullable<Plugin['c
       } else if (info.role === 'guest') {
         if (type === 'input') {
           safeSend(room.host, msg);
+        } else if (type === 'request_action') {
+          // J2 puede pedir revancha o volver a elegir equipos al terminar el partido!
+          safeSend(room.host, { type: 'guest_request', action: String(msg.action ?? '') });
         }
       }
     });
@@ -192,7 +233,11 @@ export function lanMultiplayerPlugin(): Plugin {
     },
     configurePreviewServer(server) {
       if (server.httpServer) {
-        attachLanRelay(server.httpServer as NonNullable<Parameters<NonNullable<Plugin['configureServer']>>[0]['httpServer']>);
+        attachLanRelay(
+          server.httpServer as NonNullable<
+            Parameters<NonNullable<Plugin['configureServer']>>[0]['httpServer']
+          >
+        );
       }
     },
   };

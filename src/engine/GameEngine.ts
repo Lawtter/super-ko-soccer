@@ -138,6 +138,7 @@ export class GameEngine {
   private tornadoSpawnTimer = 18;
   public difficulty: DifficultyDef;
   public division: GenderDivision;
+  public teamDivisions: [GenderDivision, GenderDivision];
   public tacticId: TacticId = 'balanced';
   public players: PlayerEntity[] = [];
   public ball: BallEntity;
@@ -174,7 +175,8 @@ export class GameEngine {
     tactic: TacticId,
     pitchId: PitchId = 'grass',
     difficultyId: DifficultyId = 'normal',
-    division: GenderDivision = 'male'
+    division: GenderDivision = 'male',
+    team1Division?: GenderDivision
   ) {
     this.teams = [userTeam, cpuTeam];
     this.pitch = getPitchById(pitchId);
@@ -185,14 +187,16 @@ export class GameEngine {
     this.tornadoSpawnTimer = 16 + Math.random() * 10;
     this.difficulty = getDifficultyById(difficultyId);
     this.division = division;
+    this.teamDivisions = [division, team1Division ?? division];
     this.tacticId = tactic;
     this.ball = this.createBall();
     this.spawnTeams();
     this.resetPositions(0);
-    const divTag = division === 'female' ? ' ♀' : '';
+    const tag0 = this.teamDivisions[0] === 'female' ? ' ♀' : '';
+    const tag1 = this.teamDivisions[1] === 'female' ? ' ♀' : '';
     this.showBanner(
       '1er TIEMPO',
-      `${userTeam.name}${divTag} vs ${cpuTeam.name}${divTag} · ${this.pitch.name}`,
+      `${userTeam.name}${tag0} vs ${cpuTeam.name}${tag1} · ${this.pitch.name}`,
       1.5,
       '#fde047'
     );
@@ -340,9 +344,10 @@ export class GameEngine {
         const isKeeper = slot.role === 'gk';
         const hx = teamIndex === 0 ? slot.x : GAME_CONFIG.WORLD_W - slot.x;
         const hy = slot.y;
-        const baseCosmetics = buildPlayerCosmetics(team, idx, isKeeper, slot.isCaptain, this.division);
+        const teamDiv = this.teamDivisions[teamIndex];
+        const baseCosmetics = buildPlayerCosmetics(team, idx, isKeeper, slot.isCaptain, teamDiv);
         const cosmetics =
-          teamIndex === 0 && slot.isCaptain
+          teamIndex === 0 && slot.isCaptain && teamDiv === playerProfile.data.avatar.gender
             ? playerProfile.applyToCaptainCosmetics(baseCosmetics)
             : baseCosmetics;
         const p: PlayerEntity = {

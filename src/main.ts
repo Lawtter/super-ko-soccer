@@ -19,7 +19,7 @@ import {
 import { drawLayeredPlayer } from './sprites/LayeredPlayer';
 import { drawHud } from './ui/HudRenderer';
 import { ShopModal } from './ui/ShopModal';
-import { LanClient, type NetMatchSnapshot } from './net/LanClient';
+import { LanClient, type LanRoomState, type NetMatchSnapshot } from './net/LanClient';
 import { LanLobbyModal } from './ui/LanLobbyModal';
 import { type InputSnapshot } from './engine/InputManager';
 import { playerProfile, type MatchRewardBreakdown } from './state/PlayerProfile';
@@ -84,35 +84,84 @@ let guestStaticPitch: {
 } = { activeRocks: [], activeSandPits: [], activePuddles: [] };
 let hostSnapCount = 0;
 let netSendTimer = 0;
+let wifiPostMatchOpened = false;
+
+function sendHostSnapshot(dt: number, force = false): void {
+  if (!engine || !engine.p2Controlled) return;
+  netSendTimer += dt;
+  if (force || netSendTimer >= 0.033) {
+    netSendTimer = 0;
+    const includeStatic = hostSnapCount < 5 || hostSnapCount % 90 === 0;
+    hostSnapCount += 1;
+    lanClient.sendSnapshot(
+      engine.exportNetSnapshot(
+        selectState.userTeamIdx,
+        selectState.cpuTeamIdx,
+        selectState.pitchIdx,
+        includeStatic
+      )
+    );
+  }
+}
 
 const lanClient = new LanClient({
   onRooms: (rooms) => lanLobby.setRooms(rooms),
   onStatusChange: () => lanLobby.refresh(),
-  onRoomCreated: (code) => {
-    lanLobby.setStatus(`Sala ${code} creada. ¡Comparte el código o entra desde el otro celular!`, 'ok');
+  onRoomCreated: (room) => {
+    lanLobby.syncRoom(room);
+    lanLobby.setStatus(`Sala ${room.code} creada. ¡Comparte el código o entra desde el otro celular!`, 'ok');
     lanLobby.refresh();
   },
-  onGuestJoined: (guestName) => {
+  onGuestJoined: (room) => {
     audio.confirm();
-    lanLobby.setStatus(`¡${guestName} se unió a tu sala! Pulsa INICIAR PARTIDO.`, 'ok');
+    lanLobby.syncRoom(room);
+    lanLobby.setStatus(`¡${room.guestName} se unió! Cada uno puede elegir su equipo y género (♂/♀).`, 'ok');
     lanLobby.refresh();
   },
-  onJoinedRoom: (info) => {
+  onJoinedRoom: (room) => {
     audio.confirm();
-    lanLobby.setStatus(`Conectado a la sala ${info.code} de ${info.hostName}`, 'ok');
+    lanLobby.syncRoom(room);
+    lanLobby.setStatus(`Conectado a la sala ${room.code} de ${room.hostName}. ¡Elige tu equipo (♂/♀)!`, 'ok');
     lanLobby.refresh();
   },
-  onStartMatch: (info) => {
+  onRoomUpdated: (room) => {
+    lanLobby.syncRoom(room);
+  },
+  onStartMatch: (room) => {
     audio.whistle();
-    selectState.userTeamIdx = info.team0Index;
-    selectState.cpuTeamIdx = info.team1Index;
-    selectState.pitchIdx = info.pitchIndex;
+    lanLobby.syncRoom(room);
+    selectState.userTeamIdx = room.team0Index;
+    selectState.cpuTeamIdx = room.team1Index;
+    selectState.pitchIdx = room.pitchIndex;
     guestSnapshot = null;
     guestRenderSnap = null;
     guestCosmeticsById.clear();
     guestStaticPitch = { activeRocks: [], activeSandPits: [], activePuddles: [] };
+    wifiPostMatchOpened = false;
     lanLobby.close();
     screen = 'wifi-guest';
+  },
+  onReturnToLobby: (room) => {
+    audio.blip();
+    guestSnapshot = null;
+    guestRenderSnap = null;
+    wifiPostMatchOpened = false;
+    lanLobby.syncRoom(room);
+    screen = 'select';
+    lanLobby.open();
+    lanLobby.setStatus('De vuelta en la sala: elijan sus nuevos equipos (♂/♀) y cancha', 'info');
+  },
+  onGuestRequest: (action) => {
+    audio.confirm();
+    const gName = lanClient.peerName || 'Jugador 2';
+    if (action === 'rematch') {
+      lanLobby.setStatus(`💬 ¡${gName} pidió REVANCHA! Toca "¡REVANCHA INMEDIATA!"`, 'ok');
+    } else {
+      lanLobby.setStatus(`💬 ¡${gName} quiere CAMBIAR EQUIPOS! Toca "CAMBIAR EQUIPOS"`, 'info');
+    }
+    if (!lanLobby.isOpen && engine && engine.phase === 'fulltime') {
+      lanLobby.openPostMatch(engine.score, engine.teams[0].name, engine.teams[1].name);
+    }
   },
   onRemoteInput: (inp) => {
     // Acumular pulsaciones rápidas (edges) para que ningún toque de botón de J2 se pierda entre frames
@@ -148,8 +197,10 @@ const lanClient = new LanClient({
   },
   onPeerLeft: (reason) => {
     lanLobby.setStatus(reason, 'warn');
+    wifiPostMatchOpened = false;
     if (screen === 'wifi-guest') {
       guestSnapshot = null;
+      guestRenderSnap = null;
       screen = 'select';
       lanLobby.open();
     } else if (engine && engine.p2Controlled) {
@@ -161,31 +212,40 @@ const lanClient = new LanClient({
 });
 
 const lanLobby = new LanLobbyModal(lanClient, {
-  onHostStartMatch: (team0Index, team1Index, pitchIndex) => {
+  onHostStartMatch: (room: LanRoomState) => {
     audio.confirm();
     selectState.mode = 'quick';
-    selectState.userTeamIdx = team0Index;
-    selectState.cpuTeamIdx = team1Index;
-    selectState.pitchIdx = pitchIndex;
+    selectState.userTeamIdx = room.team0Index;
+    selectState.cpuTeamIdx = room.team1Index;
+    selectState.pitchIdx = room.pitchIndex;
     cupProgress = null;
     rewardGrantedForMatch = false;
     lastReward = null;
     fulltimeElapsed = 0;
+    wifiPostMatchOpened = false;
     engine = new GameEngine(
-      TEAMS[team0Index],
-      TEAMS[team1Index],
+      TEAMS[room.team0Index],
+      TEAMS[room.team1Index],
       'balanced',
-      PITCHES[pitchIndex].id,
+      PITCHES[room.pitchIndex].id,
       'normal',
-      selectState.division
+      room.team0Division,
+      room.team1Division
     );
     engine.p2Controlled = true;
     hostSnapCount = 0;
     screen = 'match';
   },
+  onHostReturnToLobby: () => {
+    engine = null;
+    wifiPostMatchOpened = false;
+    screen = 'select';
+  },
   onLeaveMatch: () => {
+    wifiPostMatchOpened = false;
     if (screen === 'wifi-guest') {
       guestSnapshot = null;
+      guestRenderSnap = null;
       screen = 'select';
     } else if (engine && engine.p2Controlled) {
       engine.p2Controlled = false;
@@ -626,6 +686,15 @@ function update(dt: number): void {
       }
     }
 
+    // Si el partido Wi-Fi terminó, abrir automáticamente el menú de Revancha / Cambiar Equipos en J2!
+    if (guestSnapshot && guestSnapshot.phase === 'fulltime' && !wifiPostMatchOpened) {
+      wifiPostMatchOpened = true;
+      audio.whistle();
+      const t0 = TEAMS[guestSnapshot.team0Index]?.name ?? 'Equipo 1';
+      const t1 = TEAMS[guestSnapshot.team1Index]?.name ?? 'Equipo 2';
+      lanLobby.openPostMatch(guestSnapshot.score, t0, t1);
+    }
+
     netSendTimer += dt;
     const hasEdge =
       inp.aJustPressed || inp.bJustPressed || inp.abJustPressed || inp.jumpJustPressed;
@@ -649,6 +718,7 @@ function update(dt: number): void {
     }
 
     if (engine.phase === 'halftime') {
+      sendHostSnapshot(dt);
       const dir = inp.rightJustPressed ? 1 : inp.leftJustPressed ? -1 : 0;
       if (dir !== 0) {
         selectState.tacticIdx = (selectState.tacticIdx + dir + TACTICS.length) % TACTICS.length;
@@ -657,11 +727,13 @@ function update(dt: number): void {
       }
       if (inp.startJustPressed || inp.aJustPressed || inp.bJustPressed) {
         engine.startSecondHalf();
+        sendHostSnapshot(dt, true);
       }
       return;
     }
 
     if (engine.phase === 'fulltime') {
+      sendHostSnapshot(dt);
       fulltimeElapsed += dt;
       const won = engine.score[0] > engine.score[1];
       const wonCup = Boolean(cupProgress && won && cupProgress.round === 2);
@@ -682,6 +754,16 @@ function update(dt: number): void {
         } else {
           audio.whistle();
         }
+      }
+
+      // En Wi-Fi 1 vs 1: abrir automáticamente el menú sincronizado de Revancha / Cambiar Equipos!
+      if (engine.p2Controlled) {
+        if (fulltimeElapsed >= 1.2 && !wifiPostMatchOpened) {
+          wifiPostMatchOpened = true;
+          sendHostSnapshot(dt, true);
+          lanLobby.openPostMatch(engine.score, engine.teams[0].name, engine.teams[1].name);
+        }
+        return;
       }
 
       // Durante la animación de celebración, pulsar A/Enter tras 0.8s adelanta al resumen; luego continúa normal
@@ -710,20 +792,7 @@ function update(dt: number): void {
       remoteP2Input.jumpJustPressed = false;
       remoteP2Input.startJustPressed = false;
 
-      netSendTimer += dt;
-      if (netSendTimer >= 0.033) {
-        netSendTimer = 0;
-        const includeStatic = hostSnapCount < 5 || hostSnapCount % 90 === 0;
-        hostSnapCount += 1;
-        lanClient.sendSnapshot(
-          engine.exportNetSnapshot(
-            selectState.userTeamIdx,
-            selectState.cpuTeamIdx,
-            selectState.pitchIdx,
-            includeStatic
-          )
-        );
-      }
+      sendHostSnapshot(dt);
     } else {
       engine.update(dt, inp);
     }
