@@ -2145,35 +2145,37 @@ export class GameEngine {
       predictedY <= GAME_CONFIG.GOAL_BOTTOM + 12;
 
     const lateralGap = targetY - gk.y;
+    const isFastShot = ballSpeed > 115 || Boolean(this.ball.superType);
     if (
       isIncomingShot &&
+      isFastShot &&
       aimedAtCorner &&
-      timeToGoal < 0.55 &&
-      distXToGoal < 145 &&
-      Math.abs(lateralGap) >= 14 &&
+      timeToGoal < 0.36 &&
+      distXToGoal < 105 &&
+      Math.abs(lateralGap) >= 18 &&
       gk.z <= 2
     ) {
       const diveDirY = Math.sign(lateralGap);
-      // Velocidad calibrada para cubrir desde la mitad del arco hasta el palo (o incluso de palo a palo!)
+      // Velocidad exacta a la distancia real del balón (sin mínimo inflado que lo haga volar por encima del palo!)
       const diveSpeed = clamp(
-        Math.abs(lateralGap) / Math.max(0.2, Math.min(0.4, timeToGoal)),
-        165,
-        245
+        Math.abs(lateralGap) / Math.max(0.18, Math.min(0.3, timeToGoal)),
+        85,
+        205
       );
       gk.state = 'dive';
-      gk.stateTimer = 0.56;
-      gk.vx = clamp((goalLineX - gk.x) * 2.4, -45, 45);
+      gk.stateTimer = 0.42;
+      gk.vx = clamp((goalLineX - gk.x) * 2.4, -40, 40);
       gk.vy = diveDirY * diveSpeed;
-      gk.vz = 92;
+      gk.vz = 76;
       gk.facing = attackDir;
       audio.jump();
       return;
     }
 
-    // Si viene un remate hacia el centro/cerca, el arquero sale a achicar rápido el ángulo en vez de quedarse parado esperando!
+    // Si viene un remate normal o cercano, el arquero corre firme hacia la Y del balón sin tirarse al vacío!
     if (isIncomingShot) {
       const cutAngleX = goalLineX + attackDir * 10;
-      this.steerTowards(gk, cutAngleX, targetY, gk.speed * 1.48);
+      this.steerTowards(gk, cutAngleX, targetY, gk.speed * 1.58);
       gk.facing = attackDir;
       return;
     }
@@ -2485,10 +2487,16 @@ export class GameEngine {
           p.vx *= 0.93;
           p.vy *= 0.93;
         } else if (p.state === 'dive') {
-          p.vx *= 0.95;
-          p.vy *= 0.965;
+          p.vx *= 0.94;
+          p.vy *= 0.95;
           if (p.isKeeper) {
-            p.y = clamp(p.y, GAME_CONFIG.GOAL_TOP - 4, GAME_CONFIG.GOAL_BOTTOM + 4);
+            // Frena suavemente si ya se alineó con la Y del balón (evita pasarse de largo hacia el palo!)
+            const clampedBallY = clamp(this.ball.y, GAME_CONFIG.GOAL_TOP + 5, GAME_CONFIG.GOAL_BOTTOM - 5);
+            const dyBall = clampedBallY - p.y;
+            if (Math.abs(dyBall) < 6 || (Math.abs(p.vy) > 10 && Math.sign(p.vy) !== Math.sign(dyBall))) {
+              p.vy *= 0.62;
+            }
+            p.y = clamp(p.y, GAME_CONFIG.GOAL_TOP + 4, GAME_CONFIG.GOAL_BOTTOM - 4);
           }
         } else if (p.state === 'hurt' || p.state === 'recover') {
           p.vx *= 0.76;
