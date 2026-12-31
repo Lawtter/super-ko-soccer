@@ -2125,10 +2125,10 @@ export class GameEngine {
       if (p.rockCooldown > 0) p.rockCooldown = Math.max(0, p.rockCooldown - dt);
       if (p.tornadoCooldown > 0) p.tornadoCooldown = Math.max(0, p.tornadoCooldown - dt);
 
-      // Regeneración pasiva de resistencia del arquero: recupera 1 raya (+30 HP) cada 18s si no recibe Súper Tiro!
+      // Regeneración pasiva de resistencia del arquero: recupera 1 raya (+30 HP) cada 25s si no recibe Súper Tiro!
       if (p.isKeeper && p.koTimer <= 0 && p.hp > 0 && p.hp < p.maxHp) {
         this.keeperRegenTimer[p.teamIndex] += dt;
-        if (this.keeperRegenTimer[p.teamIndex] >= 18) {
+        if (this.keeperRegenTimer[p.teamIndex] >= 25) {
           this.keeperRegenTimer[p.teamIndex] = 0;
           p.hp = Math.min(p.maxHp, p.hp + 30);
           p.flashTimer = 0.25;
