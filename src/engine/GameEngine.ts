@@ -2691,8 +2691,10 @@ export class GameEngine {
         const hitRadius = isHurricane ? 24 : isDive ? 18 : 15;
         const zTolerance = isHurricane ? 42 : isDive ? 28 : isSlide ? 2 : 10;
         for (const other of this.players) {
-          if (other.id === p.id || other.koTimer > 0 || other.flashTimer > 0) continue;
+          if (other.id === p.id || other.flashTimer > 0) continue;
           const isAlly = other.teamIndex === p.teamIndex;
+          // Solo la Batidora puede volver a levantar a un rival caído/recuperándose en el suelo (koTimer > 0)!
+          if (other.koTimer > 0 && (!isHurricane || isAlly || other.isKeeper)) continue;
           // Solo la batidora tiene fuego amigo contra aliados
           if (isAlly && !isHurricane) continue;
           // ¡Si la víctima está en el aire o acaba de arrancar a saltar, la barrida pasa por debajo sin tocarla!
@@ -2700,6 +2702,38 @@ export class GameEngine {
 
           const dist = Math.hypot(other.x - p.x, other.y - p.y);
           if (dist < hitRadius && Math.abs(other.z - p.z) < zTolerance) {
+            // ¡Si el enemigo estaba KO / recuperándose en el suelo y le pega la BATIDORA -> LO LEVANTA y REINICIA su contador de stun/KO!
+            if (isHurricane && !isAlly && other.koTimer > 0) {
+              const knockX = other.x - p.x || p.facing;
+              const knockY = other.y - p.y;
+              const kLen = Math.hypot(knockX, knockY) || 1;
+              other.vx = (knockX / kLen) * 145;
+              other.vy = (knockY / kLen) * 105;
+              other.z = Math.max(other.z, 6);
+              other.vz = 155;
+              other.koMaxDuration = Math.max(other.koMaxDuration, GAME_CONFIG.KO_DURATION);
+              other.koTimer = other.koMaxDuration;
+              other.state = 'ko';
+              other.flashTimer = 0.48;
+              this.shakeTimer = Math.max(this.shakeTimer, 0.16);
+              audio.ko();
+              if (this.superPowerBonus[p.teamIndex] < 3) {
+                this.superPowerBonus[p.teamIndex] = Math.min(3, this.superPowerBonus[p.teamIndex] + 1);
+                const lvl = this.superPowerBonus[p.teamIndex];
+                const lbl =
+                  lvl >= 3
+                    ? '👑 +3 OVERDRIVE MÁX!'
+                    : lvl === 2
+                      ? '⚡ +2 MEGA PODER!'
+                      : '🌀 +1 PODER!';
+                const c1 = lvl >= 3 ? '#f43f5e' : lvl === 2 ? '#38bdf8' : '#f97316';
+                this.spawnImpact(other.x, other.y, other.z + 12, c1, '#fde047', 1.2 + lvl * 0.14, lbl, 0.045);
+                audio.hurricaneChargeUp(lvl);
+              } else {
+                this.spawnImpact(other.x, other.y, other.z + 12, '#f97316', '#fde047', 1.15, '🌀 ¡ARRIBA!', 0.04);
+              }
+              continue;
+            }
             // ¡Protección del arquero rival: nadie le puede hacer falta -> quien lo toque SALE VOLANDO!
             if (other.isKeeper) {
               if (isAlly) continue; // no golpear a tu propio arquero
