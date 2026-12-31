@@ -359,28 +359,16 @@ function drawTeamCard(
   ctx.lineWidth = 2;
   ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
 
-  ctx.textAlign = 'left';
+  ctx.textAlign = 'center';
   ctx.fillStyle = selected ? '#fde047' : '#94a3b8';
   ctx.font = 'bold 8px monospace';
-  ctx.fillText(label, x + 8, y + 13);
+  ctx.fillText(label, x + w / 2, y + 12);
 
-  // Botón selector de sexo (♂ MASC / ♀ FEM) DENTRO de la etiqueta del equipo para enfrentar Mujeres vs Hombres!
-  drawPillBtn(
-    ctx,
-    x + w - 58,
-    y + 3,
-    54,
-    14,
-    division === 'female' ? '♀ FEM' : '♂ MASC',
-    true,
-    division === 'female' ? '#db2777' : '#0284c7'
-  );
-
-  drawMiniFlag(ctx, x + 12, y + 20, team.flagColors);
+  drawMiniFlag(ctx, x + 12, y + 18, team.flagColors);
   ctx.textAlign = 'left';
   ctx.fillStyle = '#ffffff';
   ctx.font = 'bold 11px monospace';
-  ctx.fillText(`◀ ${team.name} ▶`, x + 30, y + 28);
+  ctx.fillText(`◀ ${team.name} ▶`, x + 30, y + 26);
 
   const baseCosmetics = buildPlayerCosmetics(team, 5, false, true, division);
   const previewCosmetics = isUser
@@ -424,11 +412,23 @@ function drawTeamCard(
   const shotLabel = customShot ? SUPER_SHOT_NAMES[customShot] : team.superShotName;
 
   ctx.fillStyle = '#1e293b';
-  ctx.fillRect(x + 8, y + 86, w - 16, 19);
+  ctx.fillRect(x + 8, y + 86, w - 74, 20);
   ctx.textAlign = 'center';
   ctx.fillStyle = '#fde047';
-  ctx.font = 'bold 8px monospace';
-  ctx.fillText(`⚡ ${shotLabel}`, x + w / 2, y + 98);
+  ctx.font = 'bold 7.5px monospace';
+  ctx.fillText(`⚡ ${shotLabel}`, x + 8 + (w - 74) / 2, y + 99);
+
+  // Botón grande y despejado de sexo (♂ MASC / ♀ FEM) abajo-derecha de la tarjeta (nunca tapado por el menú superior!)
+  drawPillBtn(
+    ctx,
+    x + w - 62,
+    y + 86,
+    54,
+    20,
+    division === 'female' ? '♀ FEM' : '♂ MASC',
+    true,
+    division === 'female' ? '#db2777' : '#0284c7'
+  );
 }
 
 function drawStatBar(

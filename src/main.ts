@@ -379,15 +379,23 @@ canvas.addEventListener('pointerdown', (e) => {
     }
 
     if (cy >= 25 && cy <= 138) {
-      // Botón ♂/♀ DENTRO de la tarjeta TU EQUIPO (x: 148..204, y: 27..44)
-      if (cx >= 146 && cx <= 206 && cy <= 44) {
+      const cardW = 188;
+      const rightCardX = GAME_CONFIG.CANVAS_W - 18 - cardW;
+      // Botón ♂/♀ abajo-derecha DENTRO de la tarjeta TU EQUIPO (x: 142..204, y: 108..136)
+      if (cx >= 18 + cardW - 66 && cx <= 18 + cardW && cy >= 108 && cy <= 136) {
         selectState.division = selectState.division === 'male' ? 'female' : 'male';
         playerProfile.setAvatarGender(selectState.division);
         audio.blip();
         return;
       }
-      // Botón ♂/♀ DENTRO de la tarjeta RIVAL CPU (x: 348..408, y: 27..44)
-      if (selectState.mode === 'quick' && cx >= 348 && cx <= 408 && cy <= 44) {
+      // Botón ♂/♀ abajo-derecha DENTRO de la tarjeta RIVAL CPU (x: rightCardX+122..rightCardX+188, y: 108..136)
+      if (
+        selectState.mode === 'quick' &&
+        cx >= rightCardX + cardW - 66 &&
+        cx <= rightCardX + cardW &&
+        cy >= 108 &&
+        cy <= 136
+      ) {
         selectState.cpuDivision = selectState.cpuDivision === 'male' ? 'female' : 'male';
         audio.blip();
         return;
