@@ -170,22 +170,6 @@ function getRecoloredSheet(
 
   ctx.putImageData(out, 0, 0);
 
-  // 5) Sintetizar un cuadro REAL de PIERNA OPUESTA en Row 1 Col 3 (Run 2):
-  // Mantiene la cabeza y torso mirando a la derecha, y espeja SOLO la zona de piernas alrededor de la cadera
-  // para que al correr alterne claramente PIE IZQUIERDO ADELANTE <-> PIE DERECHO ADELANTE!
-  const run1X = Math.floor(cellW);
-  const run2X = Math.floor(cellW * 2);
-  const splitY = Math.floor(cellH * 0.63);
-  const legsH = Math.floor(cellH) - splitY;
-
-  // Limpiar zona de piernas de Col 3 y dibujar las piernas espejadas de Col 2 (zancada contraria!)
-  ctx.clearRect(run2X, splitY, Math.floor(cellW), legsH);
-  ctx.save();
-  ctx.translate(run2X + cellW * 0.96, splitY);
-  ctx.scale(-1, 1);
-  ctx.drawImage(canvas, run1X, splitY, cellW, legsH, 0, 0, cellW, legsH);
-  ctx.restore();
-
   sheetCache.set(key, canvas);
   return canvas;
 }
