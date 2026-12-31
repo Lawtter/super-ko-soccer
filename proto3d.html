@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#090c10" />
+    <title>Super KO Soccer 3D Cel-Shaded (Prototipo Guilty Gear)</title>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      html,
+      body {
+        width: 100%;
+        height: 100dvh;
+        overflow: hidden;
+        background: #06090d;
+        color: #f8fafc;
+        font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+        touch-action: none;
+      }
+      #viewport {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+      /* HUD superior estilo Guilty Gear Strive */
+      .gg-top {
+        position: fixed;
+        top: max(10px, env(safe-area-inset-top));
+        left: max(12px, env(safe-area-inset-left));
+        right: max(12px, env(safe-area-inset-right));
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        pointer-events: none;
+        z-index: 20;
+      }
+      .gg-brand {
+        background: linear-gradient(135deg, rgba(15, 23, 42, 0.92), rgba(30, 41, 59, 0.85));
+        border: 2px solid #facc15;
+        transform: skewX(-10deg);
+        padding: 6px 14px;
+        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+      }
+      .gg-brand-inner {
+        transform: skewX(10deg);
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .gg-title {
+        font-size: 13px;
+        font-weight: 900;
+        letter-spacing: 0.06em;
+        color: #fde047;
+      }
+      .gg-sub {
+        font-size: 10px;
+        font-weight: 800;
+        color: #38bdf8;
+      }
+      .gg-fps {
+        background: #052e16;
+        border: 1px solid #22c55e;
+        color: #86efac;
+        padding: 2px 7px;
+        border-radius: 6px;
+        font-size: 11px;
+        font-weight: 900;
+        font-family: ui-monospace, monospace;
+      }
+      .gg-controls-top {
+        display: flex;
+        gap: 6px;
+        pointer-events: auto;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+      }
+      .gg-pill {
+        background: rgba(15, 23, 42, 0.86);
+        border: 1.5px solid rgba(255, 255, 255, 0.32);
+        color: #f8fafc;
+        border-radius: 8px;
+        padding: 6px 10px;
+        font-size: 11px;
+        font-weight: 800;
+        cursor: pointer;
+        backdrop-filter: blur(4px);
+      }
+      .gg-pill:hover {
+        border-color: #facc15;
+      }
+      .gg-pill.back {
+        background: #facc15;
+        color: #0f172a;
+        border-color: #fef08a;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+      }
+
+      /* Banner anime de OVERDRIVE / GOL */
+      .gg-callout {
+        position: fixed;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%) skewX(-12deg) scale(0.7);
+        opacity: 0;
+        pointer-events: none;
+        z-index: 30;
+        background: linear-gradient(90deg, #dc2626, #f97316, #facc15);
+        border: 3px solid #ffffff;
+        padding: 10px 28px;
+        box-shadow: 0 0 36px rgba(249, 115, 22, 0.9), 0 10px 30px rgba(0, 0, 0, 0.75);
+        transition: transform 0.14s cubic-bezier(0.2, 1.3, 0.4, 1), opacity 0.14s ease;
+        text-align: center;
+      }
+      .gg-callout.show {
+        opacity: 1;
+        transform: translate(-50%, -50%) skewX(-12deg) scale(1);
+      }
+      .gg-callout h1 {
+        font-size: clamp(22px, 5vw, 42px);
+        font-weight: 900;
+        color: #ffffff;
+        text-shadow: 3px 3px 0 #090d16;
+        letter-spacing: 0.06em;
+        line-height: 1;
+      }
+      .gg-callout p {
+        font-size: 12px;
+        font-weight: 900;
+        color: #090d16;
+        margin-top: 3px;
+        letter-spacing: 0.1em;
+      }
+
+      /* Botones inferiores de acción */
+      .gg-bottom {
+        position: fixed;
+        bottom: max(14px, env(safe-area-inset-bottom));
+        left: max(16px, env(safe-area-inset-left));
+        right: max(16px, env(safe-area-inset-right));
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        pointer-events: none;
+        z-index: 20;
+      }
+      .gg-hint-box {
+        background: rgba(9, 13, 22, 0.78);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        border-radius: 10px;
+        padding: 8px 12px;
+        font-size: 11px;
+        color: #cbd5e1;
+        max-width: 280px;
+        line-height: 1.4;
+      }
+      .gg-hint-box strong {
+        color: #fde047;
+      }
+      .gg-actions {
+        display: flex;
+        gap: 12px;
+        pointer-events: auto;
+      }
+      .gg-btn {
+        border: 3px solid rgba(255, 255, 255, 0.85);
+        border-radius: 50%;
+        width: 74px;
+        height: 74px;
+        color: #ffffff;
+        font-weight: 900;
+        cursor: pointer;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
+        box-shadow:
+          inset 0 10px 14px rgba(255, 255, 255, 0.42),
+          0 6px 18px rgba(0, 0, 0, 0.55);
+        transition: transform 0.06s ease;
+      }
+      .gg-btn:active {
+        transform: scale(0.9);
+      }
+      .gg-btn.overdrive {
+        width: 84px;
+        height: 84px;
+        background: radial-gradient(circle at 45% 35%, #fef08a, #f97316 58%, #b91c1c 100%);
+        box-shadow:
+          inset 0 10px 14px rgba(255, 255, 255, 0.5),
+          0 0 24px rgba(249, 115, 22, 0.7),
+          0 6px 18px rgba(0, 0, 0, 0.55);
+      }
+      .gg-btn.jump {
+        background: radial-gradient(circle at 45% 35%, #a5f3fc, #0ea5e9 60%, #0369a1 100%);
+      }
+      .gg-btn.reset {
+        background: radial-gradient(circle at 45% 35%, #86efac, #22c55e 60%, #15803d 100%);
+      }
+      .gg-btn span {
+        font-size: 22px;
+        line-height: 1;
+      }
+      .gg-btn small {
+        font-size: 8.5px;
+        letter-spacing: 0.04em;
+        margin-top: 2px;
+      }
+      @media (max-width: 680px) {
+        .gg-hint-box {
+          display: none;
+        }
+        .gg-btn {
+          width: 62px;
+          height: 62px;
+        }
+        .gg-btn.overdrive {
+          width: 72px;
+          height: 72px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="viewport"></div>
+
+    <div class="gg-top">
+      <div class="gg-brand">
+        <div class="gg-brand-inner">
+          <div>
+            <div class="gg-title">SUPER KO SOCCER · MOTOR 3D ANIME</div>
+            <div class="gg-sub">CEL-SHADING + TINTA NEGRA ESTILO GUILTY GEAR</div>
+          </div>
+          <div id="fps-badge" class="gg-fps">60 FPS</div>
+        </div>
+      </div>
+
+      <div class="gg-controls-top">
+        <button id="btn-atmo" class="gg-pill" type="button">🌅 Atardecer Anime</button>
+        <button id="btn-cam" class="gg-pill" type="button">🎥 Cámara 2.5D</button>
+        <a class="gg-pill back" href="./">← Juego 2D</a>
+      </div>
+    </div>
+
+    <div id="gg-callout" class="gg-callout">
+      <h1 id="callout-title">⚡ ¡OVERDRIVE!</h1>
+      <p id="callout-sub">TIRO METEORITO 3D</p>
+    </div>
+
+    <div class="gg-bottom">
+      <div class="gg-hint-box">
+        <strong>Controles PC:</strong> WASD / Flechas para correr · <strong>Espacio</strong> Saltar ·
+        <strong>X / Botón Fuego</strong> lanzar Súper Tiro con cámara Guilty Gear ·
+        <strong>R</strong> Reiniciar.<br />
+        <strong>Celular:</strong> Arrastra lado izquierdo para moverte.
+      </div>
+      <div class="gg-actions">
+        <button id="btn-reset" class="gg-btn reset" type="button">
+          <span>↺</span>
+          <small>RESET</small>
+        </button>
+        <button id="btn-jump" class="gg-btn jump" type="button">
+          <span>⬆</span>
+          <small>SALTO</small>
+        </button>
+        <button id="btn-overdrive" class="gg-btn overdrive" type="button">
+          <span>🔥</span>
+          <small>SÚPER</small>
+        </button>
+      </div>
+    </div>
+
+    <script type="module" src="/src/proto3d.ts"></script>
+  </body>
+</html>
