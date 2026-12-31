@@ -1960,6 +1960,18 @@ export class GameEngine {
       }
 
       // Sin balón: presionar si es el perseguidor más cercano o recibió orden
+      // ¡Si el arquero rival tiene el balón en sus manos, NINGÚN jugador IA va a intentar quitárselo (evita que se estrellen y queden KO)!
+      const oppKeeperHasBall = Boolean(owner && owner.isKeeper && owner.teamIndex !== p.teamIndex);
+      if (oppKeeperHasBall && owner) {
+        // Se repliegan fuera del área rival para marcar el saque en vez de estrellarse con el arquero!
+        const safeLineX = owner.x - attackDir * 95;
+        const retreatX = attackDir === 1 ? Math.min(p.homeX, safeLineX) : Math.max(p.homeX, safeLineX);
+        const tx = clamp(retreatX, GAME_CONFIG.FIELD_LEFT + 34, GAME_CONFIG.FIELD_RIGHT - 34);
+        const ty = clamp(p.homeY, GAME_CONFIG.FIELD_TOP + 18, GAME_CONFIG.FIELD_BOTTOM - 18);
+        this.steerTowards(p, tx, ty, p.speed * 0.92);
+        continue;
+      }
+
       const isChaser = chaserIds.has(p.id) || p.orderType === 'press';
       if (isChaser && (!owner || owner.teamIndex !== p.teamIndex)) {
         this.steerTowards(p, this.ball.x, this.ball.y, p.speed * (p.teamIndex === 1 ? 0.96 : 0.88));
