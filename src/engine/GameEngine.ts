@@ -962,7 +962,35 @@ export class GameEngine {
         : (this.players.find((p) => p.teamIndex === 1 && p.isCaptain) ?? this.getUserCaptain());
     const ballOwner = this.getBallOwner();
 
-    // Si el capitán está incapacitado (KO, sin rayas, aturdido, congelado, agarrado, lanzado o recuperándose) NO puede hacer nada!
+    // --- ÓRDENES INMEDIATAS A COMPAÑERO CON BALÓN (A = Pase, C = Centro, B = ¡DISPARAR / SÚPER TIRO AL ARCO!) ---
+    // Funciona SIEMPRE (incluso si tu capitán está KO, en el aire o barriéndose) para que tu compañero dispare al instante!
+    if (
+      ballOwner &&
+      ballOwner.teamIndex === teamIndex &&
+      !ballOwner.isCaptain &&
+      !ballOwner.isKeeper &&
+      !this.isIncapacitated(ballOwner)
+    ) {
+      if (input.bJustPressed) {
+        const useSuper = this.canUseSuperShot(ballOwner);
+        const goalX = this.getTargetGoalX(teamIndex);
+        const goalCenterY = (GAME_CONFIG.GOAL_TOP + GAME_CONFIG.GOAL_BOTTOM) / 2;
+        const aimX = goalX - ballOwner.x;
+        const aimY = goalCenterY - ballOwner.y + input.dy * 18;
+        this.shootBall(ballOwner, aimX, aimY, useSuper, false);
+        return;
+      }
+      if (input.aJustPressed && !this.isIncapacitated(cap)) {
+        this.passBallToTarget(ballOwner, cap, false);
+        return;
+      }
+      if (input.jumpJustPressed && !this.isIncapacitated(cap)) {
+        this.passBallToTarget(ballOwner, cap, true);
+        return;
+      }
+    }
+
+    // Si el capitán está incapacitado (KO, sin rayas, aturdido, congelado, agarrado, lanzado o recuperándose) NO puede moverse!
     if (this.isIncapacitated(cap)) {
       return;
     }
@@ -1112,24 +1140,6 @@ export class GameEngine {
         this.shootBall(cap, input.dx, input.dy, useSuper, capInPit);
       }
       return;
-    }
-
-    // --- SI UN COMPAÑERO TIENE EL BALÓN -> ÓRDENES A / B / C ---
-    if (ballOwner && ballOwner.teamIndex === teamIndex && !ballOwner.isCaptain) {
-      if (input.aJustPressed) {
-        this.passBallToTarget(ballOwner, cap, false);
-        return;
-      }
-      if (input.jumpJustPressed) {
-        // Botón C cuando un compañero tiene balón -> ¡Pide CENTRO ALTO hacia ti para hacer chilena!
-        this.passBallToTarget(ballOwner, cap, true);
-        return;
-      }
-      if (input.bJustPressed) {
-        const useSuper = this.canUseSuperShot(ballOwner);
-        this.shootBall(ballOwner, this.getAttackDir(teamIndex), 0, useSuper, false);
-        return;
-      }
     }
 
     // --- SALTO (Botón C / Espacio) cuando NO tienes balón -> para conectar chilenas y cabezazos ---
