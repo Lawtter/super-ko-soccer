@@ -80,6 +80,8 @@ export function drawHud(ctx: CanvasRenderingContext2D, engine: GameEngine): void
   const clockCx = 213;
   const clockCy = y0 + h / 2 + 1;
 
+  const bonus0 = engine.superPowerBonus?.[0] ?? 0;
+  const canSuperFromAnywhere = bonus0 >= 2;
   // Barra SUPER Equipo 1 (Izquierda del reloj)
   drawGlowSuperBar(
     ctx,
@@ -90,9 +92,8 @@ export function drawHud(ctx: CanvasRenderingContext2D, engine: GameEngine): void
     engine.superCharge[0],
     engine.superFlashTimer[0] > 0,
     true,
-    capInAttack
+    capInAttack || canSuperFromAnywhere
   );
-  const bonus0 = engine.superPowerBonus?.[0] ?? 0;
   const bonusPulse = Math.floor(performance.now() / 120) % 2 === 0;
   ctx.textAlign = 'left';
   ctx.fillStyle =
@@ -153,13 +154,15 @@ export function drawHud(ctx: CanvasRenderingContext2D, engine: GameEngine): void
   );
 
   // Texto de estado debajo de las barras SUPER
-  const superReady = engine.superCharge[0] >= GAME_CONFIG.SUPER_MAX && capInAttack;
+  const superReady = engine.superCharge[0] >= GAME_CONFIG.SUPER_MAX && (capInAttack || canSuperFromAnywhere);
   ctx.textAlign = 'center';
   ctx.font = 'bold 6.8px "Segoe UI", Arial, sans-serif';
   ctx.fillStyle = superReady ? '#fde047' : '#94a3b8';
   ctx.fillText(
     superReady
-      ? '🔥 ¡DISPARA CON B!'
+      ? !capInAttack && canSuperFromAnywhere
+        ? '⚡ ¡DISPARA DE ARCO A ARCO!'
+        : '🔥 ¡DISPARA CON B!'
       : engine.superCharge[0] >= GAME_CONFIG.SUPER_MAX
         ? 'CRUZA A ATAQUE'
         : `${uTeam.superShotName}`,

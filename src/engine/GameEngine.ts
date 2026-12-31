@@ -447,7 +447,10 @@ export class GameEngine {
   }
 
   public canUseSuperShot(p: PlayerEntity): boolean {
-    return this.superCharge[p.teamIndex] >= GAME_CONFIG.SUPER_MAX && this.isInAttackingHalf(p);
+    if (this.superCharge[p.teamIndex] < GAME_CONFIG.SUPER_MAX) return false;
+    // ¡Con 2 o más cargas de Batidora (⚡+2 / 👑+3 MAX), puedes disparar el Súper Tiro desde tu propio arco!
+    if (this.superPowerBonus[p.teamIndex] >= 2) return true;
+    return this.isInAttackingHalf(p);
   }
 
   /** Jugador incapacitado (KO, sin rayas, aturdido, congelado, agarrado, lanzado o recuperándose) -> NO puede hacer nada */
