@@ -57,9 +57,13 @@ function ensureRawLoaded(): boolean {
   return false;
 }
 
-function getRecoloredSheet(jerseyHex: string, shortsHex: string): HTMLCanvasElement | null {
+function getRecoloredSheet(
+  jerseyHex: string,
+  shortsHex: string,
+  isKeeper: boolean
+): HTMLCanvasElement | null {
   if (!ensureRawLoaded() || !rawPixels) return null;
-  const key = `${jerseyHex.toLowerCase()}|${shortsHex.toLowerCase()}`;
+  const key = `${jerseyHex.toLowerCase()}|${shortsHex.toLowerCase()}|${isKeeper ? 'gk' : 'fp'}`;
   const cached = sheetCache.get(key);
   if (cached) return cached;
 
@@ -74,53 +78,104 @@ function getRecoloredSheet(jerseyHex: string, shortsHex: string): HTMLCanvasElem
   const src = rawPixels.data;
   const dst = out.data;
 
-  for (let i = 0; i < src.length; i += 4) {
-    const r = src[i];
-    const g = src[i + 1];
-    const b = src[i + 2];
+  const cellW = rawW / 3;
+  const cellH = rawH / 2;
 
-    // 1) Chroma-key Magenta (#FF00FF) limpio sin halo rosa
-    const magentaExcess = (r + b) * 0.5 - g;
-    if (r > 150 && b > 150 && g < 135 && magentaExcess > 76) {
-      dst[i + 3] = 0;
-      continue;
+  for (let py = 0; py < rawH; py++) {
+    const row = py < cellH ? 0 : 1;
+    const relY = (py % cellH) / cellH;
+
+    for (let px = 0; px < rawW; px++) {
+      const i = (py * rawW + px) * 4;
+      const r = src[i];
+      const g = src[i + 1];
+      const b = src[i + 2];
+
+      // 1) Chroma-key Magenta (#FF00FF) limpio sin halo rosa
+      const magentaExcess = (r + b) * 0.5 - g;
+      if (r > 150 && b > 150 && g < 135 && magentaExcess > 76) {
+        dst[i + 3] = 0;
+        continue;
+      }
+
+      if (r > 95 && b > 95 && g < 100 && magentaExcess > 46) {
+        const fade = Math.max(0, Math.min(1, (76 - magentaExcess) / 30));
+        dst[i] = Math.round(r * 0.25);
+        dst[i + 1] = Math.round(g * 0.25);
+        dst[i + 2] = Math.round(b * 0.25);
+        dst[i + 3] = Math.round(fade * 255);
+        continue;
+      }
+
+      let nr = r;
+      let ng = g;
+      let nb = b;
+
+      // 2) Recolorear camiseta roja preservando pliegues y sombreado anime original
+      if (r > 138 && r - g > 58 && r - b > 58 && g < 122 && b < 112) {
+        const lum = Math.min(1.18, Math.max(0.42, (r * 0.65 + g * 0.25 + b * 0.1) / 192));
+        nr = Math.min(255, Math.round(jerseyRgb.r * lum));
+        ng = Math.min(255, Math.round(jerseyRgb.g * lum));
+        nb = Math.min(255, Math.round(jerseyRgb.b * lum));
+      }
+      // 3) Recolorear pantaloneta azul preservando pliegues y sombras
+      else if (b > 110 && b - r > 38 && b - g > 18 && r < 98) {
+        const lum = Math.min(1.2, Math.max(0.45, (b * 0.6 + g * 0.3 + r * 0.1) / 145));
+        nr = Math.min(255, Math.round(shortsRgb.r * lum));
+        ng = Math.min(255, Math.round(shortsRgb.g * lum));
+        nb = Math.min(255, Math.round(shortsRgb.b * lum));
+      }
+      // 4) ARQUERO: Camisa MANGA LARGA + GUANTES BLANCOS sobre los brazos/manos ilustrados!
+      else if (isKeeper) {
+        const isSkin = r > 185 && g > 125 && g < 218 && b > 85 && b < 178 && r - b > 40 && r > g;
+        const relX = (px % cellW) / cellW;
+        // Zona de antebrazos y manos (debajo del mentón, arriba de las rodillas)
+        const inArmBand =
+          (row === 0 && relY >= 0.49 && relY <= 0.72) ||
+          (row === 1 && relY >= 0.52 && relY <= 0.74);
+
+        if (isSkin && inArmBand) {
+          // Las puntas exteriores de los brazos son las manos -> ¡GUANTES BLANCOS DE ARQUERO!
+          const isHandTip = relX < 0.36 || relX > 0.64;
+          const lum = Math.min(1.12, Math.max(0.72, (r * 0.5 + g * 0.35 + b * 0.15) / 215));
+          if (isHandTip) {
+            nr = Math.min(255, Math.round(248 * lum));
+            ng = Math.min(255, Math.round(250 * lum));
+            nb = Math.min(255, Math.round(255 * lum));
+          } else {
+            // Antebrazo -> ¡MANGA LARGA del color de la camiseta del arquero!
+            nr = Math.min(255, Math.round(jerseyRgb.r * lum));
+            ng = Math.min(255, Math.round(jerseyRgb.g * lum));
+            nb = Math.min(255, Math.round(jerseyRgb.b * lum));
+          }
+        }
+      }
+
+      dst[i] = nr;
+      dst[i + 1] = ng;
+      dst[i + 2] = nb;
+      dst[i + 3] = 255;
     }
-
-    if (r > 95 && b > 95 && g < 100 && magentaExcess > 46) {
-      const fade = Math.max(0, Math.min(1, (76 - magentaExcess) / 30));
-      dst[i] = Math.round(r * 0.25);
-      dst[i + 1] = Math.round(g * 0.25);
-      dst[i + 2] = Math.round(b * 0.25);
-      dst[i + 3] = Math.round(fade * 255);
-      continue;
-    }
-
-    let nr = r;
-    let ng = g;
-    let nb = b;
-
-    // 2) Recolorear camiseta roja preservando pliegues y sombreado anime original
-    if (r > 138 && r - g > 58 && r - b > 58 && g < 122 && b < 112) {
-      const lum = Math.min(1.18, Math.max(0.42, (r * 0.65 + g * 0.25 + b * 0.1) / 192));
-      nr = Math.min(255, Math.round(jerseyRgb.r * lum));
-      ng = Math.min(255, Math.round(jerseyRgb.g * lum));
-      nb = Math.min(255, Math.round(jerseyRgb.b * lum));
-    }
-    // 3) Recolorear pantaloneta azul preservando pliegues y sombras
-    else if (b > 110 && b - r > 38 && b - g > 18 && r < 98) {
-      const lum = Math.min(1.2, Math.max(0.45, (b * 0.6 + g * 0.3 + r * 0.1) / 145));
-      nr = Math.min(255, Math.round(shortsRgb.r * lum));
-      ng = Math.min(255, Math.round(shortsRgb.g * lum));
-      nb = Math.min(255, Math.round(shortsRgb.b * lum));
-    }
-
-    dst[i] = nr;
-    dst[i + 1] = ng;
-    dst[i + 2] = nb;
-    dst[i + 3] = 255;
   }
 
   ctx.putImageData(out, 0, 0);
+
+  // 5) Sintetizar un cuadro REAL de PIERNA OPUESTA en Row 1 Col 3 (Run 2):
+  // Mantiene la cabeza y torso mirando a la derecha, y espeja SOLO la zona de piernas alrededor de la cadera
+  // para que al correr alterne claramente PIE IZQUIERDO ADELANTE <-> PIE DERECHO ADELANTE!
+  const run1X = Math.floor(cellW);
+  const run2X = Math.floor(cellW * 2);
+  const splitY = Math.floor(cellH * 0.63);
+  const legsH = Math.floor(cellH) - splitY;
+
+  // Limpiar zona de piernas de Col 3 y dibujar las piernas espejadas de Col 2 (zancada contraria!)
+  ctx.clearRect(run2X, splitY, Math.floor(cellW), legsH);
+  ctx.save();
+  ctx.translate(run2X + cellW * 0.96, splitY);
+  ctx.scale(-1, 1);
+  ctx.drawImage(canvas, run1X, splitY, cellW, legsH, 0, 0, cellW, legsH);
+  ctx.restore();
+
   sheetCache.set(key, canvas);
   return canvas;
 }
@@ -129,7 +184,7 @@ function getRecoloredSheet(jerseyHex: string, shortsHex: string): HTMLCanvasElem
  * Dibuja al jugador con su CUERPO COMPLETO ILUSTRADO Chibi-Anime 2D HD (recoloreo automático por equipo).
  */
 export function drawChibiSprite(ctx: CanvasRenderingContext2D, p: RenderablePlayer): boolean {
-  const sheet = getRecoloredSheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor);
+  const sheet = getRecoloredSheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, p.isKeeper);
   if (!sheet) return false;
 
   const cellW = sheet.width / 3;
