@@ -1890,7 +1890,19 @@ export class GameEngine {
       return;
     }
 
-    // Predicción de trayectoria: si el balón viene hacia su arco, anticipa la Y exacta donde llegará!
+    // Predicción de trayectoria: en tiros ondulantes (Corazón, Dragón, Unicornio, Pulpo, etc.) sigue SIEMPRE la Y real del balón
+    // para que nunca salte hacia arriba dejando el arco vacío!
+    const isWavingSuper =
+      this.ball.superType === 'heart' ||
+      this.ball.superType === 'dragon' ||
+      this.ball.superType === 'unicorn' ||
+      this.ball.superType === 'octopus' ||
+      this.ball.superType === 'bees' ||
+      this.ball.superType === 'phoenix' ||
+      this.ball.superType === 'tornado' ||
+      this.ball.superType === 'portal' ||
+      this.ball.superType === 'disco';
+
     let predictedY = this.ball.y;
     const comingTowardsGoal =
       (attackDir === 1 && this.ball.vx < -25) ||
@@ -1901,7 +1913,7 @@ export class GameEngine {
 
     if (comingTowardsGoal && this.ball.ownerId == null) {
       timeToGoal = distXToGoal / Math.max(40, Math.abs(this.ball.vx));
-      if (timeToGoal < 1.8) {
+      if (!isWavingSuper && timeToGoal < 0.85) {
         predictedY = this.ball.y + this.ball.vy * timeToGoal;
       }
     }
@@ -1912,13 +1924,59 @@ export class GameEngine {
       this.ball.y >= GAME_CONFIG.GOAL_TOP - 28 &&
       this.ball.y <= GAME_CONFIG.GOAL_BOTTOM + 28;
 
+    // ¡SI UN RIVAL ENTRA AL ÁREA DEL PORTERO CON EL BALÓN -> EL ARQUERO SALE A POR ÉL, LE QUITA EL BALÓN Y LO MANDA A VOLAR!
+    const ballOwner = this.getBallOwner();
+    if (
+      ballOwner &&
+      ballOwner.teamIndex !== gk.teamIndex &&
+      !ballOwner.isKeeper &&
+      Math.abs(ballOwner.x - defendGoalX) <= 70 &&
+      ballOwner.y >= GAME_CONFIG.GOAL_TOP - 24 &&
+      ballOwner.y <= GAME_CONFIG.GOAL_BOTTOM + 24
+    ) {
+      const rushX = clamp(
+        ballOwner.x,
+        Math.min(defendGoalX + attackDir * 8, defendGoalX + attackDir * 68),
+        Math.max(defendGoalX + attackDir * 8, defendGoalX + attackDir * 68)
+      );
+      const rushY = clamp(ballOwner.y, GAME_CONFIG.GOAL_TOP - 22, GAME_CONFIG.GOAL_BOTTOM + 22);
+      this.steerTowards(gk, rushX, rushY, gk.speed * 1.48);
+      gk.facing = attackDir;
+
+      // Al alcanzarlo dentro del área: ¡le quita el balón y manda a volar a los rivales cercanos (el arquero es intocable)!
+      if (Math.hypot(ballOwner.x - gk.x, ballOwner.y - gk.y) < 20) {
+        this.giveBallTo(gk);
+        gk.aiThinkTimer = 1.65;
+        gk.flashTimer = 0.4;
+        this.shakeTimer = Math.max(this.shakeTimer, 0.18);
+        for (const opp of this.players) {
+          if (opp.teamIndex === gk.teamIndex || opp.isKeeper || opp.koTimer > 0) continue;
+          if (Math.hypot(opp.x - gk.x, opp.y - gk.y) < 28) {
+            opp.vz = 165;
+            this.damagePlayer(opp, 34, attackDir * 155, (opp.y - gk.y) * 3.5, gk.teamIndex);
+          }
+        }
+        this.spawnImpact(gk.x + attackDir * 6, gk.y, 10, '#38bdf8', '#fde047', 1.25, '¡MI ÁREA!', 0.05);
+        audio.tackle();
+      }
+      return;
+    }
+
     const targetY = clamp(
       predictedY,
       GAME_CONFIG.GOAL_TOP + 6,
       GAME_CONFIG.GOAL_BOTTOM - 6
     );
 
-    // ¡ESTIRADA ACROBÁTICA DE PALO A PALO + REACCIÓN RÁPIDA A TIROS!
+    // En tiros ondulantes (Corazón, Dragón, etc.), el arquero persigue directamente la Y del balón a máxima velocidad sin saltar antes de tiempo!
+    if (isWavingSuper && comingTowardsGoal && this.ball.ownerId == null) {
+      const trackY = clamp(this.ball.y, GAME_CONFIG.GOAL_TOP + 5, GAME_CONFIG.GOAL_BOTTOM - 5);
+      this.steerTowards(gk, goalLineX, trackY, gk.speed * 1.7);
+      gk.facing = attackDir;
+      return;
+    }
+
+    // ¡ESTIRADA ACROBÁTICA DE PALO A PALO + REACCIÓN RÁPIDA A TIROS RECTOS!
     const goalCenterY = (GAME_CONFIG.GOAL_TOP + GAME_CONFIG.GOAL_BOTTOM) / 2;
     const aimedAtCorner = Math.abs(predictedY - goalCenterY) >= 12;
     const isIncomingShot =
@@ -1931,7 +1989,14 @@ export class GameEngine {
       predictedY <= GAME_CONFIG.GOAL_BOTTOM + 12;
 
     const lateralGap = targetY - gk.y;
-    if (isIncomingShot && aimedAtCorner && Math.abs(lateralGap) >= 13 && gk.z <= 2) {
+    if (
+      isIncomingShot &&
+      aimedAtCorner &&
+      timeToGoal < 0.55 &&
+      distXToGoal < 145 &&
+      Math.abs(lateralGap) >= 14 &&
+      gk.z <= 2
+    ) {
       const diveDirY = Math.sign(lateralGap);
       // Velocidad calibrada para cubrir desde la mitad del arco hasta el palo (o incluso de palo a palo!)
       const diveSpeed = clamp(
