@@ -3151,6 +3151,25 @@ export class GameEngine {
               const remainingPts = Math.max(1, this.ball.superHitsRemaining);
               const shotPowerHp = remainingPts * 30;
 
+              // Si el arquero tiene TODA su vida (3 rayas = 90 HP) y llega un Súper Tiro limpio (3 pts, nadie se metió)
+              // -> ¡Atajada heroica SIN mandarlo a volar, queda con 1 sola raya (30 HP)!
+              if (p.hp >= p.maxHp && remainingPts >= 3 && !isSecondMarkedHit) {
+                if (isMarkableShot) {
+                  this.keeperMeteorSaves[p.teamIndex] += 1;
+                  p.keeperMarked = true;
+                }
+                p.hp = 30;
+                p.flashTimer = 0.5;
+                this.shakeTimer = Math.max(this.shakeTimer, 0.24);
+                this.ball.superType = null;
+                this.ball.trail = [];
+                this.giveBallTo(p);
+                p.aiThinkTimer = 1.65;
+                this.spawnImpact(p.x, p.y, p.z + 8, '#38bdf8', '#fde047', 1.3, '¡ATAJADÓN!', 0.06);
+                audio.pass();
+                break;
+              }
+
               // Si el Súper Tiro trae MÁS poder que la vida actual del arquero (ej: arquero con 2 rayas vs tiro de 3 pts)
               // O es 2do golpe marcado de Meteorito/Portal -> ¡LO LEVANTA CON ARQUERO Y TODO PARA GOL!
               if (p.hp < shotPowerHp || isSecondMarkedHit) {
@@ -3165,7 +3184,7 @@ export class GameEngine {
                 p.keeperMarked = true;
               }
 
-              // Si al arquero le SOBRA vida tras absorber los puntos restantes (ej: 2 defensas + arquero -> queda con 2 rayas!)
+              // Si al arquero le SOBRA vida tras absorber los puntos restantes (ej: 2 defensas + arquero -> queda con 2 rayas; 1 defensa -> queda con 1 raya!)
               if (p.hp > shotPowerHp) {
                 p.hp -= shotPowerHp;
                 p.flashTimer = 0.45;
@@ -3179,8 +3198,7 @@ export class GameEngine {
                 break;
               }
 
-              // Si la vida era EXACTAMENTE igual al poder del tiro (3 rayas vs tiro limpio de 3 pts):
-              // ¡Atajada heroica que lo deja KO sin rayas con rebote vivo!
+              // Si le quedaba exactamente la vida justa (ej: 1 raya vs 1 pt restante tras 2 defensas) -> rebote KO!
               p.vz = 155;
               this.damagePlayer(p, p.maxHp, this.ball.vx * 0.5, this.ball.vy * 0.5, this.ball.lastTouchTeam);
               this.ball.superType = null;
