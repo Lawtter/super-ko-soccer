@@ -22,16 +22,26 @@ export interface CupBracketMatch {
   winner?: number;
 }
 
-export interface CupProgress {
-  round: 0 | 1 | 2; // 0 = Cuartos, 1 = Semifinal, 2 = Final
-  userTeamIdx: number;
-  qf: CupBracketMatch[]; // 4 partidos (8 selecciones)
-  sf: CupBracketMatch[]; // 2 partidos (4 selecciones)
-  final: CupBracketMatch; // 1 partido (2 selecciones)
-  pitches: number[]; // índices en PITCHES (Cuartos, Semifinal, Final)
-}
+export const CUP_ROUND_NAMES = [
+  'GRUPO · FECHA 1',
+  'GRUPO · FECHA 2',
+  'GRUPO · FECHA 3',
+  'PLAYOFF (16)',
+  'OCTAVOS DE FINAL',
+  'CUARTOS DE FINAL',
+  'SEMIFINAL',
+  'GRAN FINAL',
+] as const;
 
-export const CUP_ROUND_NAMES = ['CUARTOS DE FINAL', 'SEMIFINAL', 'GRAN FINAL'] as const;
+export const CUP_FINAL_ROUND = 7;
+
+export interface CupProgress {
+  round: number; // 0..7 (8 partidos completos hasta levantar el trofeo!)
+  userTeamIdx: number;
+  matches: CupBracketMatch[]; // 8 enfrentamientos del camino al título
+  pitches: number[]; // 8 canchas rotativas
+  difficulties: ('easy' | 'normal' | 'hard' | 'legend')[];
+}
 
 let titleHeroImg: HTMLImageElement | null = null;
 let titleHeroReady = false;
@@ -242,7 +252,7 @@ export function drawSelectScreen(
   ctx.fillStyle = '#cbd5e1';
   ctx.font = '7px monospace';
   ctx.fillText(
-    sel.mode === 'cup' ? '3 rondas · premio +250 monedas' : pitch.desc.slice(0, 32),
+    sel.mode === 'cup' ? '8 partidos · 16 selecciones · +10 💎' : pitch.desc.slice(0, 32),
     25,
     rowY + 38
   );
@@ -323,21 +333,23 @@ function drawCupInfoCard(
   ctx.textAlign = 'center';
   ctx.fillStyle = '#fde047';
   ctx.font = 'bold 9.5px monospace';
-  ctx.fillText('🏆 COPA MUNDIAL (8 EQUIPOS)', x + w / 2, y + 18);
+  ctx.fillText('🏆 COPA MUNDIAL (8 PARTIDOS)', x + w / 2, y + 16);
 
   ctx.textAlign = 'left';
   ctx.fillStyle = '#e2e8f0';
-  ctx.font = 'bold 8px monospace';
-  ctx.fillText('• CUARTOS (8→4) · 🟡 Normal', x + 10, y + 38);
-  ctx.fillText('• SEMIFINAL (4→2) · 🔴 Difícil', x + 10, y + 54);
-  ctx.fillText('• GRAN FINAL (2→1) · 💀 Leyenda', x + 10, y + 70);
+  ctx.font = 'bold 7.4px monospace';
+  ctx.fillText('• P1–P3: GRUPOS (🟢 Fácil / 🟡 Normal)', x + 8, y + 32);
+  ctx.fillText('• P4: PLAYOFF · P5–P6: OCTAVOS/CUARTOS', x + 8, y + 46);
+  ctx.fillText('• P7: SEMIFINAL · P8: GRAN FINAL 💀', x + 8, y + 60);
+  ctx.fillStyle = '#94a3b8';
+  ctx.fillText('16 selecciones · 8 rivales distintos', x + 8, y + 74);
 
   ctx.fillStyle = '#1e293b';
-  ctx.fillRect(x + 10, y + 82, w - 20, 22);
+  ctx.fillRect(x + 10, y + 83, w - 20, 21);
   ctx.textAlign = 'center';
   ctx.fillStyle = '#38bdf8';
   ctx.font = 'bold 8.5px monospace';
-  ctx.fillText('PREMIO CAMPEÓN: +5 💎', x + w / 2, y + 96);
+  ctx.fillText('PREMIO CAMPEÓN: +10 💎', x + w / 2, y + 97);
 }
 
 function drawTeamCard(
@@ -568,7 +580,7 @@ export function drawOverlayModal(
 
   if (engine.phase === 'fulltime') {
     const won = engine.score[0] > engine.score[1];
-    const cupChampion = Boolean(cup && won && cup.round === 2);
+    const cupChampion = Boolean(cup && won && cup.round === CUP_FINAL_ROUND);
     const introDur = cupChampion ? 3.2 : won ? 1.5 : 1.1;
     const teamColors = [
       engine.teams[0].flagColors[0],
@@ -711,7 +723,7 @@ export function drawOverlayModal(
       ctx.fillStyle = won ? '#4ade80' : '#f87171';
       ctx.font = 'bold 18px monospace';
       const title =
-        cup && won && cup.round < 2
+        cup && won && cup.round < CUP_FINAL_ROUND
           ? `🏆 ¡A ${CUP_ROUND_NAMES[cup.round + 1]}!`
           : won
             ? '🎉 ¡VICTORIA! 🎉'
@@ -826,7 +838,7 @@ export function drawOverlayModal(
 
   if (engine.phase === 'fulltime') {
     const won = engine.score[0] > engine.score[1];
-    const cupChampion = Boolean(cup && won && cup.round === 2);
+    const cupChampion = Boolean(cup && won && cup.round === CUP_FINAL_ROUND);
 
     ctx.fillStyle = cupChampion ? '#fde047' : won ? '#4ade80' : '#f87171';
     ctx.font = 'bold 15px monospace';
@@ -877,8 +889,8 @@ export function drawOverlayModal(
     ctx.fillStyle = '#22c55e';
     ctx.font = 'bold 10px monospace';
     ctx.fillText(
-      cup && won && cup.round < 2
-        ? 'ENTER / A — SIGUIENTE RONDA'
+      cup && won && cup.round < CUP_FINAL_ROUND
+        ? `ENTER / A — PARTIDO ${cup.round + 2} DE 8`
         : 'ENTER / A — JUGAR OTRA VEZ',
       W / 2,
       y + 134
@@ -890,8 +902,8 @@ export function drawOverlayModal(
 }
 
 /**
- * Pantalla visual de llaves eliminatorias de la Copa Mundial (8 selecciones -> 4 -> 2 -> Campeón).
- * Muestra los equipos eliminados tachados y los que avanzan en cada fase!
+ * Pantalla visual del Camino de 8 Partidos al Trofeo de la Copa Mundial (16 selecciones).
+ * 2 filas × 4 partidos (Grupos 1-3 -> Playoff -> Octavos -> Cuartos -> Semifinal -> Gran Final 🏆).
  */
 export function drawCupBracketScreen(
   ctx: CanvasRenderingContext2D,
@@ -906,173 +918,147 @@ export function drawCupBracketScreen(
 
   // Encabezado Copa Mundial
   ctx.fillStyle = '#111c33';
-  ctx.fillRect(0, 0, W, 28);
+  ctx.fillRect(0, 0, W, 26);
   ctx.fillStyle = '#fde047';
-  ctx.fillRect(0, 27, W, 1.5);
+  ctx.fillRect(0, 25, W, 1.5);
   ctx.textAlign = 'center';
   ctx.fillStyle = '#fde047';
-  ctx.font = 'bold 12px monospace';
-  ctx.fillText(`🏆 COPA MUNDIAL — ${CUP_ROUND_NAMES[cup.round]}`, W / 2, 18);
+  ctx.font = 'bold 11px monospace';
+  ctx.fillText(
+    `🏆 COPA MUNDIAL — PARTIDO ${cup.round + 1}/8: ${CUP_ROUND_NAMES[cup.round]}`,
+    W / 2,
+    17
+  );
 
-  // Títulos de columnas
-  ctx.font = 'bold 7.5px monospace';
-  ctx.fillStyle = cup.round === 0 ? '#fde047' : '#64748b';
-  ctx.fillText('CUARTOS (8)', 64, 40);
-  ctx.fillStyle = cup.round === 1 ? '#fde047' : '#64748b';
-  ctx.fillText('SEMIFINAL (4)', 198, 40);
-  ctx.fillStyle = cup.round === 2 ? '#fde047' : '#64748b';
-  ctx.fillText('GRAN FINAL (2)', 334, 40);
+  const shortTitles = [
+    'P1 · GRUPO 1',
+    'P2 · GRUPO 2',
+    'P3 · GRUPO 3',
+    'P4 · PLAYOFF',
+    'P5 · OCTAVOS',
+    'P6 · CUARTOS',
+    'P7 · SEMIFINAL',
+    'P8 · 🏆 FINAL',
+  ];
 
-  const drawMatchBox = (
-    m: CupBracketMatch,
-    x: number,
-    y: number,
-    w: number,
-    isUserCurrent: boolean
-  ): void => {
-    const rowH = 14;
-    const h = rowH * 2 + 2;
-    ctx.fillStyle = '#111827';
-    ctx.fillRect(x, y, w, h);
-    ctx.strokeStyle = isUserCurrent
+  const cardW = 94;
+  const cardH = 62;
+  const gapX = 9;
+  const startX = Math.round((W - (cardW * 4 + gapX * 3)) / 2);
+  const rowYs = [36, 114];
+
+  for (let i = 0; i < 8; i++) {
+    const row = i < 4 ? 0 : 1;
+    const col = i % 4;
+    const x = startX + col * (cardW + gapX);
+    const y = rowYs[row];
+    const m = cup.matches[i];
+    const isCurrent = i === cup.round;
+    const isDone = i < cup.round && m.winner !== undefined;
+    const isLocked = i > cup.round;
+
+    // Flecha conectora al siguiente partido
+    if (col < 3) {
+      ctx.strokeStyle = isDone ? '#4ade80' : '#334155';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(x + cardW + 1, y + cardH / 2);
+      ctx.lineTo(x + cardW + gapX - 1, y + cardH / 2);
+      ctx.stroke();
+    }
+
+    // Caja de partido
+    ctx.fillStyle = isCurrent ? '#172554' : isDone ? '#0f1f1a' : '#111827';
+    ctx.fillRect(x, y, cardW, cardH);
+    ctx.strokeStyle = isCurrent
       ? Math.floor(time * 6) % 2 === 0
         ? '#fde047'
         : '#38bdf8'
-      : m.winner !== undefined
-        ? '#334155'
-        : '#1e293b';
-    ctx.lineWidth = isUserCurrent ? 1.8 : 1;
-    ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+      : isDone
+        ? '#22c55e'
+        : '#334155';
+    ctx.lineWidth = isCurrent ? 2 : 1.1;
+    ctx.strokeRect(x + 0.5, y + 0.5, cardW - 1, cardH - 1);
 
-    const drawRow = (teamIdx: number, score: number | undefined, ry: number): void => {
-      if (teamIdx < 0) {
-        ctx.textAlign = 'left';
-        ctx.fillStyle = '#475569';
-        ctx.font = 'bold 7.5px monospace';
-        ctx.fillText('Por definir...', x + 6, ry + 10);
-        return;
-      }
+    // Título de ronda
+    ctx.fillStyle = isCurrent ? '#fde047' : isDone ? '#4ade80' : '#64748b';
+    ctx.fillRect(x + 1, y + 1, cardW - 2, 13);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = isCurrent || isDone ? '#090d16' : '#e2e8f0';
+    ctx.font = 'bold 7px monospace';
+    ctx.fillText(shortTitles[i], x + cardW / 2, y + 10);
+
+    // Filas de los 2 equipos
+    const drawMiniTeamRow = (teamIdx: number, score: number | undefined, ry: number, isUser: boolean): void => {
       const t = TEAMS[teamIdx];
-      const isUser = teamIdx === cup.userTeamIdx;
-      const isEliminated = m.winner !== undefined && m.winner !== teamIdx;
-      const isWinner = m.winner !== undefined && m.winner === teamIdx;
-
-      if (isUser) {
-        ctx.fillStyle = 'rgba(250, 204, 21, 0.14)';
-        ctx.fillRect(x + 1, ry + 1, w - 2, rowH - 1);
-      }
-
-      drawMiniFlag(ctx, x + 4, ry + 3, t.flagColors);
+      if (!t) return;
+      drawMiniFlag(ctx, x + 5, ry + 3, t.flagColors);
       ctx.textAlign = 'left';
-      ctx.font = 'bold 7.5px monospace';
-      ctx.fillStyle = isEliminated
-        ? '#64748b'
-        : isUser
-          ? '#fde047'
-          : isWinner
-            ? '#4ade80'
-            : '#e2e8f0';
-      ctx.fillText(t.code, x + 21, ry + 10);
-
-      // Tachado rojo si quedó eliminado!
-      if (isEliminated) {
-        ctx.strokeStyle = '#ef4444';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(x + 20, ry + 7.5);
-        ctx.lineTo(x + 48, ry + 7.5);
-        ctx.stroke();
-      }
+      ctx.font = 'bold 8px monospace';
+      ctx.fillStyle = isLocked && !isUser ? '#64748b' : isUser ? '#fde047' : '#f1f5f9';
+      ctx.fillText(t.code, x + 22, ry + 11);
 
       if (score !== undefined) {
         ctx.textAlign = 'right';
-        ctx.fillStyle = isWinner ? '#4ade80' : '#ef4444';
-        ctx.fillText(isEliminated ? `${score} ✕` : `${score}`, x + w - 5, ry + 10);
-      } else if (isUser && isUserCurrent) {
+        ctx.fillStyle = isUser ? '#4ade80' : '#f87171';
+        ctx.fillText(String(score), x + cardW - 6, ry + 11);
+      } else if (isCurrent && isUser) {
         ctx.textAlign = 'right';
         ctx.fillStyle = '#38bdf8';
-        ctx.fillText('TÚ', x + w - 5, ry + 10);
+        ctx.fillText('TÚ', x + cardW - 5, ry + 11);
       }
     };
 
-    drawRow(m.teamA, m.scoreA, y);
+    drawMiniTeamRow(m.teamA, m.scoreA, y + 17, m.teamA === cup.userTeamIdx);
     ctx.fillStyle = '#1e293b';
-    ctx.fillRect(x + 2, y + rowH, w - 4, 1);
-    drawRow(m.teamB, m.scoreB, y + rowH + 1);
-  };
+    ctx.fillRect(x + 4, y + 32, cardW - 8, 1);
+    drawMiniTeamRow(m.teamB, m.scoreB, y + 34, m.teamB === cup.userTeamIdx);
 
-  // Posiciones verticales de las llaves
-  const qfYs = [48, 84, 122, 158];
-  const sfYs = [66, 140];
-  const finalY = 103;
-  const boxW = 106;
-
-  // Líneas conectoras Cuartos -> Semis -> Final
-  ctx.strokeStyle = '#334155';
-  ctx.lineWidth = 1.2;
-  ctx.beginPath();
-  // QF 0 & 1 -> SF 0
-  ctx.moveTo(11 + boxW, qfYs[0] + 15);
-  ctx.lineTo(131, qfYs[0] + 15);
-  ctx.lineTo(131, qfYs[1] + 15);
-  ctx.lineTo(11 + boxW, qfYs[1] + 15);
-  ctx.moveTo(131, sfYs[0] + 15);
-  ctx.lineTo(145, sfYs[0] + 15);
-  // QF 2 & 3 -> SF 1
-  ctx.moveTo(11 + boxW, qfYs[2] + 15);
-  ctx.lineTo(131, qfYs[2] + 15);
-  ctx.lineTo(131, qfYs[3] + 15);
-  ctx.lineTo(11 + boxW, qfYs[3] + 15);
-  ctx.moveTo(131, sfYs[1] + 15);
-  ctx.lineTo(145, sfYs[1] + 15);
-  // SF 0 & 1 -> Final
-  ctx.moveTo(145 + boxW, sfYs[0] + 15);
-  ctx.lineTo(266, sfYs[0] + 15);
-  ctx.lineTo(266, sfYs[1] + 15);
-  ctx.lineTo(145 + boxW, sfYs[1] + 15);
-  ctx.moveTo(266, finalY + 15);
-  ctx.lineTo(281, finalY + 15);
-  ctx.stroke();
-
-  // Dibujar los 4 Cuartos
-  cup.qf.forEach((m, i) => {
-    drawMatchBox(m, 11, qfYs[i], boxW, cup.round === 0 && i === 0);
-  });
-
-  // Dibujar las 2 Semifinales
-  cup.sf.forEach((m, i) => {
-    drawMatchBox(m, 145, sfYs[i], boxW, cup.round === 1 && i === 0);
-  });
-
-  // Dibujar la Gran Final + Trofeo encima
-  drawGoldenTrophy(ctx, 334, 72, time);
-  drawMatchBox(cup.final, 281, finalY, boxW, cup.round === 2);
+    // Pie de cancha / estado
+    const pDef = PITCHES[cup.pitches[i]] ?? PITCHES[0];
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 6.5px monospace';
+    ctx.fillStyle = isDone ? '#4ade80' : isCurrent ? '#7dd3fc' : '#64748b';
+    ctx.fillText(
+      isDone ? '✓ GANADO' : `${pDef.emoji} ${pDef.name.slice(0, 11)}`,
+      x + cardW / 2,
+      y + 57
+    );
+  }
 
   // Barra inferior con info del próximo partido y botón Jugar
   const pitch = PITCHES[cup.pitches[cup.round]] ?? PITCHES[0];
-  const diffLabel = cup.round === 0 ? '🟡 NORMAL' : cup.round === 1 ? '🔴 DIFÍCIL' : '💀 LEYENDA';
-  const curMatch = cup.round === 0 ? cup.qf[0] : cup.round === 1 ? cup.sf[0] : cup.final;
+  const diffId = cup.difficulties[cup.round] ?? 'normal';
+  const diffLabel =
+    diffId === 'easy'
+      ? '🟢 FÁCIL'
+      : diffId === 'normal'
+        ? '🟡 NORMAL'
+        : diffId === 'hard'
+          ? '🔴 DIFÍCIL'
+          : '💀 LEYENDA';
+  const curMatch = cup.matches[cup.round];
   const oppIdx = curMatch.teamA === cup.userTeamIdx ? curMatch.teamB : curMatch.teamA;
   const oppName = oppIdx >= 0 ? TEAMS[oppIdx].name : 'RIVAL';
 
   ctx.fillStyle = '#0f172a';
-  ctx.fillRect(0, H - 40, W, 40);
+  ctx.fillRect(0, H - 38, W, 38);
   ctx.fillStyle = '#1e293b';
-  ctx.fillRect(0, H - 40, W, 1);
+  ctx.fillRect(0, H - 38, W, 1);
 
   ctx.textAlign = 'left';
   ctx.fillStyle = '#cbd5e1';
   ctx.font = 'bold 8px monospace';
-  ctx.fillText(`PRÓXIMO: vs ${oppName} · ${pitch.emoji} ${pitch.name} · ${diffLabel}`, 12, H - 24);
+  ctx.fillText(`SIGUIENTE: vs ${oppName} · ${pitch.emoji} ${pitch.name} · ${diffLabel}`, 12, H - 16);
 
   const pulse = Math.floor(time * 3) % 2 === 0;
   ctx.fillStyle = pulse ? '#16a34a' : '#22c55e';
-  ctx.fillRect(W - 146, H - 33, 134, 24);
+  ctx.fillRect(W - 144, H - 31, 132, 23);
   ctx.strokeStyle = '#fde047';
   ctx.lineWidth = 1.5;
-  ctx.strokeRect(W - 146, H - 33, 134, 24);
+  ctx.strokeRect(W - 144, H - 31, 132, 23);
   ctx.textAlign = 'center';
   ctx.fillStyle = '#ffffff';
   ctx.font = 'bold 9.5px monospace';
-  ctx.fillText('⚽ JUGAR (ENTER)', W - 79, H - 17);
+  ctx.fillText('⚽ JUGAR (ENTER)', W - 78, H - 16);
 }

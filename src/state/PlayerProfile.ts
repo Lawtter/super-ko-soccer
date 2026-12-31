@@ -258,7 +258,7 @@ class PlayerProfileStore {
       this.data.winStreak = 0;
     }
 
-    const cupDiamonds = wonCup ? 5 : 0;
+    const cupDiamonds = wonCup ? 10 : 0;
     const totalDiamonds = streakDiamonds + cupDiamonds;
 
     this.data.coins += totalCoins;
