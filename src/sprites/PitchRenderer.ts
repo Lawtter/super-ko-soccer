@@ -2252,10 +2252,19 @@ export function drawBall(
     ctx.globalAlpha = 1;
   }
 
-  // Sombra en el césped
-  const shadowSize = Math.max(4, Math.round(8 - bz * 0.05));
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
-  ctx.fillRect(bx - Math.floor(shadowSize / 2), by - 1, shadowSize, 3);
+  // Sombra ovalada suave 2D HD en el césped (se encoge al subir el balón!)
+  const ballShRx = Math.max(2.4, 5.2 - bz * 0.035);
+  const ballShRy = Math.max(1.1, 2.2 - bz * 0.014);
+  ctx.save();
+  const bShGrad = ctx.createRadialGradient(bx, by, 0.3, bx, by, ballShRx);
+  bShGrad.addColorStop(0, 'rgba(0, 0, 0, 0.44)');
+  bShGrad.addColorStop(0.7, 'rgba(0, 0, 0, 0.22)');
+  bShGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = bShGrad;
+  ctx.beginPath();
+  ctx.ellipse(bx, by, ballShRx, ballShRy, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
 
   const drawY = by - bz;
 

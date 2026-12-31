@@ -1918,27 +1918,26 @@ export class GameEngine {
       GAME_CONFIG.GOAL_BOTTOM - 6
     );
 
-    // ¡ESTIRADA ACROBÁTICA DE PALO A PALO!
-    // Solo se lanza volando si el remate va ESQUINADO hacia un palo (NO al centro!) y queda lejos de su posición actual.
+    // ¡ESTIRADA ACROBÁTICA DE PALO A PALO + REACCIÓN RÁPIDA A TIROS!
     const goalCenterY = (GAME_CONFIG.GOAL_TOP + GAME_CONFIG.GOAL_BOTTOM) / 2;
-    const aimedAtCorner = Math.abs(predictedY - goalCenterY) >= 14;
+    const aimedAtCorner = Math.abs(predictedY - goalCenterY) >= 12;
     const isIncomingShot =
       comingTowardsGoal &&
       this.ball.ownerId == null &&
-      (ballSpeed > 110 || Boolean(this.ball.superType)) &&
-      timeToGoal < 0.78 &&
-      distXToGoal < 210 &&
-      predictedY >= GAME_CONFIG.GOAL_TOP - 10 &&
-      predictedY <= GAME_CONFIG.GOAL_BOTTOM + 10;
+      (ballSpeed > 82 || Boolean(this.ball.superType)) &&
+      timeToGoal < 0.95 &&
+      distXToGoal < 245 &&
+      predictedY >= GAME_CONFIG.GOAL_TOP - 12 &&
+      predictedY <= GAME_CONFIG.GOAL_BOTTOM + 12;
 
     const lateralGap = targetY - gk.y;
-    if (isIncomingShot && aimedAtCorner && Math.abs(lateralGap) >= 16 && gk.z <= 2) {
+    if (isIncomingShot && aimedAtCorner && Math.abs(lateralGap) >= 13 && gk.z <= 2) {
       const diveDirY = Math.sign(lateralGap);
       // Velocidad calibrada para cubrir desde la mitad del arco hasta el palo (o incluso de palo a palo!)
       const diveSpeed = clamp(
-        Math.abs(lateralGap) / Math.max(0.22, Math.min(0.42, timeToGoal)),
-        145,
-        235
+        Math.abs(lateralGap) / Math.max(0.2, Math.min(0.4, timeToGoal)),
+        165,
+        245
       );
       gk.state = 'dive';
       gk.stateTimer = 0.56;
@@ -1947,6 +1946,14 @@ export class GameEngine {
       gk.vz = 92;
       gk.facing = attackDir;
       audio.jump();
+      return;
+    }
+
+    // Si viene un remate hacia el centro/cerca, el arquero sale a achicar rápido el ángulo en vez de quedarse parado esperando!
+    if (isIncomingShot) {
+      const cutAngleX = goalLineX + attackDir * 10;
+      this.steerTowards(gk, cutAngleX, targetY, gk.speed * 1.48);
+      gk.facing = attackDir;
       return;
     }
 
