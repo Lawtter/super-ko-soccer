@@ -282,8 +282,14 @@ export function drawChibiSprite(ctx: CanvasRenderingContext2D, p: RenderablePlay
     row = 0;
     if (p.state === 'celebrate') {
       offsetY = -Math.abs(Math.sin(p.animTime * 11)) * 4;
-    } else if (p.state === 'hurt' || p.state === 'grabbed') {
-      rot = Math.sin(p.animTime * 42) * 0.14;
+    } else if (p.state === 'hurt' || p.state === 'recover' || p.state === 'grabbed') {
+      // ¡DESHABILITADO CON UNA RODILLA AL SUELO! (agachado recuperando aire con gotitas de sudor)
+      col = 1;
+      row = 1; // pose baja con rodilla doblada al piso
+      scaleX = 0.92;
+      scaleY = 0.86 + Math.sin(p.animTime * 10) * 0.03;
+      rot = 0.26; // inclinado hacia adelante con rodilla apoyada
+      offsetY = 5.5;
     } else {
       const br = Math.sin(p.animTime * 5) * 0.02;
       scaleY = 1 + br;

@@ -167,6 +167,8 @@ export class GameEngine {
   private keeperCutInTriggered = false;
   // Contador de cuántas veces cada arquero ha tapado el Tiro Meteorito desde el último gol (la 2da vez lo levanta y entra!)
   private keeperMeteorSaves: [number, number] = [0, 0];
+  // Regeneración pasiva del arquero si no le meten gol ni Súper Tiro (recupera 1 raya cada 18s!)
+  private keeperRegenTimer: [number, number] = [0, 0];
   private lastCountdownSec = 11;
 
   constructor(
@@ -1574,23 +1576,30 @@ export class GameEngine {
     });
 
     const keeperDownByTeam: [boolean, boolean] = [false, false];
-    const keeperMarkedByTeam: [boolean, boolean] = [false, false];
+    const keeperWeakOrMarked: [boolean, boolean] = [false, false];
     for (const k of this.players) {
       if (k.isKeeper && this.isIncapacitated(k)) {
         keeperDownByTeam[k.teamIndex] = true;
       }
-      if (k.isKeeper && k.keeperMarked) {
-        keeperMarkedByTeam[k.teamIndex] = true;
+      if (k.isKeeper && (k.keeperMarked || k.hp < k.maxHp)) {
+        keeperWeakOrMarked[k.teamIndex] = true;
       }
     }
 
-    // Si el arquero está MARCADO (morado) y viene un Meteorito rival, los 3 jugadores de campo más cercanos al área corren en formación cerrada al punto de caída!
+    // ¡Si el arquero NO tiene toda la vida (ej. 1 o 2 rayas) o está marcado y viene un Súper Tiro rival,
+    // los 3 jugadores de campo más cercanos corren a la trayectoria para absorber puntos y salvar al arquero!
     const meteorShieldOrder = new Map<number, number>();
-    if (this.ball.superType === 'meteor') {
+    if (this.ball.superType) {
       const defTeam: 0 | 1 = this.ball.lastTouchTeam === 0 ? 1 : 0;
-      if (keeperMarkedByTeam[defTeam]) {
-        const tx = this.ball.meteorTargetX ?? this.getDefendGoalX(defTeam);
-        const ty = this.ball.meteorTargetY ?? (GAME_CONFIG.GOAL_TOP + GAME_CONFIG.GOAL_BOTTOM) / 2;
+      if (keeperWeakOrMarked[defTeam]) {
+        const tx =
+          this.ball.superType === 'meteor'
+            ? (this.ball.meteorTargetX ?? this.getDefendGoalX(defTeam))
+            : this.getDefendGoalX(defTeam) + this.getAttackDir(defTeam) * 54;
+        const ty =
+          this.ball.superType === 'meteor'
+            ? (this.ball.meteorTargetY ?? (GAME_CONFIG.GOAL_TOP + GAME_CONFIG.GOAL_BOTTOM) / 2)
+            : clamp(this.ball.y, GAME_CONFIG.GOAL_TOP + 6, GAME_CONFIG.GOAL_BOTTOM - 6);
         const candidates = this.players
           .filter(
             (pl) =>
@@ -1722,16 +1731,22 @@ export class GameEngine {
       // ¡Defensa heroica contra TIRO METEORITO!
       // 1) Si el arquero está MARCADO (morado), los 3 jugadores de campo más cercanos al arco corren en fila al punto exacto de caída para frenarlo entre 3!
       // 2) Otros rivales que estén pegados mientras sube saltan a intentar frenarlo arriba.
-      if (this.ball.superType === 'meteor' && this.ball.lastTouchTeam !== p.teamIndex) {
+      if (this.ball.superType && this.ball.lastTouchTeam !== p.teamIndex) {
         const shieldRank = meteorShieldOrder.get(p.id);
         if (shieldRank !== undefined) {
-          const tx = this.ball.meteorTargetX ?? ownGoalX + attackDir * 14;
-          const ty = this.ball.meteorTargetY ?? (GAME_CONFIG.GOAL_TOP + GAME_CONFIG.GOAL_BOTTOM) / 2;
-          // Los 3 se alinean exactamente sobre la línea de caída (y = ty) frente al arquero marcado!
-          const offsetX = attackDir * (2 + shieldRank * 7);
+          const isMet = this.ball.superType === 'meteor';
+          const tx = isMet
+            ? (this.ball.meteorTargetX ?? ownGoalX + attackDir * 14)
+            : ownGoalX + attackDir * (26 + shieldRank * 14);
+          const ty = isMet
+            ? (this.ball.meteorTargetY ?? (GAME_CONFIG.GOAL_TOP + GAME_CONFIG.GOAL_BOTTOM) / 2)
+            : clamp(this.ball.y, GAME_CONFIG.GOAL_TOP + 6, GAME_CONFIG.GOAL_BOTTOM - 6);
+          const offsetX = isMet ? attackDir * (2 + shieldRank * 7) : 0;
           this.steerTowards(p, tx + offsetX, ty, p.speed * 1.45);
           continue;
         }
+      }
+      if (this.ball.superType === 'meteor' && this.ball.lastTouchTeam !== p.teamIndex) {
         const distToMeteor = Math.hypot(p.x - this.ball.x, p.y - this.ball.y);
         if (!this.ball.meteorDiveStarted && distToMeteor < 72) {
           this.steerTowards(p, this.ball.x, this.ball.y, p.speed * 1.2);
@@ -2109,6 +2124,18 @@ export class GameEngine {
       if (p.stealCooldown > 0) p.stealCooldown = Math.max(0, p.stealCooldown - dt);
       if (p.rockCooldown > 0) p.rockCooldown = Math.max(0, p.rockCooldown - dt);
       if (p.tornadoCooldown > 0) p.tornadoCooldown = Math.max(0, p.tornadoCooldown - dt);
+
+      // Regeneración pasiva de resistencia del arquero: recupera 1 raya (+30 HP) cada 18s si no recibe Súper Tiro!
+      if (p.isKeeper && p.koTimer <= 0 && p.hp > 0 && p.hp < p.maxHp) {
+        this.keeperRegenTimer[p.teamIndex] += dt;
+        if (this.keeperRegenTimer[p.teamIndex] >= 18) {
+          this.keeperRegenTimer[p.teamIndex] = 0;
+          p.hp = Math.min(p.maxHp, p.hp + 30);
+          p.flashTimer = 0.25;
+        }
+      } else if (p.isKeeper && p.hp >= p.maxHp) {
+        this.keeperRegenTimer[p.teamIndex] = 0;
+      }
       if (p.comboTimer > 0) p.comboTimer = Math.max(0, p.comboTimer - dt);
 
       // Congelado por Tiro Congelador -> quieto en cubo de hielo!
@@ -3104,33 +3131,56 @@ export class GameEngine {
                   ? 24
                   : 16;
         if (dist < reach && Math.abs(this.ball.z - p.z) < zReach) {
-          // --- LÓGICA ESPECIAL DEL ARQUERO (Buen tapador con 3 rayas de resistencia) ---
+          // --- LÓGICA ESPECIAL DEL ARQUERO (Sistema de 3 puntos por Súper Tiro; tiros normales NO le quitan vida!) ---
           if (p.isKeeper && p.teamIndex !== this.ball.lastTouchTeam) {
             if (this.ball.superType) {
               const isMarkableShot =
                 this.ball.superType === 'meteor' || this.ball.superType === 'portal';
               const isSecondMarkedHit =
                 isMarkableShot && (this.keeperMeteorSaves[p.teamIndex] >= 1 || Boolean(p.keeperMarked));
-              // ¡Si es TIRO T-REX: el T-Rex muerde/se come al arquero y lo escupe inhabilitado (KO)!
+              this.keeperRegenTimer[p.teamIndex] = 0;
+
               if (this.ball.superType === 'trex') {
                 this.spawnImpact(p.x, p.y, p.z, '#22c55e', '#fde047', 1.5, '¡ÑAM!', 0.1);
               } else if (this.ball.superType === 'ufo') {
-                // ¡Si es TIRO OVNI (Trípode): levanta al arquero abducido por el rayo verde!
                 p.vz = 240;
                 this.spawnImpact(p.x, p.y, p.z, '#4ade80', '#ffffff', 1.45, '¡ABDUCIDO!', 0.09);
               }
-              // ¡Si al arquero solo le queda 1 raya (<= 30 HP) O ya tiene la marca de Meteorito/Portal -> LO LEVANTA CON ARQUERO Y TODO PARA GOL!
-              if (p.hp <= 30 || isSecondMarkedHit) {
+
+              // Cada punto restante del Súper Tiro (3 - defensas que lo golpearon) equivale a 1 raya (30 HP) del arquero!
+              const remainingPts = Math.max(1, this.ball.superHitsRemaining);
+              const shotPowerHp = remainingPts * 30;
+
+              // Si el Súper Tiro trae MÁS poder que la vida actual del arquero (ej: arquero con 2 rayas vs tiro de 3 pts)
+              // O es 2do golpe marcado de Meteorito/Portal -> ¡LO LEVANTA CON ARQUERO Y TODO PARA GOL!
+              if (p.hp < shotPowerHp || isSecondMarkedHit) {
                 p.vz = 215;
                 this.damagePlayer(p, p.maxHp, this.ball.vx, this.ball.vy, this.ball.lastTouchTeam);
                 continue; // el balón NO se frena -> gol!
               }
-              // Si fue el 1er Meteorito o Portal desde el último gol/tiempo, queda CON LA MANCHA/MARCA (el próximo entra!)
+
+              // Si fue el 1er Meteorito o Portal desde el último gol/tiempo, queda marcado
               if (isMarkableShot) {
                 this.keeperMeteorSaves[p.teamIndex] += 1;
                 p.keeperMarked = true;
               }
-              // Con 2 o 3 rayas: ataja heroicamente, pero queda AGOTADO (0 rayas / KO) volando y deja rebote vivo!
+
+              // Si al arquero le SOBRA vida tras absorber los puntos restantes (ej: 2 defensas + arquero -> queda con 2 rayas!)
+              if (p.hp > shotPowerHp) {
+                p.hp -= shotPowerHp;
+                p.flashTimer = 0.45;
+                this.shakeTimer = Math.max(this.shakeTimer, 0.2);
+                this.ball.superType = null;
+                this.ball.trail = [];
+                this.giveBallTo(p);
+                p.aiThinkTimer = 1.65;
+                this.spawnImpact(p.x, p.y, p.z + 8, '#38bdf8', '#fde047', 1.15, '¡ATAJADA!', 0.05);
+                audio.pass();
+                break;
+              }
+
+              // Si la vida era EXACTAMENTE igual al poder del tiro (3 rayas vs tiro limpio de 3 pts):
+              // ¡Atajada heroica que lo deja KO sin rayas con rebote vivo!
               p.vz = 155;
               this.damagePlayer(p, p.maxHp, this.ball.vx * 0.5, this.ball.vy * 0.5, this.ball.lastTouchTeam);
               this.ball.superType = null;
@@ -3143,33 +3193,10 @@ export class GameEngine {
               break;
             }
 
-            // Tiro normal rival fuerte -> le quita exactamente 1 raya (30 HP de 90)
-            const isShot = ballSpeed > 105;
-            if (isShot) {
-              p.hp = Math.max(0, p.hp - 30);
-              p.flashTimer = 0.3;
-              this.shakeTimer = Math.max(this.shakeTimer, 0.1);
-              if (p.hp <= 0) {
-                // Sin rayas -> cae agotado levantado con ojos brotados dejando rebote para el gol!
-                p.koTimer = GAME_CONFIG.KO_DURATION;
-                p.state = 'ko';
-                p.vz = 165;
-                const reboundDir = this.getAttackDir(p.teamIndex);
-                this.ball.vx = reboundDir * 80;
-                this.ball.vy = (Math.random() - 0.5) * 85;
-                this.ball.vz = 75;
-                this.ball.pickupCooldown = 0.28;
-                this.koCount[this.ball.lastTouchTeam] += 1;
-                this.addSuperCharge(this.ball.lastTouchTeam, GAME_CONFIG.SUPER_GAIN_KO);
-                audio.ko();
-                break;
-              }
-            }
-
-            // Si aún le quedan rayas -> ¡la toma con las manos, espera ~1.65s a que busquen espacio y saca ALTO!
+            // Tiros normales NUNCA le quitan vida al arquero: los atrapa limpio y saca ALTO!
             this.giveBallTo(p);
             p.aiThinkTimer = 1.65;
-            p.flashTimer = 0.45;
+            p.flashTimer = 0.35;
             audio.pass();
             break;
           }
@@ -3250,6 +3277,27 @@ export class GameEngine {
             p.state = 'header';
             p.stateTimer = 0.42;
             p.vx = atkDir * (p.speed * 1.45);
+            break;
+          }
+
+          // ¡TIRO NORMAL A QUEMARROPA contra un jugador de campo rival -> lo deshabilita (rodilla al suelo) un momento!
+          if (
+            !p.isKeeper &&
+            !this.ball.superType &&
+            p.teamIndex !== this.ball.lastTouchTeam &&
+            ballSpeed > 148
+          ) {
+            p.state = 'hurt';
+            p.stateTimer = 1.15;
+            p.vx = this.ball.vx * 0.22;
+            p.vy = this.ball.vy * 0.22;
+            p.flashTimer = 0.35;
+            this.ball.vx *= -0.35;
+            this.ball.vy = (Math.random() - 0.5) * 75;
+            this.ball.vz = 65;
+            this.ball.pickupCooldown = 0.25;
+            this.spawnImpact(p.x, p.y, p.z + 8, '#f97316', '#fde047', 0.95, '¡BALONAZO!', 0.04);
+            audio.tackle();
             break;
           }
 
