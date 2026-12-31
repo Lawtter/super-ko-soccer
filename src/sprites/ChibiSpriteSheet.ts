@@ -220,6 +220,55 @@ export function drawChibiSprite(ctx: CanvasRenderingContext2D, p: RenderablePlay
     drawW,
     drawH
   );
+
+  // Coleta larga cel-shaded + moñito deportivo para jugadoras Femeninas (♀) mientras generamos su hoja dedicada
+  if (p.cosmetics.gender === 'female' && p.state !== 'ko' && p.state !== 'thrown') {
+    const wave = Math.sin(p.animTime * 11) * 1.4;
+    const headBaseX = p.state === 'slide' ? -5.5 : -5.0;
+    const headBaseY = p.state === 'slide' ? -18.5 : -24.0;
+
+    // Cola de caballo ondulante con contorno negro de tinta
+    ctx.fillStyle = p.cosmetics.hairColor || '#451a03';
+    ctx.strokeStyle = '#090d16';
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    ctx.moveTo(headBaseX, headBaseY);
+    ctx.quadraticCurveTo(headBaseX - 6, headBaseY - 2 + wave, headBaseX - 8.5, headBaseY + 5 + wave);
+    ctx.quadraticCurveTo(headBaseX - 5, headBaseY + 7 + wave * 0.6, headBaseX - 2, headBaseY + 2.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Moñito / cinta deportiva rosa o del color del equipo
+    const bowCol = p.cosmetics.accessoryColor || '#f472b6';
+    ctx.fillStyle = bowCol;
+    ctx.beginPath();
+    ctx.arc(headBaseX - 1.2, headBaseY - 0.5, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // Banda roja ondeando para el Capitán masculino
+  if (
+    p.cosmetics.gender !== 'female' &&
+    p.cosmetics.accessory === 'headband' &&
+    p.state !== 'ko' &&
+    p.state !== 'thrown'
+  ) {
+    const wave = Math.sin(p.animTime * 12) * 1.4;
+    const bx = p.state === 'slide' ? -5.5 : -5.0;
+    const by = p.state === 'slide' ? -19.5 : -25.0;
+    ctx.strokeStyle = '#090d16';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(bx, by);
+    ctx.quadraticCurveTo(bx - 4, by - 1 + wave, bx - 7.5, by + 1.5 + wave);
+    ctx.stroke();
+    ctx.strokeStyle = p.cosmetics.accessoryColor || '#ef4444';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+  }
+
   ctx.restore();
 
   return true;
