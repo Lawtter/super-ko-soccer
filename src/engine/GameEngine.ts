@@ -1036,9 +1036,8 @@ export class GameEngine {
           // Si todavía está bajando, el defensa corre al balón y lo cabecea apenas entre en alcance!
           bestMate.orderType = 'pass';
           bestMate.orderTimer = 1.4;
-          if (input.jumpJustPressed) {
-            return;
-          }
+          // Return tanto con C como con A: evita que tu capitán se barra cuando solo estaba pidiendo el pase!
+          return;
         }
       }
     }
@@ -1215,7 +1214,7 @@ export class GameEngine {
       (input.bJustPressed || input.aJustPressed)
     ) {
       const distBall = Math.hypot(this.ball.x - cap.x, this.ball.y - cap.y);
-      if (distBall < 46 && this.ball.z < 36) {
+      if (distBall < 54 && this.ball.z < 40) {
         if (input.bJustPressed) {
           const useSuper = this.canUseSuperShot(cap);
           this.shootBall(cap, input.dx, input.dy, useSuper, this.ball.z > 6);
@@ -1232,8 +1231,13 @@ export class GameEngine {
       }
     }
 
-    // --- SIN BALÓN: BARRIDA (A) / AGARRÓN (B) siempre disponibles + ORDEN DE PRESIÓN A COMPAÑEROS ---
-    if (cap.koTimer <= 0 && cap.z <= 0.5 && cap.state !== 'slide') {
+    // --- SIN BALÓN: BARRIDA (A) / AGARRÓN (B) + ORDEN DE PRESIÓN A COMPAÑEROS ---
+    // Evita barridas/agarrones accidentales justo después de soltar un pase o remate propio!
+    const justPassedOrKicked =
+      cap.state === 'kick' ||
+      cap.state === 'volley' ||
+      (this.ball.pickupCooldown > 0 && this.ball.lastTouchTeam === teamIndex);
+    if (!justPassedOrKicked && cap.koTimer <= 0 && cap.z <= 0.5 && cap.state !== 'slide') {
       if (input.aJustPressed) {
         this.startSlideTackle(cap, input.dx, input.dy);
         this.commandNearestTeammatePress();
