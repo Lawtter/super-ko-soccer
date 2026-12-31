@@ -38,9 +38,9 @@ export class InputManager {
   private pendingA = 0;
   private pendingB = 0;
   private pendingC = 0;
+  private pendingCTapMs = 0;
   private cHoldMs = 0;
   private cHoldFired = false;
-  private lastCTapTime = 0;
   private suppressReleaseChord = false;
   private lastPollTime = performance.now();
 
@@ -247,8 +247,16 @@ export class InputManager {
           this.pendingA = 0;
           this.pendingB = 0;
           this.pendingC = 0;
+          this.pendingCTapMs = 0;
           this.cHoldFired = true;
           this.suppressReleaseChord = true;
+        } else if (this.pendingCTapMs > 0) {
+          // ¡2do toque rápido de C dentro del delay -> PASE ALTO inmediato (sin haber soltado pase bajo)!
+          this.pendingCTapMs = 0;
+          this.pendingC = 0;
+          this.cHoldMs = 0;
+          this.cHoldFired = true;
+          cHighJustPressed = true;
         } else {
           this.pendingC = CHORD_WINDOW_MS;
           this.cHoldMs = 0;
@@ -278,23 +286,27 @@ export class InputManager {
           }
         }
 
-        // Botón C (PASE): sostenido >= 220ms -> PASE ALTO / PEDIR PASE; 1 toque corto -> PASE BAJO; 2 toques rápidos -> PASE ALTO!
+        // Delay corto (155ms) tras 1er toque de C para confirmar si es pase bajo (1 toque) o pase alto (2 toques rápidos)!
+        if (this.pendingCTapMs > 0) {
+          this.pendingCTapMs -= elapsedMs;
+          if (this.pendingCTapMs <= 0) {
+            this.pendingCTapMs = 0;
+            cTapJustPressed = true;
+          }
+        }
+
+        // Botón C (PASE): sostenido >= 220ms -> PASE ALTO / PEDIR PASE; 1 toque -> espera 155ms y sale PASE BAJO; 2 toques -> PASE ALTO!
         if (cHeld && !this.cHoldFired) {
           this.cHoldMs += elapsedMs;
           if (this.cHoldMs >= 220) {
             this.cHoldFired = true;
+            this.pendingCTapMs = 0;
             cHighJustPressed = true;
           }
         }
         if (rawCRelease) {
           if (!this.cHoldFired) {
-            if (now - this.lastCTapTime <= 270) {
-              cHighJustPressed = true;
-              this.lastCTapTime = 0;
-            } else {
-              cTapJustPressed = true;
-              this.lastCTapTime = now;
-            }
+            this.pendingCTapMs = 155;
           }
           this.cHoldMs = 0;
           this.cHoldFired = false;
