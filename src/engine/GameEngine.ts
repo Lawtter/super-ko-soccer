@@ -3815,6 +3815,7 @@ export class GameEngine {
         this.meteorCraters.push({ x: this.ball.x, y: this.ball.y, life: 5.0, maxLife: 5.0 });
         this.shakeTimer = Math.max(this.shakeTimer, 0.28);
         this.spawnImpact(this.ball.x, this.ball.y, 2, '#f97316', '#fde047', 1.45, 'BOOM!', 0.065);
+        audio.playSample('./assets/sfx_meteor_impact.mp3', 0.96);
         for (let e = 0; e < 12; e++) {
           this.spawnSurfaceParticle(
             this.ball.x,

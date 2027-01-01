@@ -710,7 +710,7 @@ function update(dt: number): void {
         explosionTimer = 0.45;
         shake = 0.35;
         spawnBurst(ball.x, ball.y, 4, '#f97316', 20);
-        audio.ko();
+        audio.playSample('./assets/sfx_meteor_impact.mp3', 0.96);
         ball.vx = 180;
       }
     } else if (currentShot === 'lightning') {
