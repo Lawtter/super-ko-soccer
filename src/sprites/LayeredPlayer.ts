@@ -48,6 +48,8 @@ export interface RenderablePlayer {
   overdriveLevel?: number;
   /** Temporizador > 0 cuando el jugador está hablando / pidiendo el pase con C sostenido */
   callPassTimer?: number;
+  /** Flecha de apuntado manual + carga de Súper Tiro mientras se sostiene B con balón */
+  aimArrow?: { dx: number; dy: number; superReady: boolean; chargePulse: number };
   cosmetics: PlayerCosmetics;
 }
 
@@ -77,6 +79,41 @@ export function drawLayeredPlayer(
     ctx.ellipse(sx, sy, 11.5, 4.6, 0, 0, Math.PI * 2);
     ctx.stroke();
     ctx.fillStyle = isP2 ? 'rgba(56, 189, 248, 0.16)' : 'rgba(250, 204, 21, 0.16)';
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Flecha direccional luminosa de PATEO MANUAL + energía de carga de Súper Tiro al sostener B!
+  if (p.aimArrow && p.state !== 'ko') {
+    const { dx, dy, superReady, chargePulse } = p.aimArrow;
+    const ang = Math.atan2(dy, dx);
+    const len = superReady ? 34 : 26 + Math.min(8, chargePulse * 4);
+    const colMain = superReady ? '#facc15' : '#38bdf8';
+    const colGlow = superReady ? 'rgba(250, 204, 21, 0.85)' : 'rgba(56, 189, 248, 0.78)';
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.rotate(ang);
+    ctx.shadowColor = colGlow;
+    ctx.shadowBlur = superReady ? 10 : 6;
+    // Cuerpo de flecha translúcido
+    const grad = ctx.createLinearGradient(8, 0, len, 0);
+    grad.addColorStop(0, 'rgba(255, 255, 255, 0.25)');
+    grad.addColorStop(1, colMain);
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = superReady ? 3.2 : 2.4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(9, 0);
+    ctx.lineTo(len - 5, 0);
+    ctx.stroke();
+    // Punta de flecha nítida
+    ctx.fillStyle = superReady ? '#fef08a' : '#e0f2fe';
+    ctx.beginPath();
+    ctx.moveTo(len, 0);
+    ctx.lineTo(len - 7, -4.5);
+    ctx.lineTo(len - 5, 0);
+    ctx.lineTo(len - 7, 4.5);
+    ctx.closePath();
     ctx.fill();
     ctx.restore();
   }

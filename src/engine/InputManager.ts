@@ -6,6 +6,11 @@ export interface InputSnapshot {
   cHeld?: boolean;
   aJustPressed: boolean;
   bJustPressed: boolean;
+  bReleased?: boolean;
+  bAimX?: number;
+  bAimY?: number;
+  bAimActive?: boolean;
+  bSwipeUpJustPressed?: boolean;
   abJustPressed: boolean;
   jumpJustPressed: boolean;
   cTapJustPressed?: boolean;
@@ -24,7 +29,11 @@ export class InputManager {
   private touchB = false;
   private touchJump = false;
   private touchSwipeJumpQueued = false;
+  private touchBSwipeUpQueued = false;
   private touchDraggingChord = false;
+  private touchBAimX = 0;
+  private touchBAimY = 0;
+  private touchBAimActive = false;
 
   private prevA = false;
   private prevB = false;
@@ -191,13 +200,33 @@ export class InputManager {
         const origin = pointerOrigins.get(e.pointerId);
         if (!origin) return;
 
-        // Los saltos por arrastre salen SOLO desde los botones de abajo (B o A) arrastrando la yema HACIA ARRIBA!
-        const isBottomBtn = origin.startAction === 'a' || origin.startAction === 'b';
-        if (!isBottomBtn) return;
+        // Botón B (TIRO / AGARRE): permite apuntar manualmente el tiro en 360° arrastrando el dedo!
+        if (origin.startAction === 'b') {
+          const vx = e.clientX - origin.startX;
+          const vy = e.clientY - origin.startY;
+          const dist = Math.hypot(vx, vy);
+          if (dist >= 10) {
+            this.touchBAimX = vx / dist;
+            this.touchBAimY = vy / dist;
+            this.touchBAimActive = true;
+          } else {
+            this.touchBAimActive = false;
+          }
+          // Si NO tiene balón, arrastrar B hacia arriba (> 24px) también salta (GameEngine decide según hasBall!)
+          const dyUp = origin.startY - e.clientY;
+          if (!origin.slidToOther && dyUp >= 24) {
+            origin.slidToOther = origin.startBtn;
+            this.touchBSwipeUpQueued = true;
+          }
+          return;
+        }
+
+        // Botón A (BARRIDA): arrastrar la yema HACIA ARRIBA -> ¡SALTA AL INSTANTE (con o sin balón)!
+        if (origin.startAction !== 'a') return;
 
         const dyUp = origin.startY - e.clientY; // positivo = arrastrando hacia arriba
 
-        // Apenas la yema sube > 10px desde B o A, cancelamos barrida/tiro/agarre accidental
+        // Apenas la yema sube > 10px desde A, cancelamos barrida accidental
         if (!origin.dragging && dyUp > 10) {
           origin.dragging = true;
           this.pendingA = 0;
@@ -235,8 +264,13 @@ export class InputManager {
 
       const releasePointer = (e: PointerEvent) => {
         const origin = pointerOrigins.get(e.pointerId);
-        if (origin?.slidToOther) {
+        if (origin?.slidToOther && origin.slidToOther !== origin.startBtn) {
           origin.slidToOther.classList.remove('pressed');
+        }
+        if (origin?.startAction === 'b') {
+          this.touchBAimActive = false;
+          this.touchBAimX = 0;
+          this.touchBAimY = 0;
         }
         if (origin?.dragging) {
           // Al soltar tras arrastrar, asegurar que no dispare pase bajo ni acción residual
@@ -418,6 +452,10 @@ export class InputManager {
       }
     }
 
+    const bReleased = !bHeld && this.prevB;
+    const bSwipeUpJustPressed = this.touchBSwipeUpQueued;
+    this.touchBSwipeUpQueued = false;
+
     const snapshot: InputSnapshot = {
       dx,
       dy,
@@ -426,6 +464,11 @@ export class InputManager {
       cHeld,
       aJustPressed,
       bJustPressed,
+      bReleased,
+      bAimX: this.touchBAimX,
+      bAimY: this.touchBAimY,
+      bAimActive: this.touchBAimActive,
+      bSwipeUpJustPressed,
       abJustPressed,
       jumpJustPressed: cTapJustPressed || cHighJustPressed,
       cTapJustPressed,

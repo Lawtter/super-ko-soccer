@@ -964,13 +964,28 @@ function render(): void {
       const teamBonus = activeEngine.superPowerBonus[p.teamIndex] ?? 0;
       const showAura = teamBonus > 0 && (p.isCaptain || p.hasBall) && !p.isKeeper;
       const isP2Cap = activeEngine.p2Controlled && p.teamIndex === 1 && p.isCaptain;
+      const aimState = p.isCaptain && p.hasBall ? activeEngine.shotAimState[p.teamIndex] : null;
+      const aimArrow =
+        aimState && aimState.active
+          ? {
+              dx: aimState.dx,
+              dy: aimState.dy,
+              superReady: activeEngine.superCharge[p.teamIndex] >= 100,
+              chargePulse: aimState.chargeTime,
+            }
+          : undefined;
       return {
         y: p.y,
         draw: () =>
           drawLayeredPlayer(
             ctx,
-            isP2Cap || showAura
-              ? { ...p, ...(isP2Cap ? { isP2Captain: true } : {}), ...(showAura ? { overdriveLevel: teamBonus } : {}) }
+            isP2Cap || showAura || aimArrow
+              ? {
+                  ...p,
+                  ...(isP2Cap ? { isP2Captain: true } : {}),
+                  ...(showAura ? { overdriveLevel: teamBonus } : {}),
+                  ...(aimArrow ? { aimArrow } : {}),
+                }
               : p,
             camX,
             camY

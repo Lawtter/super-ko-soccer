@@ -178,6 +178,15 @@ export class GameEngine {
   private keeperRegenTimer: [number, number] = [0, 0];
   private lastCountdownSec = 11;
 
+  /** Estado de apuntado manual + carga de Súper Tiro manteniendo B sostenido (por equipo 0 / 1) */
+  public shotAimState: [
+    { active: boolean; dx: number; dy: number; chargeTime: number },
+    { active: boolean; dx: number; dy: number; chargeTime: number },
+  ] = [
+    { active: false, dx: 1, dy: 0, chargeTime: 0 },
+    { active: false, dx: -1, dy: 0, chargeTime: 0 },
+  ];
+
   constructor(
     userTeam: TeamDef,
     cpuTeam: TeamDef,
@@ -1122,12 +1131,15 @@ export class GameEngine {
 
     if (cap.koTimer <= 0 && cap.frozenTimer <= 0 && cap.state !== 'slide' && cap.state !== 'shoulder' && cap.state !== 'hurricane') {
       const inSandPit = cap.z <= 2 && this.getSandPitAt(cap.x, cap.y) !== null;
-      // El jugador con el balón corre más lento (0.78x); dentro de un bache de arena casi no puede caminar (¡debe saltar!)
+      const isChargingShot = this.shotAimState[teamIndex].active;
+      // El jugador con el balón corre más lento (0.78x); cargando tiro con B sostenido se frena ligeramente (0.58x)
       const moveSpeed = inSandPit
         ? cap.speed * 0.14
-        : cap.hasBall
-          ? cap.speed * 0.78
-          : cap.speed;
+        : isChargingShot
+          ? cap.speed * 0.58
+          : cap.hasBall
+            ? cap.speed * 0.78
+            : cap.speed;
       const targetVx = input.dx * moveSpeed;
       const targetVy = input.dy * moveSpeed;
       // Física de tracción: en Hielo (traction = 0.045) patina y derrapa suavemente!
@@ -1156,8 +1168,11 @@ export class GameEngine {
       }
     }
 
-    // --- SALTO CON 2 BOTONES JUNTOS (A+B, A+C o B+C): ¡Salta tanto CON balón como SIN balón! ---
-    if (input.abJustPressed && cap.koTimer <= 0 && cap.z <= 0.5 && cap.state !== 'slide') {
+    // --- SALTO: 2 botones juntos, arrastrar A hacia arriba (siempre), o arrastrar B hacia arriba SIN balón! ---
+    const wantJump = input.abJustPressed || (!cap.hasBall && Boolean(input.bSwipeUpJustPressed));
+    if (wantJump && cap.koTimer <= 0 && cap.z <= 0.5 && cap.state !== 'slide') {
+      this.shotAimState[teamIndex].active = false;
+      this.shotAimState[teamIndex].chargeTime = 0;
       cap.vz = cap.hasBall ? GAME_CONFIG.PLAYER_JUMP_BALL_VEL : GAME_CONFIG.PLAYER_JUMP_VEL;
       cap.state = 'jump';
       audio.jump();
@@ -1224,22 +1239,66 @@ export class GameEngine {
       }
     }
 
-    // --- SI EL CAPITÁN TIENE EL BALÓN: C = PASE (1 toque = bajo, 2 toques/sostenido = alto), B = TIRO / SÚPER TIRO, A = BARRIDA ---
+    // --- SI EL CAPITÁN TIENE EL BALÓN: C = PASE, B sostenido = APUNTAR MANUAL + CARGAR SÚPER TIRO (soltar B dispara!), A = BARRIDA ---
+    const aim = this.shotAimState[teamIndex];
     if (cap.hasBall && cap.koTimer <= 0) {
       const capInPit = cap.z <= 2 && this.getSandPitAt(cap.x, cap.y) !== null;
+      const attackDir = this.getAttackDir(teamIndex);
+
+      if (input.bHeld && cap.z <= 0.5) {
+        aim.active = true;
+        aim.chargeTime += dt;
+        // ¡Dejar B unido recarga la barra de Súper Tiro progresivamente (+28%/s)!
+        this.addSuperCharge(teamIndex, 28 * dt);
+
+        // Dirección manual del tiro: prioridad al arrastre del dedo en B, luego joystick izquierdo, luego hacia el arco
+        if (input.bAimActive && (Math.abs(input.bAimX ?? 0) > 0.05 || Math.abs(input.bAimY ?? 0) > 0.05)) {
+          aim.dx = input.bAimX ?? attackDir;
+          aim.dy = input.bAimY ?? 0;
+        } else if (Math.hypot(input.dx, input.dy) > 0.15) {
+          const dlen = Math.hypot(input.dx, input.dy) || 1;
+          aim.dx = input.dx / dlen;
+          aim.dy = input.dy / dlen;
+        } else {
+          aim.dx = attackDir;
+          aim.dy = 0;
+        }
+        if (Math.abs(aim.dx) > 0.15) {
+          cap.facing = aim.dx > 0 ? 1 : -1;
+        }
+      } else if (aim.active && (input.bReleased || !input.bHeld)) {
+        // ¡Al soltar B dispara el tiro exactamente hacia la dirección apuntada!
+        const fireDx = aim.dx;
+        const fireDy = aim.dy;
+        aim.active = false;
+        aim.chargeTime = 0;
+        const useSuper = this.canUseSuperShot(cap);
+        this.shootBall(cap, fireDx, fireDy, useSuper, capInPit, true);
+        return;
+      }
+
       if (cTap) {
+        aim.active = false;
+        aim.chargeTime = 0;
         if (capInPit) {
           audio.wallBounce();
         } else {
           this.passBall(cap, input.dx, input.dy, false);
         }
       } else if (cHigh) {
+        aim.active = false;
+        aim.chargeTime = 0;
         // 2 toques rápidos o sostener C -> PASE ALTO / CENTRO BOMBEADO (¡saca el balón de baches de arena!)
         this.passBall(cap, input.dx, input.dy, true);
-      } else if (input.bJustPressed) {
+      } else if (input.bJustPressed && !input.bHeld) {
+        // Toque ultra rápido en teclado/móvil donde bHeld ya soltó en el mismo frame
+        aim.active = false;
+        aim.chargeTime = 0;
         const useSuper = this.canUseSuperShot(cap);
-        this.shootBall(cap, input.dx, input.dy, useSuper, capInPit);
+        this.shootBall(cap, input.dx, input.dy, useSuper, capInPit, false);
       } else if (input.aJustPressed && cap.z <= 0.5 && cap.state !== 'slide') {
+        aim.active = false;
+        aim.chargeTime = 0;
         // ¡Barrida incluso llevando el balón: adelanta ligeramente la pelota y barre al rival!
         const dirX = Math.abs(input.dx) + Math.abs(input.dy) > 0.1 ? input.dx : cap.facing;
         const dirY = Math.abs(input.dx) + Math.abs(input.dy) > 0.1 ? input.dy : 0;
@@ -1248,6 +1307,9 @@ export class GameEngine {
         this.startSlideTackle(cap, dirX, dirY);
       }
       return;
+    } else if (aim.active) {
+      aim.active = false;
+      aim.chargeTime = 0;
     }
 
     // --- REMATE / PASE DE PRIMERA sin dejarla caer cuando viene un pase hacia ti! ---
@@ -1544,27 +1606,36 @@ export class GameEngine {
     dx: number,
     dy: number,
     isSuper: boolean,
-    isAerial: boolean
+    isAerial: boolean,
+    manualAim = false
   ): void {
     const attackDir = this.getAttackDir(shooter.teamIndex);
     const goalX = this.getTargetGoalX(shooter.teamIndex);
     const goalY = clamp(
-      (GAME_CONFIG.GOAL_TOP + GAME_CONFIG.GOAL_BOTTOM) / 2 + dy * 22,
-      GAME_CONFIG.GOAL_TOP + 10,
-      GAME_CONFIG.GOAL_BOTTOM - 10
+      (GAME_CONFIG.GOAL_TOP + GAME_CONFIG.GOAL_BOTTOM) / 2 + dy * 28,
+      GAME_CONFIG.GOAL_TOP + 8,
+      GAME_CONFIG.GOAL_BOTTOM - 8
     );
 
-    let dirX = goalX - shooter.x;
-    let dirY = goalY - shooter.y;
-    // Para tiros normales permite abrir ligeramente el ángulo; los Súper Tiros siempre van directos a la boca del arco!
-    if (!isSuper && Math.abs(dx) > 0.2 && Math.sign(dx) === attackDir) {
-      dirY += dy * 18;
+    let dirX: number;
+    let dirY: number;
+    if (manualAim && !isSuper && Math.hypot(dx, dy) > 0.15) {
+      // ¡PATEO MANUAL 360°! Sale exactamente en la dirección que arrastraste el dedo sobre B!
+      dirX = dx;
+      dirY = dy;
+    } else {
+      dirX = goalX - shooter.x;
+      dirY = goalY - shooter.y;
+      // Para tiros normales permite abrir ligeramente el ángulo; los Súper Tiros van al arco (ajustando esquina según dy manual!)
+      if (!isSuper && Math.abs(dx) > 0.2 && Math.sign(dx) === attackDir) {
+        dirY += dy * 18;
+      }
     }
     const len = Math.hypot(dirX, dirY) || 1;
     dirX /= len;
     dirY /= len;
 
-    shooter.facing = attackDir;
+    shooter.facing = Math.abs(dirX) > 0.1 ? (dirX > 0 ? 1 : -1) : attackDir;
     shooter.state = 'kick';
     shooter.stateTimer = 0.26;
     shooter.stepsRun = 0;
