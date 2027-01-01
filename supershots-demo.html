@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="refresh" content="0; url=./supershots.html" />
+    <title>Redirigiendo a Súper Tiros...</title>
+    <script>
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.getRegistrations().then((regs) => {
+          regs.forEach((r) => r.unregister());
+        }).finally(() => {
+          window.location.replace('./supershots.html');
+        });
+      } else {
+        window.location.replace('./supershots.html');
+      }
+    </script>
+  </head>
+  <body>Redirigiendo a <a href="./supershots.html">supershots.html</a>...</body>
+</html>

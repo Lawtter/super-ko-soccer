@@ -151,6 +151,14 @@
 
     <div class="grid" id="shot-grid"></div>
 
+    <script>
+      // En local, limpia cualquier Service Worker viejo para que la galería de Súper Tiros cargue siempre actualizada
+      if ((location.hostname === 'localhost' || location.hostname.startsWith('192.168.')) && 'serviceWorker' in navigator) {
+        navigator.serviceWorker.getRegistrations().then((regs) => {
+          regs.forEach((r) => r.unregister());
+        });
+      }
+    </script>
     <script type="module" src="/src/supershotsDemo.ts"></script>
   </body>
 </html>
