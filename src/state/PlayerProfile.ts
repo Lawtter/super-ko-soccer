@@ -253,7 +253,10 @@ class PlayerProfileStore {
     const skinItem = this.getEquippedItem('skin');
     if (skinItem?.skinStyle) {
       // El aura dorada VIP legendaria queda exclusiva para el capitán; los compañeros usan HD o Pixelado según tu skin!
-      out.skinStyle = skinItem.skinStyle === 'hd_legend' ? 'hd' : skinItem.skinStyle;
+      out.skinStyle =
+        skinItem.skinStyle === 'hd_legend' || skinItem.skinStyle === 'hd_ego'
+          ? 'hd'
+          : skinItem.skinStyle;
     }
     if (!isKeeper) {
       const kitItem = this.getEquippedItem('kit');

@@ -115,7 +115,10 @@ export function drawLayeredPlayer(
     ctx.scale(-1, 1);
   }
 
-  const isHdSkin = p.cosmetics.skinStyle === 'hd' || p.cosmetics.skinStyle === 'hd_legend';
+  const isHdSkin =
+    p.cosmetics.skinStyle === 'hd' ||
+    p.cosmetics.skinStyle === 'hd_ego' ||
+    p.cosmetics.skinStyle === 'hd_legend';
   if (isHdSkin && drawChibiSprite(ctx, p)) {
     // ¡Dibujado con Sprite Sheet ilustrado Chibi-Anime 2D HD real!
   } else if (!isHdSkin && drawPixelArtSprite(ctx, p)) {

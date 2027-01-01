@@ -417,7 +417,10 @@ export class ShopModal {
     const cosmetics = this.getPreviewCosmetics();
     ctx.save();
     ctx.scale(4.2, 4.2);
-    ctx.imageSmoothingEnabled = cosmetics.skinStyle === 'hd' || cosmetics.skinStyle === 'hd_legend';
+    ctx.imageSmoothingEnabled =
+      cosmetics.skinStyle === 'hd' ||
+      cosmetics.skinStyle === 'hd_ego' ||
+      cosmetics.skinStyle === 'hd_legend';
     drawLayeredPlayer(
       ctx,
       {

@@ -45,7 +45,7 @@ export type HairStyle =
 
 export type BeardStyle = 'none' | 'stubble' | 'goatee' | 'full';
 
-export type SkinStyle = '8bit' | 'hd' | 'hd_legend';
+export type SkinStyle = '8bit' | 'hd' | 'hd_ego' | 'hd_legend';
 
 /**
  * Capas cosméticas de un jugador.

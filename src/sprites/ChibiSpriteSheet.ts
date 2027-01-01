@@ -431,16 +431,23 @@ export function drawChibiSprite(ctx: CanvasRenderingContext2D, p: RenderablePlay
     : null;
   if (!mainSheet) return false;
 
-  // ¡KI ELÉCTRICO ESTILO DRAGON BALL Z (Majin Vegeta SSJ2) exclusivo para TU capitán cuando equipa Skin Épico (hd) o Legendario (hd_legend)!
+  // ¡KI ESTILO DRAGON BALL Z exclusivo para TU capitán cuando equipa Skin Épico 1 (hd), Épico 2 (hd_ego) o Legendario (hd_legend)!
   const showDbzKi =
     p.isUserTeam &&
     p.isCaptain &&
     p.state !== 'ko' &&
     p.state !== 'thrown' &&
-    (p.cosmetics.skinStyle === 'hd' || p.cosmetics.skinStyle === 'hd_legend');
+    (p.cosmetics.skinStyle === 'hd' ||
+      p.cosmetics.skinStyle === 'hd_ego' ||
+      p.cosmetics.skinStyle === 'hd_legend');
+  const isEgoKi = p.cosmetics.skinStyle === 'hd_ego';
   const isLegendKi = p.cosmetics.skinStyle === 'hd_legend';
   if (showDbzKi) {
-    drawDbzKiBack(ctx, isLegendKi);
+    if (isEgoKi) {
+      drawUltraEgoKiBack(ctx);
+    } else {
+      drawDbzKiBack(ctx, isLegendKi);
+    }
   }
 
   let activeSheet = femaleSheet ?? mainSheet;
@@ -665,12 +672,164 @@ export function drawChibiSprite(ctx: CanvasRenderingContext2D, p: RenderablePlay
 
   ctx.restore();
 
-  // ¡RAYOS ELÉCTRICOS ESTILO MAJIN VEGETA SSJ2 crepitando por delante del cuerpo!
+  // ¡EFECTOS DE KI AL FRENTE: Rayos SSJ2 (Épico 1 / Legendario) o Llamas Oscuras Ultra Ego (Épico 2)!
   if (showDbzKi) {
-    drawDbzKiLightningFront(ctx, isLegendKi);
+    if (isEgoKi) {
+      drawUltraEgoKiFront(ctx);
+    } else {
+      drawDbzKiLightningFront(ctx, isLegendKi);
+    }
   }
 
   return true;
+}
+
+/** Aura Épico 2 (Ultra Ego Morado): resplandor magenta-violeta constante + llamas oscuras flotantes */
+function drawUltraEgoKiBack(ctx: CanvasRenderingContext2D): void {
+  const now = performance.now() / 1000;
+  const pulse = 1 + Math.sin(now * 8.5) * 0.05;
+  ctx.save();
+
+  // 1. Resplandor constante magenta-morado intenso envolviendo todo el cuerpo
+  ctx.save();
+  ctx.translate(0, -16);
+  ctx.scale(1.06, 1.42);
+  const bodyAura = ctx.createRadialGradient(0, 0, 2.5, 0, 0, 18.5 * pulse);
+  bodyAura.addColorStop(0, 'rgba(253, 244, 255, 0.82)');
+  bodyAura.addColorStop(0.38, 'rgba(232, 121, 249, 0.62)');
+  bodyAura.addColorStop(0.72, 'rgba(147, 51, 234, 0.36)');
+  bodyAura.addColorStop(1, 'rgba(88, 28, 135, 0)');
+  ctx.fillStyle = bodyAura;
+  ctx.beginPath();
+  ctx.arc(0, 0, 18.5 * pulse, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // 2. Silueta continua de llama magenta-fucsia suave (sin borde duro)
+  const flicker = Math.sin(now * 15) * 1.1;
+  const w = 14.5 * pulse;
+  const topY = -38 - flicker;
+  ctx.beginPath();
+  ctx.moveTo(0, 3);
+  ctx.bezierCurveTo(-w * 1.28, 0, -w * 1.18, -19, -w * 0.6, -31);
+  ctx.quadraticCurveTo(-w * 0.25, topY + 2, 0, topY - 2);
+  ctx.quadraticCurveTo(w * 0.25, topY + 2, w * 0.6, -31);
+  ctx.bezierCurveTo(w * 1.18, -19, w * 1.28, 0, 0, 3);
+  ctx.closePath();
+
+  const flameGrad = ctx.createLinearGradient(0, 3, 0, topY);
+  flameGrad.addColorStop(0, 'rgba(244, 114, 182, 0.58)');
+  flameGrad.addColorStop(0.45, 'rgba(217, 70, 239, 0.42)');
+  flameGrad.addColorStop(1, 'rgba(126, 34, 206, 0.16)');
+  ctx.fillStyle = flameGrad;
+  ctx.fill();
+
+  // 3. Llamas oscuras (morado-negro con halo magenta neón) subiendo y ondulando desde los costados!
+  const wispCount = 6;
+  for (let i = 0; i < wispCount; i++) {
+    const phase = (now * 1.35 + i / wispCount) % 1;
+    const side = i % 2 === 0 ? -1 : 1;
+    const alpha = Math.sin(phase * Math.PI);
+    const sway = Math.sin(now * 9 + i * 2.1) * 2.6;
+    const baseX = side * (9.5 + (i % 3) * 3.2) + sway;
+    const baseY = -2 - phase * 33;
+    const tipX = baseX + side * (4.5 + phase * 4.5) + Math.cos(now * 11 + i) * 2.2;
+    const tipY = baseY - (7.5 + (1 - phase) * 3.5);
+    const thickness = (2.8 - phase * 1.2) * (0.85 + Math.sin(now * 14 + i) * 0.15);
+
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, alpha * 1.15);
+    // Halo magenta brillante detrás de la llama oscura
+    ctx.strokeStyle = 'rgba(232, 121, 249, 0.85)';
+    ctx.lineWidth = thickness * 2.1;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(baseX, baseY);
+    ctx.quadraticCurveTo(baseX + side * 4 - sway * 0.5, (baseY + tipY) * 0.5, tipX, tipY);
+    ctx.stroke();
+
+    // Núcleo de llama morado súper oscuro (estilo Ultra Ego!)
+    ctx.strokeStyle = '#1e0538';
+    ctx.lineWidth = thickness * 1.15;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 4. Base luminosa magenta-morada constante en los pies
+  const footGrad = ctx.createRadialGradient(0, -1, 2, 0, -2, 17);
+  footGrad.addColorStop(0, 'rgba(250, 232, 255, 0.78)');
+  footGrad.addColorStop(0.55, 'rgba(217, 70, 239, 0.44)');
+  footGrad.addColorStop(1, 'rgba(126, 34, 206, 0)');
+  ctx.fillStyle = footGrad;
+  ctx.beginPath();
+  ctx.ellipse(0, -1, 17, 6.8, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+/** Efectos frontales de Épico 2 (Ultra Ego Morado): lengüetas oscuras flotantes + chispas/anillos magenta */
+function drawUltraEgoKiFront(ctx: CanvasRenderingContext2D): void {
+  const now = performance.now() / 1000;
+  ctx.save();
+
+  // 1. 3 lengüetas de llama oscura con borde fucsia neón cruzando suavemente por delante de los bordes
+  for (let i = 0; i < 3; i++) {
+    const phase = (now * 1.6 + i * 0.33) % 1;
+    const side = i === 1 ? 1 : -1;
+    const alpha = Math.sin(phase * Math.PI) * 0.88;
+    const bx = side * (7.5 + i * 2.4) + Math.sin(now * 10 + i * 2) * 1.8;
+    const by = -4 - phase * 26;
+    const tx = bx + side * 3.8 + Math.cos(now * 12 + i) * 1.8;
+    const ty = by - 6.5;
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = 'rgba(240, 171, 252, 0.85)';
+    ctx.lineWidth = 3.2 * (1 - phase * 0.35);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(bx, by);
+    ctx.quadraticCurveTo(bx - side * 2.5, (by + ty) * 0.5, tx, ty);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#1a0430';
+    ctx.lineWidth = 1.6 * (1 - phase * 0.35);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 2. Anillito de energía fucsia-blanco brillante flotando a un costado (detalle exacto de la referencia!)
+  const ringPhase = (now * 1.4) % 1;
+  const ringAlpha = Math.sin(ringPhase * Math.PI) * 0.9;
+  const ringX = 12.5 + Math.sin(now * 4) * 1.5;
+  const ringY = -14 - ringPhase * 12;
+  ctx.save();
+  ctx.globalAlpha = ringAlpha;
+  ctx.strokeStyle = '#f0abfc';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.ellipse(ringX, ringY, 2.2, 2.8, 0.2, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 0.65;
+  ctx.stroke();
+  ctx.restore();
+
+  // 3. Chispitas magenta-blancas flotando alrededor del aura
+  for (let s = 0; s < 5; s++) {
+    const p = (now * 2.1 + s * 0.2) % 1;
+    const angle = s * 1.35 + now * 1.8;
+    const sx = Math.cos(angle) * (10 + (s % 2) * 4);
+    const sy = -4 - p * 32;
+    const a = Math.sin(p * Math.PI) * 0.95;
+    ctx.fillStyle = s % 2 === 0 ? `rgba(255, 255, 255, ${a})` : `rgba(240, 171, 252, ${a})`;
+    ctx.beginPath();
+    ctx.arc(sx, sy, 0.8 + (1 - p) * 0.65, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.restore();
 }
 
 /** Aura constante azul eléctrica estilo Super Saiyajin Blue (DBZ) envolviendo al personaje! */
