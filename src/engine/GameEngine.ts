@@ -88,6 +88,10 @@ export interface PlayerEntity extends RenderablePlayer {
   beerDizzyPending: boolean;
   beesStungPending: boolean;
   tornadoCooldown: number;
+  /** Orden táctica táctil (tocar aliado -> tocar destino en la cancha) */
+  tacticalTargetX?: number;
+  tacticalTargetY?: number;
+  tacticalTimer?: number;
   cosmetics: PlayerCosmetics;
 }
 
@@ -177,6 +181,9 @@ export class GameEngine {
   // Regeneración pasiva del arquero si no le meten gol ni Súper Tiro (recupera 1 raya cada 18s!)
   private keeperRegenTimer: [number, number] = [0, 0];
   private lastCountdownSec = 11;
+
+  /** Aliado seleccionado con 1er toque en cancha esperando el 2do toque de destino táctico */
+  public selectedTacticalAllyId: number | null = null;
 
   /** Estado de apuntado manual + carga de Súper Tiro manteniendo B sostenido (por equipo 0 / 1) */
   public shotAimState: [
@@ -473,6 +480,58 @@ export class GameEngine {
         }
       }
     }
+  }
+
+  /**
+   * 1er toque sobre un jugador aliado -> lo selecciona.
+   * 2do toque en cualquier parte de la cancha -> le ordena correr hacia ese punto táctico!
+   */
+  public handlePitchTap(worldX: number, worldY: number): boolean {
+    if (this.phase !== 'playing') return false;
+
+    const allies = this.players.filter(
+      (p) => p.teamIndex === 0 && !p.isCaptain && !p.isKeeper && p.koTimer <= 0
+    );
+
+    // Buscar si tocó directamente a un compañero aliado (radio cómodo táctil de 26px)
+    let tappedAlly: PlayerEntity | null = null;
+    let bestDist = 26;
+    for (const a of allies) {
+      const d = Math.hypot(a.x - worldX, a.y - 10 - worldY);
+      if (d < bestDist) {
+        bestDist = d;
+        tappedAlly = a;
+      }
+    }
+
+    if (tappedAlly) {
+      if (this.selectedTacticalAllyId === tappedAlly.id) {
+        // Volver a tocar al mismo aliado deselecciona
+        this.selectedTacticalAllyId = null;
+      } else {
+        this.selectedTacticalAllyId = tappedAlly.id;
+      }
+      audio.blip();
+      return true;
+    }
+
+    // 2do toque en el campo: enviar al aliado seleccionado hacia ese punto exacto!
+    if (this.selectedTacticalAllyId) {
+      const selected = allies.find((a) => a.id === this.selectedTacticalAllyId);
+      if (selected) {
+        const tx = clamp(worldX, GAME_CONFIG.FIELD_LEFT + 14, GAME_CONFIG.FIELD_RIGHT - 14);
+        const ty = clamp(worldY, GAME_CONFIG.FIELD_TOP + 12, GAME_CONFIG.FIELD_BOTTOM - 12);
+        selected.tacticalTargetX = tx;
+        selected.tacticalTargetY = ty;
+        selected.tacticalTimer = 7.0;
+        this.selectedTacticalAllyId = null;
+        audio.confirm();
+        return true;
+      }
+      this.selectedTacticalAllyId = null;
+    }
+
+    return false;
   }
 
   public getUserCaptain(): PlayerEntity {
@@ -2055,6 +2114,33 @@ export class GameEngine {
               }
             }
           }
+        }
+        continue;
+      }
+
+      // ¡ORDEN TÁCTICA TÁCTIL DEL USUARIO! Si el usuario le marcó un punto en la cancha, corre directo hacia allá!
+      if (
+        p.teamIndex === 0 &&
+        !p.hasBall &&
+        p.tacticalTimer &&
+        p.tacticalTimer > 0 &&
+        p.tacticalTargetX !== undefined &&
+        p.tacticalTargetY !== undefined
+      ) {
+        p.tacticalTimer = Math.max(0, p.tacticalTimer - dt);
+        const distTarget = Math.hypot(p.tacticalTargetX - p.x, p.tacticalTargetY - p.y);
+        if (distTarget > 9) {
+          this.steerTowards(p, p.tacticalTargetX, p.tacticalTargetY, p.speed * 1.15);
+        } else {
+          // Llegó al destino: sostiene la posición un momento mirando al balón listo para recibir pase!
+          p.vx *= 0.8;
+          p.vy *= 0.8;
+          p.facing = this.ball.x >= p.x ? 1 : -1;
+          if (p.tacticalTimer > 1.8) p.tacticalTimer = 1.8;
+        }
+        if (p.tacticalTimer <= 0) {
+          p.tacticalTargetX = undefined;
+          p.tacticalTargetY = undefined;
         }
         continue;
       }

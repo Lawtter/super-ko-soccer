@@ -449,6 +449,16 @@ canvas.addEventListener('pointerdown', (e) => {
     return;
   }
 
+  if (screen === 'match' && engine && engine.phase === 'playing') {
+    // Toques en el campo (por encima de la barra HUD inferior) para seleccionar un aliado y mandarlo a una posición!
+    if (cy < GAME_CONFIG.CANVAS_H - 36) {
+      const worldX = cx + engine.camX;
+      const worldY = cy + engine.camY;
+      engine.handlePitchTap(worldX, worldY);
+    }
+    return;
+  }
+
   if (screen === 'select') {
     // Selector de modo y Dificultad CPU arriba
     if (cy <= 22) {
@@ -958,6 +968,64 @@ function render(): void {
 
     drawMeteorCraters(ctx, activeEngine.meteorCraters, camX, camY);
     drawSurfaceParticles(ctx, activeEngine.surfaceParticles, camX, camY);
+
+    // --- INDICADORES VISUALES DE ÓRDENES TÁCTICAS EN CANCHA (aliado seleccionado + ruta punteada al destino) ---
+    {
+      const nowT = performance.now() / 1000;
+      const pulse = 0.68 + Math.sin(nowT * 9) * 0.32;
+      for (const p of activeEngine.players) {
+        if (p.teamIndex !== 0 || p.isCaptain || p.isKeeper || p.koTimer > 0) continue;
+        const px = Math.round(p.x - camX);
+        const py = Math.round(p.y - camY);
+
+        if (activeEngine.selectedTacticalAllyId === p.id) {
+          ctx.save();
+          ctx.strokeStyle = `rgba(56, 189, 248, ${pulse})`;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.ellipse(px, py, 12.5, 5.2, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
+          ctx.fill();
+          ctx.font = '800 6.5px "Segoe UI", system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#e0f2fe';
+          ctx.fillText('📍 TOCA DESTINO', px, py - 39);
+          ctx.restore();
+        }
+
+        if (
+          p.tacticalTimer &&
+          p.tacticalTimer > 0 &&
+          p.tacticalTargetX !== undefined &&
+          p.tacticalTargetY !== undefined
+        ) {
+          const tx = Math.round(p.tacticalTargetX - camX);
+          const ty = Math.round(p.tacticalTargetY - camY);
+          ctx.save();
+          ctx.strokeStyle = 'rgba(74, 222, 128, 0.78)';
+          ctx.lineWidth = 1.4;
+          ctx.setLineDash([4, 3]);
+          ctx.beginPath();
+          ctx.moveTo(px, py);
+          ctx.lineTo(tx, ty);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // Retícula pulsante en el destino
+          ctx.strokeStyle = `rgba(74, 222, 128, ${pulse})`;
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.ellipse(tx, ty, 7.5, 3.4, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.fillStyle = '#86efac';
+          ctx.beginPath();
+          ctx.arc(tx, ty, 1.8, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+    }
 
     type DrawItem = { y: number; draw: () => void };
     const items: DrawItem[] = activeEngine.players.map((p) => {
