@@ -535,52 +535,10 @@ class RetroAudio {
       return;
     }
 
-    // 4) DRAGÓN -> Rugido dracónico profundo distorsionado + lanzallamas rugiendo!
+    // 4) DRAGÓN -> Audio real de rugido de dragón!
     if (superType === 'dragon') {
-      const dist = ctx.createWaveShaper();
-      dist.curve = this.makeDistortionCurve(60);
-      const roar = ctx.createOscillator();
-      const lfo = ctx.createOscillator();
-      const lfoG = ctx.createGain();
-      roar.type = 'sawtooth';
-      roar.frequency.setValueAtTime(210, now + 0.03);
-      roar.frequency.exponentialRampToValueAtTime(62, now + 1.15);
-      lfo.frequency.setValueAtTime(28, now);
-      lfoG.gain.setValueAtTime(38, now);
-      lfo.connect(lfoG);
-      lfoG.connect(roar.frequency);
-      const bp = ctx.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.frequency.setValueAtTime(620, now);
-      bp.frequency.exponentialRampToValueAtTime(280, now + 1.1);
-      bp.Q.value = 1.9;
-      const rg = ctx.createGain();
-      rg.gain.setValueAtTime(0.36, now + 0.03);
-      rg.gain.exponentialRampToValueAtTime(0.001, now + 1.2);
-      roar.connect(dist);
-      dist.connect(bp);
-      bp.connect(rg);
-      rg.connect(ctx.destination);
-      roar.start(now + 0.03);
-      lfo.start(now + 0.03);
-      roar.stop(now + 1.22);
-      lfo.stop(now + 1.22);
-
-      // Aliento lanzallamas
-      const flame = makeNoise(1.2);
-      const flp = ctx.createBiquadFilter();
-      flp.type = 'bandpass';
-      flp.frequency.setValueAtTime(1500, now + 0.08);
-      flp.frequency.exponentialRampToValueAtTime(380, now + 1.18);
-      const fg = ctx.createGain();
-      fg.gain.setValueAtTime(0.02, now + 0.08);
-      fg.gain.linearRampToValueAtTime(0.34, now + 0.22);
-      fg.gain.exponentialRampToValueAtTime(0.001, now + 1.22);
-      flame.connect(flp);
-      flp.connect(fg);
-      fg.connect(ctx.destination);
-      flame.start(now + 0.08);
-      flame.stop(now + 1.25);
+      this.bgmDuckUntil = now + 2.8;
+      this.playSample('./assets/sfx_dragon_roar.mp3', 0.95);
       return;
     }
 

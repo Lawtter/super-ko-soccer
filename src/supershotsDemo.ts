@@ -819,9 +819,9 @@ function update(dt: number): void {
         size: turbo ? 4 : 2.5,
       });
     } else if (currentShot === 'dragon') {
-      ball.x += 205 * dt;
-      ball.y = 132 + Math.sin(shotTime * 11) * 11;
-      ball.z = 8 + Math.cos(shotTime * 11) * 2;
+      ball.x += 215 * dt;
+      ball.y = 132 + Math.sin(shotTime * 6.5) * 6;
+      ball.z = 10 + Math.cos(shotTime * 6.5) * 2;
       if (Math.random() < 0.8) {
         particles.push({
           x: ball.x - 8,

@@ -767,68 +767,112 @@ function drawBallCore(
     return;
   }
 
-  // --- TIRO DRAGÓN (Dragón largo serpentino estilo SHEN LONG con cuerpo verde esmeralda, panza dorada, cuernos y bigotes!) ---
+  // --- TIRO DRAGÓN (Cuerpo continuo serpentino fluido estilo Shen Long con escamas, panza dorada y aura de fuego!) ---
   if (ball.superType === 'dragon') {
     const now = performance.now() / 1000;
     const dir = (ball.vx ?? 1) >= 0 ? 1 : -1;
     const drawY = by - bz;
 
-    // 1. Cuerpo largo ondulante estilo Shen Long (18 segmentos hacia atrás siguiendo una onda viva!)
-    const segs = 18;
-    for (let i = segs; i >= 1; i--) {
-      const frac = i / segs; // 1 = punta de cola, 0 = cuello
-      const sx = bx - dir * (i * 5.2);
-      const sy = drawY + Math.sin(now * 14 - i * 0.52) * (10 + frac * 4);
-      const rad = Math.max(2.6, 8.2 * (1 - frac * 0.68));
-
-      // Aura dorada suave alrededor del dragón
-      if (i % 3 === 0) {
-        ctx.fillStyle = 'rgba(253, 224, 71, 0.22)';
-        ctx.beginPath();
-        ctx.arc(sx, sy, rad + 5, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      // Escama dorsal puntiaguda verde oscura
-      ctx.fillStyle = '#14532d';
-      ctx.beginPath();
-      ctx.moveTo(sx - dir * 2, sy - rad);
-      ctx.lineTo(sx - dir * 4, sy - rad - 3.5);
-      ctx.lineTo(sx + dir * 2, sy - rad);
-      ctx.closePath();
-      ctx.fill();
-
-      // Segmento principal verde esmeralda con borde oscuro
-      ctx.fillStyle = '#16a34a';
-      ctx.strokeStyle = '#052e16';
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.arc(sx, sy, rad, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      // Panza segmentada amarilla dorada (estilo Shen Long!)
-      ctx.fillStyle = '#fde047';
-      ctx.beginPath();
-      ctx.ellipse(sx, sy + rad * 0.35, rad * 0.72, rad * 0.36, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Mechón dorado en la punta de la cola
-      if (i === segs) {
-        ctx.fillStyle = '#facc15';
-        ctx.beginPath();
-        ctx.moveTo(sx, sy);
-        ctx.lineTo(sx - dir * 10, sy - 4);
-        ctx.lineTo(sx - dir * 8, sy + 4);
-        ctx.closePath();
-        ctx.fill();
-      }
+    // 1. Calcular columna vertebral fluida y continua (sin círculos separados ni giros bruscos!)
+    const segs = 26;
+    const spine: Array<{ x: number; y: number; r: number }> = [];
+    for (let i = 0; i <= segs; i++) {
+      const frac = i / segs; // 0 = cuello, 1 = punta de cola
+      const x = bx - dir * (i * 4.2);
+      // Onda serpentina elegante y progresiva (nace suave en el cuello y fluye hasta la cola!)
+      const waveAmp = 2.5 + Math.pow(frac, 0.75) * 11.5;
+      const y = drawY + Math.sin(now * 7.8 - i * 0.34) * waveAmp;
+      const r = Math.max(1.8, 8.6 * (1 - frac * 0.76));
+      spine.push({ x, y, r });
     }
 
-    // 2. Cabeza majestuosa de Shen Long adelante!
+    ctx.save();
+    // 1A. Aura luminosa dorada-fuego continua siguiendo toda la silueta del dragón
+    ctx.strokeStyle = 'rgba(250, 204, 21, 0.28)';
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 22;
+    ctx.beginPath();
+    spine.forEach((pt, idx) => (idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)));
+    ctx.stroke();
+
+    // 1B. Construir contorno superior e inferior del cuerpo continuo (cinta orgánica afinada hacia la cola)
+    const upper: Array<{ x: number; y: number }> = [];
+    const lower: Array<{ x: number; y: number }> = [];
+    for (let i = 0; i < spine.length; i++) {
+      const p0 = spine[Math.max(0, i - 1)];
+      const p1 = spine[Math.min(spine.length - 1, i + 1)];
+      const dx = p1.x - p0.x;
+      const dy = p1.y - p0.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const nx = -dy / len;
+      const ny = dx / len;
+      // Asegurar que la normal superior apunte hacia arriba (ny < 0)
+      const sign = ny <= 0 ? 1 : -1;
+      upper.push({ x: spine[i].x + nx * sign * spine[i].r, y: spine[i].y + ny * sign * spine[i].r });
+      lower.push({ x: spine[i].x - nx * sign * spine[i].r, y: spine[i].y - ny * sign * spine[i].r });
+    }
+
+    // Crin/aletas dorsales elegantes a lo largo del lomo
+    ctx.fillStyle = '#14532d';
+    for (let i = 2; i < segs - 1; i += 2) {
+      const u = upper[i];
+      const uNext = upper[i + 1];
+      const hFin = 4.2 * (1 - i / segs) + 1.4;
+      ctx.beginPath();
+      ctx.moveTo(u.x, u.y);
+      ctx.lineTo(u.x - dir * 3.5, u.y - hFin);
+      ctx.lineTo(uNext.x, uNext.y);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Cuerpo principal verde esmeralda continuo con degradado y borde limpio
+    const bodyGrad = ctx.createLinearGradient(bx, drawY - 12, bx, drawY + 12);
+    bodyGrad.addColorStop(0, '#4ade80');
+    bodyGrad.addColorStop(0.5, '#16a34a');
+    bodyGrad.addColorStop(1, '#14532d');
+    ctx.fillStyle = bodyGrad;
+    ctx.strokeStyle = '#052e16';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    upper.forEach((pt, idx) => (idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)));
+    for (let i = lower.length - 1; i >= 0; i--) ctx.lineTo(lower[i].x, lower[i].y);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Panza dorada continua estilizada en la mitad inferior del cuerpo
+    ctx.strokeStyle = '#fde047';
+    ctx.lineCap = 'round';
+    for (let i = 1; i < segs; i++) {
+      const a = spine[i - 1];
+      const b = spine[i];
+      ctx.lineWidth = Math.max(1.2, a.r * 0.52);
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y + a.r * 0.36);
+      ctx.lineTo(b.x, b.y + b.r * 0.36);
+      ctx.stroke();
+    }
+
+    // Mechón de fuego dorado en la punta de la cola
+    const tail = spine[segs];
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.moveTo(tail.x, tail.y);
+    ctx.lineTo(tail.x - dir * 11, tail.y - 4.5);
+    ctx.lineTo(tail.x - dir * 7, tail.y);
+    ctx.lineTo(tail.x - dir * 10, tail.y + 4.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // 2. Cabeza majestuosa de Shen Long orientada suavemente con el movimiento!
     ctx.save();
     ctx.translate(bx, drawY);
     if (dir < 0) ctx.scale(-1, 1);
+    const headPitch = Math.cos(now * 7.8) * 0.14;
+    ctx.rotate(headPitch);
 
     // Resplandor dorado detrás de la cabeza
     const hGlow = ctx.createRadialGradient(0, 0, 3, 0, 0, 18);
