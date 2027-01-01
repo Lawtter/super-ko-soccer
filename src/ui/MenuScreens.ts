@@ -43,17 +43,46 @@ export interface CupProgress {
   difficulties: ('easy' | 'normal' | 'hard' | 'legend')[];
 }
 
-let titleHeroImg: HTMLImageElement | null = null;
-let titleHeroReady = false;
-function getTitleHeroImage(): HTMLImageElement | null {
-  if (!titleHeroImg && typeof Image !== 'undefined') {
-    titleHeroImg = new Image();
-    titleHeroImg.onload = () => {
-      titleHeroReady = true;
+let titleHeroMaleImg: HTMLImageElement | null = null;
+let titleHeroMaleReady = false;
+let titleHeroFemaleImg: HTMLImageElement | null = null;
+let titleHeroFemaleReady = false;
+const initialTitleHeroOffset = Math.random() < 0.5 ? 0 : 1;
+
+function ensureTitleHeroImages(): void {
+  if (typeof Image === 'undefined') return;
+  if (!titleHeroMaleImg) {
+    titleHeroMaleImg = new Image();
+    titleHeroMaleImg.onload = () => {
+      titleHeroMaleReady = true;
     };
-    titleHeroImg.src = './assets/title_hero_hd.jpg';
+    titleHeroMaleImg.src = './assets/title_hero_hd.jpg';
   }
-  return titleHeroReady ? titleHeroImg : null;
+  if (!titleHeroFemaleImg) {
+    titleHeroFemaleImg = new Image();
+    titleHeroFemaleImg.onload = () => {
+      titleHeroFemaleReady = true;
+    };
+    titleHeroFemaleImg.src = './assets/title_hero_female_hd.jpg';
+  }
+}
+
+function getTitleHeroImages(): HTMLImageElement[] {
+  ensureTitleHeroImages();
+  const list: HTMLImageElement[] = [];
+  if (titleHeroMaleReady && titleHeroMaleImg) list.push(titleHeroMaleImg);
+  if (titleHeroFemaleReady && titleHeroFemaleImg) list.push(titleHeroFemaleImg);
+  return list;
+}
+
+function getDivisionHeroImage(division: GenderDivision): HTMLImageElement | null {
+  ensureTitleHeroImages();
+  if (division === 'female') {
+    if (titleHeroFemaleReady && titleHeroFemaleImg) return titleHeroFemaleImg;
+    return titleHeroMaleReady ? titleHeroMaleImg : null;
+  }
+  if (titleHeroMaleReady && titleHeroMaleImg) return titleHeroMaleImg;
+  return titleHeroFemaleReady ? titleHeroFemaleImg : null;
 }
 
 /** Dibuja un panel o botón estilo Apple iOS 26 Liquid Glass sobre el canvas (vidrio translúcido + reflejo especular superior) */
@@ -123,11 +152,31 @@ export function drawTitleScreen(ctx: CanvasRenderingContext2D, time: number): vo
   ctx.fillStyle = '#06090d';
   ctx.fillRect(0, 0, W, H);
 
-  const hero = getTitleHeroImage();
-  if (hero) {
+  const heroes = getTitleHeroImages();
+  if (heroes.length > 0) {
     ctx.save();
     ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(hero, 0, 0, W, H);
+    if (heroes.length === 1) {
+      ctx.drawImage(heroes[0], 0, 0, W, H);
+    } else {
+      // Rotación automática suave entre chicos y chicas cada 5.5 s con cross-fade de 1.1 s
+      const slideDur = 5.5;
+      const fadeDur = 1.1;
+      const cycle = time / slideDur;
+      const idxA = (Math.floor(cycle) + initialTitleHeroOffset) % heroes.length;
+      const idxB = (idxA + 1) % heroes.length;
+      const phase = (time % slideDur) / slideDur;
+      const fadeStart = 1 - fadeDur / slideDur;
+      ctx.drawImage(heroes[idxA], 0, 0, W, H);
+      if (phase > fadeStart) {
+        const t = (phase - fadeStart) / (1 - fadeStart);
+        // Smoothstep para una transición súper limpia
+        const alpha = t * t * (3 - 2 * t);
+        ctx.globalAlpha = alpha;
+        ctx.drawImage(heroes[idxB], 0, 0, W, H);
+        ctx.globalAlpha = 1;
+      }
+    }
     // Viñeta suave arriba y abajo para máxima legibilidad del logo y botón
     const topVignette = ctx.createLinearGradient(0, 0, 0, 92);
     topVignette.addColorStop(0, 'rgba(6, 9, 18, 0.78)');
@@ -238,7 +287,7 @@ export function drawSelectScreen(
 
   ctx.fillStyle = '#070b14';
   ctx.fillRect(0, 0, W, H);
-  const bg = getTitleHeroImage();
+  const bg = getDivisionHeroImage(sel.division);
   if (bg) {
     ctx.save();
     ctx.imageSmoothingEnabled = true;
