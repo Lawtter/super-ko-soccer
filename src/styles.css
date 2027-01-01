@@ -63,15 +63,15 @@ body {
   display: block;
 }
 
-/* Barra superior flotante Liquid Glass (compacta, nítida y con máximo contraste) */
+/* Barra superior flotante Liquid Glass (compacta, nítida y alineada al píxel con los menús) */
 .top-utility {
   position: absolute;
-  top: max(10px, env(safe-area-inset-top));
+  top: max(4px, env(safe-area-inset-top));
   right: max(12px, env(safe-area-inset-right));
   z-index: 20;
   display: flex;
-  gap: 8px;
-  padding: 5px;
+  gap: 6px;
+  padding: 4px;
   border-radius: 999px;
   background: linear-gradient(160deg, rgba(255, 255, 255, 0.12) 0%, rgba(15, 23, 42, 0.42) 100%);
   border: 1px solid rgba(255, 255, 255, 0.22);
@@ -450,22 +450,23 @@ body.in-match .btn-help-pill {
   color: rgba(148, 163, 184, 0.85);
 }
 
-/* En celulares horizontales compactos (iPhone), mantener la cápsula Liquid Glass bien ubicada */
+/* En celulares horizontales compactos (iPhone/Android), alinear exactamente con la barra izquierda sin tocar la tarjeta */
 @media (max-height: 500px) and (orientation: landscape) {
   body:not(.in-match) .top-utility {
-    top: 8px;
+    top: 3px;
     right: max(8px, env(safe-area-inset-right));
-    gap: 5px;
-    padding: 4px;
+    gap: 4px;
+    padding: 3px;
   }
   .top-utility button {
-    height: 32px;
-    padding: 0 11px;
-    font-size: 12px;
+    height: 26px;
+    padding: 0 9px;
+    font-size: 11px;
+    gap: 5px;
   }
   .ui-ico {
-    width: 15px;
-    height: 15px;
+    width: 13px;
+    height: 13px;
   }
 }
 
