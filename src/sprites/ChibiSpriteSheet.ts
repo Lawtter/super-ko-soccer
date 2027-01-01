@@ -37,6 +37,7 @@ interface RawSheetData {
 const mainRaw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 3, rows: 2, chroma: 'magenta' };
 const run8Raw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 8, rows: 1, chroma: 'magenta' };
 const actionsRaw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 3, rows: 2, chroma: 'green' };
+const hurricane8Raw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 8, rows: 1, chroma: 'green' };
 const femaleRaw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 3, rows: 2, chroma: 'green' };
 const femaleRun8Raw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 8, rows: 1, chroma: 'green' };
 const femaleActionsRaw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 3, rows: 2, chroma: 'green' };
@@ -47,6 +48,7 @@ const pixelFemaleRaw: RawSheetData = { img: null, loaded: false, pixels: null, w
 const mainSheetCache = new Map<string, HTMLCanvasElement>();
 const run8SheetCache = new Map<string, HTMLCanvasElement>();
 const actionsSheetCache = new Map<string, HTMLCanvasElement>();
+const hurricane8SheetCache = new Map<string, HTMLCanvasElement>();
 const femaleSheetCache = new Map<string, HTMLCanvasElement>();
 const femaleRun8SheetCache = new Map<string, HTMLCanvasElement>();
 const femaleActionsSheetCache = new Map<string, HTMLCanvasElement>();
@@ -282,6 +284,10 @@ function getActionsSheet(jerseyHex: string, shortsHex: string, skinHex: string, 
   return getCachedRecolor(actionsRaw, actionsSheetCache, './assets/player_chibi_actions_sheet.jpg', 720, jerseyHex, shortsHex, skinHex, hairHex, isKeeper);
 }
 
+function getHurricane8Sheet(jerseyHex: string, shortsHex: string, skinHex: string, hairHex: string, isKeeper: boolean): HTMLCanvasElement | null {
+  return getCachedRecolor(hurricane8Raw, hurricane8SheetCache, './assets/player_chibi_hurricane8.png', 1120, jerseyHex, shortsHex, skinHex, hairHex, isKeeper);
+}
+
 function getFemaleSheet(jerseyHex: string, shortsHex: string, skinHex: string, hairHex: string, isKeeper: boolean): HTMLCanvasElement | null {
   return getCachedRecolor(femaleRaw, femaleSheetCache, './assets/player_chibi_female_sheet.jpg', 720, jerseyHex, shortsHex, skinHex, hairHex, isKeeper);
 }
@@ -414,6 +420,9 @@ export function drawChibiSprite(ctx: CanvasRenderingContext2D, p: RenderablePlay
   const actionsSheet = isFemale
     ? getFemaleActionsSheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
     : getActionsSheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper);
+  const hurricane8Sheet = !isFemale
+    ? getHurricane8Sheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
+    : null;
   const femaleSheet = isFemale
     ? getFemaleSheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
     : null;
@@ -470,6 +479,16 @@ export function drawChibiSprite(ctx: CanvasRenderingContext2D, p: RenderablePlay
       row = 0;
     }
     offsetY = 0;
+  } else if (p.state === 'hurricane' && hurricane8Sheet) {
+    // ¡BATIDORA 360° REAL DE 8 CUADROS EXTRAÍDA DE GOOGLE FLOW (giro completo frente -> perfil -> espalda -> frente)!
+    activeSheet = hurricane8Sheet;
+    usedFemaleSheet = false;
+    cellW = hurricane8Sheet.width / 8;
+    cellH = hurricane8Sheet.height;
+    col = Math.floor(p.animTime * 22) % 8;
+    row = 0;
+    drawH = 36;
+    offsetY = -2;
   } else if (p.state === 'hurricane' && actionsSheet) {
     // ¡ANIMACIÓN GIRATORIA 360° DE BATIDORA CON ESTELA DE VIENTO!
     activeSheet = actionsSheet;
