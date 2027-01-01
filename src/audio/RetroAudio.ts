@@ -9,6 +9,7 @@ class RetroAudio {
   private bgmDuckUntil = 0;
   private bgmRunning = false;
   private noiseBuf: AudioBuffer | null = null;
+  private beesNodes: { oscs: OscillatorNode[]; gain: GainNode } | null = null;
 
   private ensure(): AudioContext | null {
     if (this.muted) return null;
@@ -71,6 +72,100 @@ class RetroAudio {
     if (this.bgmTimer !== null) {
       window.clearInterval(this.bgmTimer);
       this.bgmTimer = null;
+    }
+    this.stopBeesSwarm();
+  }
+
+  /** Inicia el zumbido realista continuo de un enjambre de abejas hasta que termine el tiro! */
+  public startBeesSwarm(): void {
+    const ctx = this.ensure();
+    if (!ctx) return;
+    this.stopBeesSwarm();
+    const now = ctx.currentTime;
+
+    const master = ctx.createGain();
+    master.gain.setValueAtTime(0.01, now);
+    // Crece mientras las abejas se juntan y salen volando en enjambre!
+    master.gain.linearRampToValueAtTime(0.32, now + 0.55);
+
+    // Doble filtro resonante que reproduce el timbre nasal inconfundible de alas de abejas ("bzzzzz!")
+    const bpLow = ctx.createBiquadFilter();
+    bpLow.type = 'bandpass';
+    bpLow.frequency.value = 620;
+    bpLow.Q.value = 1.4;
+
+    const bpHigh = ctx.createBiquadFilter();
+    bpHigh.type = 'peaking';
+    bpHigh.frequency.value = 1850;
+    bpHigh.gain.value = 8;
+
+    bpLow.connect(bpHigh);
+    bpHigh.connect(master);
+    master.connect(ctx.destination);
+
+    const oscs: OscillatorNode[] = [];
+    // 6 abejas individuales con frecuencias y aleteos distintos para un enjambre vivo y real
+    const beeFreqs = [138, 152, 169, 186, 204, 226];
+    beeFreqs.forEach((baseF, idx) => {
+      const osc = ctx.createOscillator();
+      const lfo = ctx.createOscillator();
+      const lfoG = ctx.createGain();
+      const amLfo = ctx.createOscillator();
+      const amGain = ctx.createGain();
+      const voiceGain = ctx.createGain();
+
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(baseF, now);
+      osc.frequency.linearRampToValueAtTime(baseF * 1.18, now + 0.75);
+
+      // Vibración rápida de alas (FM)
+      lfo.type = 'sine';
+      lfo.frequency.setValueAtTime(19 + idx * 4.5, now);
+      lfoG.gain.setValueAtTime(16 + (idx % 3) * 6, now);
+      lfo.connect(lfoG);
+      lfoG.connect(osc.frequency);
+
+      // Aleteo pulsante de volumen (AM)
+      amLfo.type = 'sine';
+      amLfo.frequency.setValueAtTime(8 + idx * 2.3, now);
+      amGain.gain.setValueAtTime(0.06, now);
+      amLfo.connect(amGain);
+      amGain.connect(voiceGain.gain);
+
+      voiceGain.gain.setValueAtTime(0.14, now);
+      osc.connect(voiceGain);
+      voiceGain.connect(bpLow);
+
+      osc.start(now);
+      lfo.start(now);
+      amLfo.start(now);
+      oscs.push(osc, lfo, amLfo);
+    });
+
+    this.beesNodes = { oscs, gain: master };
+  }
+
+  /** Detiene suavemente el zumbido de abejas cuando el tiro termina */
+  public stopBeesSwarm(): void {
+    if (!this.beesNodes) return;
+    const { oscs, gain } = this.beesNodes;
+    this.beesNodes = null;
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    try {
+      gain.gain.cancelScheduledValues(now);
+      gain.gain.setValueAtTime(Math.max(0.001, gain.gain.value), now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+      oscs.forEach((o) => {
+        try {
+          o.stop(now + 0.18);
+        } catch {
+          // ignore already stopped
+        }
+      });
+    } catch {
+      // ignore
     }
   }
 
@@ -559,36 +654,9 @@ class RetroAudio {
       return;
     }
 
-    // 6) ENJAMBRE DE ABEJAS -> 5 voces densas de zumbido eléctrico realista!
+    // 6) ENJAMBRE DE ABEJAS -> Zumbido realista continuo hasta que el tiro termina!
     if (superType === 'bees') {
-      [168, 181, 195, 209, 224].forEach((freq, i) => {
-        const osc = ctx.createOscillator();
-        const mod = ctx.createOscillator();
-        const modG = ctx.createGain();
-        const g = ctx.createGain();
-        osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(freq, now);
-        osc.frequency.linearRampToValueAtTime(freq + 42, now + 0.48);
-        osc.frequency.linearRampToValueAtTime(freq - 24, now + 1.22);
-        mod.frequency.setValueAtTime(16 + i * 6, now);
-        modG.gain.setValueAtTime(22, now);
-        mod.connect(modG);
-        modG.connect(osc.frequency);
-        const bp = ctx.createBiquadFilter();
-        bp.type = 'bandpass';
-        bp.frequency.value = 1150;
-        bp.Q.value = 2.8;
-        g.gain.setValueAtTime(0.01, now);
-        g.gain.linearRampToValueAtTime(0.11, now + 0.14);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 1.25);
-        osc.connect(bp);
-        bp.connect(g);
-        g.connect(ctx.destination);
-        osc.start(now);
-        mod.start(now);
-        osc.stop(now + 1.28);
-        mod.stop(now + 1.28);
-      });
+      this.startBeesSwarm();
       return;
     }
 

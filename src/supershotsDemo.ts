@@ -579,6 +579,9 @@ function update(dt: number): void {
     keeper.y += (ty - keeper.y) * Math.min(1, dt * 6);
   }
 
+  if (!ball.active || currentShot !== 'bees') {
+    audio.stopBeesSwarm();
+  }
   if (ball.active) {
     ball.trail.push({ x: ball.x, y: ball.y, z: ball.z });
     if (ball.trail.length > 16) ball.trail.shift();
@@ -1375,6 +1378,9 @@ function render(): void {
     }
   }
 
+  if (!ball.active || currentShot !== 'bees') {
+    audio.stopBeesSwarm();
+  }
   if (ball.active) {
     // ¡Los Súper Tiros SIEMPRE se ven en 2D HD bien animados (solo el skin del jugador cambia entre 8-bit y 2D HD)!
     ctx.imageSmoothingEnabled = true;

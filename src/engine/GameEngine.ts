@@ -992,6 +992,10 @@ export class GameEngine {
   }
 
   private updateSurfaceParticles(dt: number): void {
+    if (this.phase !== 'playing' || this.ball.superType !== 'bees') {
+      audio.stopBeesSwarm();
+    }
+
     if (this.phase === 'playing') {
       // --- TORMENTA DE ARENA EN LA CANCHA DE ARENA ---
       if (this.pitch.id === 'sand') {
