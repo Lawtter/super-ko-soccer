@@ -247,26 +247,24 @@ export function drawSelectScreen(
     ctx.restore();
   }
 
-  // Encabezado con monedas, diamantes, modo y división Masculino/Femenino!
-  ctx.textAlign = 'left';
-  ctx.fillStyle = '#fde047';
-  ctx.font = 'bold 8px monospace';
-  ctx.fillText(`🪙${playerProfile.data.coins} 💎${playerProfile.data.diamonds}`, 14, 15);
-
-  // Botones de modo + Dificultad CPU (el sexo ♂/♀ ahora está dentro de cada tarjeta de equipo!)
+  // Cápsula Liquid Glass arriba a la IZQUIERDA (x: 14..216) dejando toda la derecha libre para Wi-Fi / Tienda / Guía / Menú!
+  drawLiquidGlassRect(ctx, 14, 3, 204, 18, 9, {
+    tint: 'rgba(15, 23, 42, 0.44)',
+    border: 'rgba(255, 255, 255, 0.22)',
+  });
   const quickActive = sel.mode === 'quick';
   const diff = DIFFICULTIES[sel.difficultyIdx] ?? DIFFICULTIES[1];
-  drawPillBtn(ctx, 108, 4, 72, 16, '⚽ RÁPIDO', quickActive, '#2563eb');
-  drawPillBtn(ctx, 186, 4, 68, 16, '🏆 COPA', !quickActive, '#d97706');
+  drawPillBtn(ctx, 17, 5, 58, 14, 'RÁPIDO', quickActive, '#38bdf8');
+  drawPillBtn(ctx, 78, 5, 52, 14, 'COPA', !quickActive, '#facc15');
   drawPillBtn(
     ctx,
-    260,
-    4,
-    92,
-    16,
-    sel.mode === 'cup' ? '📈 PROGRESIVA' : diff.label,
+    133,
+    5,
+    82,
+    14,
+    sel.mode === 'cup' ? 'PROGRESIVA' : diff.label,
     true,
-    sel.mode === 'cup' ? '#475569' : diff.color
+    sel.mode === 'cup' ? '#94a3b8' : diff.color
   );
 
   const uTeam = TEAMS[sel.userTeamIdx];
@@ -330,25 +328,36 @@ export function drawSelectScreen(
   ctx.font = '600 7px "Segoe UI", system-ui, sans-serif';
   ctx.fillText(tactic.desc.slice(0, 32), rx + 8, rowY + 38);
 
-  // Botón iniciar partido / copa — Cápsula Liquid Glass luminosa
-  const btnW = 244;
-  drawLiquidGlassRect(ctx, W / 2 - btnW / 2, 198, btnW, 28, 14, {
-    tint: sel.mode === 'cup' ? 'rgba(217, 119, 6, 0.58)' : 'rgba(22, 163, 74, 0.58)',
-    border: sel.mode === 'cup' ? 'rgba(253, 224, 71, 0.82)' : 'rgba(134, 239, 172, 0.82)',
-    glow: sel.mode === 'cup' ? 'rgba(245, 158, 11, 0.45)' : 'rgba(34, 197, 94, 0.45)',
+  // Botón iniciar partido / copa — Cápsula Liquid Glass elegante (mismo estilo cristalino que Wi-Fi / Tienda!)
+  const btnW = 210;
+  drawLiquidGlassRect(ctx, W / 2 - btnW / 2, 198, btnW, 26, 13, {
+    tint: sel.mode === 'cup' ? 'rgba(245, 158, 11, 0.34)' : 'rgba(34, 197, 94, 0.34)',
+    border: sel.mode === 'cup' ? 'rgba(253, 224, 71, 0.58)' : 'rgba(134, 239, 172, 0.58)',
+    glow: sel.mode === 'cup' ? 'rgba(245, 158, 11, 0.32)' : 'rgba(34, 197, 94, 0.32)',
     active: true,
   });
   ctx.textAlign = 'center';
   ctx.fillStyle = '#ffffff';
-  ctx.font = '800 11px "Segoe UI", system-ui, sans-serif';
+  ctx.font = '700 10.5px -apple-system, "Segoe UI", system-ui, sans-serif';
   ctx.fillText(
-    sel.mode === 'cup' ? '🏆  INICIAR COPA  (ENTER)' : '⚽  JUGAR PARTIDO  (ENTER)',
+    sel.mode === 'cup' ? 'INICIAR COPA' : 'JUGAR PARTIDO',
     W / 2,
-    216
+    214.5
   );
 
+  // Saldo compacto en cápsula Liquid Glass abajo-izquierda (sin estorbar arriba!)
+  drawLiquidGlassRect(ctx, 18, 202, 80, 18, 9, {
+    tint: 'rgba(15, 23, 42, 0.48)',
+    border: 'rgba(255, 255, 255, 0.22)',
+  });
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#fef9c3';
+  ctx.font = '700 7.5px -apple-system, "Segoe UI", system-ui, sans-serif';
+  ctx.fillText(`🪙 ${playerProfile.data.coins}   💎 ${playerProfile.data.diamonds}`, 58, 213.5);
+
+  ctx.textAlign = 'center';
   ctx.fillStyle = 'rgba(148, 163, 184, 0.85)';
-  ctx.font = '600 7.2px "Segoe UI", system-ui, sans-serif';
+  ctx.font = '600 7px -apple-system, "Segoe UI", system-ui, sans-serif';
   ctx.fillText('TIP: ABRE TIENDA ARRIBA PARA EQUIPAR SKINS 2D HD Y SÚPER TIROS', W / 2, H - 4);
 }
 
@@ -362,15 +371,16 @@ function drawPillBtn(
   active: boolean,
   activeColor: string
 ): void {
+  // Mismo acabado cristal translúcido iOS 26 Liquid Glass que los botones Wi-Fi / Tienda / Menú!
   drawLiquidGlassRect(ctx, x, y, w, h, h / 2, {
-    tint: active ? activeColor + '88' : 'rgba(15, 23, 42, 0.52)',
-    border: active ? 'rgba(255, 255, 255, 0.65)' : 'rgba(255, 255, 255, 0.2)',
+    tint: active ? activeColor + '42' : 'rgba(255, 255, 255, 0.08)',
+    border: active ? activeColor + 'aa' : 'rgba(255, 255, 255, 0.22)',
     active,
   });
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#ffffff';
-  ctx.font = '700 7.8px "Segoe UI", system-ui, sans-serif';
-  ctx.fillText(text, x + w / 2, y + 11);
+  ctx.fillStyle = active ? '#ffffff' : 'rgba(226, 232, 240, 0.82)';
+  ctx.font = '700 7.4px -apple-system, "Segoe UI", system-ui, sans-serif';
+  ctx.fillText(text, x + w / 2, y + h * 0.68);
 }
 
 function drawCupInfoCard(
@@ -480,14 +490,17 @@ function drawTeamCard(
       : rawCustomShot;
   const shotLabel = customShot ? SUPER_SHOT_NAMES[customShot] : team.superShotName;
 
-  ctx.fillStyle = '#1e293b';
-  ctx.fillRect(x + 8, y + 86, w - 74, 20);
+  // Etiqueta del Súper Tiro en cápsula Liquid Glass sutil
+  drawLiquidGlassRect(ctx, x + 8, y + 86, w - 74, 20, 10, {
+    tint: 'rgba(15, 23, 42, 0.45)',
+    border: 'rgba(255, 255, 255, 0.16)',
+  });
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#fde047';
-  ctx.font = 'bold 7.5px monospace';
-  ctx.fillText(`⚡ ${shotLabel}`, x + 8 + (w - 74) / 2, y + 99);
+  ctx.fillStyle = '#fef08a';
+  ctx.font = '700 7.2px -apple-system, "Segoe UI", system-ui, sans-serif';
+  ctx.fillText(`⚡ ${shotLabel}`, x + 8 + (w - 74) / 2, y + 98.5);
 
-  // Botón grande y despejado de sexo (♂ MASC / ♀ FEM) abajo-derecha de la tarjeta (nunca tapado por el menú superior!)
+  // Botón Liquid Glass de sexo (♂ MASC / ♀ FEM) abajo-derecha de la tarjeta
   drawPillBtn(
     ctx,
     x + w - 62,
@@ -496,7 +509,7 @@ function drawTeamCard(
     20,
     division === 'female' ? '♀ FEM' : '♂ MASC',
     true,
-    division === 'female' ? '#db2777' : '#0284c7'
+    division === 'female' ? '#ec4899' : '#38bdf8'
   );
 }
 

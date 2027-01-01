@@ -546,15 +546,15 @@ canvas.addEventListener('pointerdown', (e) => {
   }
 
   if (screen === 'select') {
-    // Selector de modo y Dificultad CPU arriba
-    if (cy <= 22) {
-      if (cx >= 106 && cx <= 182) {
+    // Selector de modo y Dificultad CPU arriba a la izquierda (x: 14..216, sin chocar con Wi-Fi/Tienda/Menú a la derecha!)
+    if (cy <= 23) {
+      if (cx >= 14 && cx <= 76) {
         selectState.mode = 'quick';
         audio.blip();
-      } else if (cx >= 184 && cx <= 256) {
+      } else if (cx >= 77 && cx <= 131) {
         selectState.mode = 'cup';
         audio.blip();
-      } else if (cx >= 258 && cx <= 355 && selectState.mode === 'quick') {
+      } else if (cx >= 132 && cx <= 218 && selectState.mode === 'quick') {
         selectState.difficultyIdx = (selectState.difficultyIdx + 1) % DIFFICULTIES.length;
         audio.blip();
       }
