@@ -699,7 +699,7 @@ function startSession(): void {
         teamB: oppIdx,
       })),
       pitches,
-      difficulties: ['easy', 'normal', 'normal', 'normal', 'hard', 'hard', 'legend', 'legend'],
+      difficulties: ['normal', 'normal', 'hard', 'hard', 'hard', 'legend', 'legend', 'legend'],
     };
     audio.confirm();
     screen = 'bracket';

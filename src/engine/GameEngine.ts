@@ -2156,10 +2156,11 @@ export class GameEngine {
         // ¡SOLO los jugadores principales (capitanes) cargan el Súper Tiro corriendo con el balón!
         if (p.isCaptain && p.teamIndex === 1 && !this.p2Controlled) {
           const spd = Math.hypot(p.vx, p.vy);
-          if (spd > 20 && p.z <= 0.1) {
+          if (spd > 18 && p.z <= 0.1) {
             this.dribbleHoldTime[1] += dt;
-            const escalate = 1 + Math.min(2.2, this.dribbleHoldTime[1] * 0.4);
-            this.addSuperCharge(1, GAME_CONFIG.SUPER_GAIN_DRIBBLE_PER_SEC * escalate * dt);
+            const escalate = 1 + Math.min(2.6, this.dribbleHoldTime[1] * 0.48);
+            const diffChargeBoost = 1 + this.difficulty.skillRate * 0.55;
+            this.addSuperCharge(1, GAME_CONFIG.SUPER_GAIN_DRIBBLE_PER_SEC * escalate * diffChargeBoost * dt);
           }
         }
 
@@ -2203,13 +2204,14 @@ export class GameEngine {
               oppKeeper.koTimer > 0 ||
               Math.abs(oppKeeper.x - goalX) > 32;
 
-            if (openGoal && distGoal < 275) {
-              const useSuper = this.canUseSuperShot(p) && distGoal < 250;
+            if (openGoal && distGoal < 290) {
+              const useSuper = this.canUseSuperShot(p) && distGoal < 290;
               this.shootBall(p, attackDir, 0, useSuper, false);
-            } else if (this.canUseSuperShot(p) && distGoal < 250) {
-              const goalAim = (Math.random() - 0.5) * 0.32;
-              this.shootBall(p, attackDir, goalAim, true, false);
-            } else if (distGoal < 175) {
+            } else if (this.canUseSuperShot(p) && distGoal < 315) {
+              const goalMidY = (GAME_CONFIG.GOAL_TOP + GAME_CONFIG.GOAL_BOTTOM) / 2;
+              const smartAim = oppKeeper && oppKeeper.y > goalMidY ? -0.28 : 0.28;
+              this.shootBall(p, attackDir, smartAim, true, false);
+            } else if (distGoal < 195) {
               // Apuntar limpio al rincón contrario al arquero dentro de los palos (sin patear a lo loco a los jugadores!)
               const goalMidY = (GAME_CONFIG.GOAL_TOP + GAME_CONFIG.GOAL_BOTTOM) / 2;
               const cornerDir = oppKeeper && oppKeeper.y > goalMidY ? -0.35 : 0.35;
