@@ -2,7 +2,7 @@ import type { DifficultyId } from '../config/gameConfig';
 import { PITCHES } from '../data/pitches';
 import { TEAMS, type GenderDivision, type SuperShotType } from '../data/teams';
 
-const WC_STORAGE_KEY = 'super_ko_soccer_worldcup_v1';
+const WC_STORAGE_KEY_PREFIX = 'super_ko_soccer_worldcup_v1_';
 
 export type WorldCupStage = 'groups' | 'qf' | 'sf' | 'final' | 'champion' | 'eliminated';
 
@@ -153,36 +153,48 @@ export function computeGroupStandings(group: WorldCupGroup): GroupStanding[] {
 
 class WorldCupManagerStore {
   public state: WorldCupState | null = null;
+  public activeDivision: GenderDivision = 'male';
 
   constructor() {
-    this.state = this.load();
+    this.state = this.loadForDivision('male');
   }
 
-  public load(): WorldCupState | null {
+  public loadForDivision(division: GenderDivision): WorldCupState | null {
+    this.activeDivision = division;
     try {
-      const raw = localStorage.getItem(WC_STORAGE_KEY);
-      if (!raw) return null;
+      const raw = localStorage.getItem(WC_STORAGE_KEY_PREFIX + division);
+      if (!raw) {
+        this.state = null;
+        return null;
+      }
       const parsed = JSON.parse(raw) as WorldCupState;
-      if (!parsed || !Array.isArray(parsed.groups) || parsed.groups.length !== 4) return null;
+      if (!parsed || !Array.isArray(parsed.groups) || parsed.groups.length !== 4) {
+        this.state = null;
+        return null;
+      }
+      this.state = parsed;
       return parsed;
     } catch {
+      this.state = null;
       return null;
     }
   }
 
   public save(): void {
     try {
+      const key = WC_STORAGE_KEY_PREFIX + (this.state?.division ?? this.activeDivision);
       if (this.state) {
-        localStorage.setItem(WC_STORAGE_KEY, JSON.stringify(this.state));
+        localStorage.setItem(key, JSON.stringify(this.state));
       } else {
-        localStorage.removeItem(WC_STORAGE_KEY);
+        localStorage.removeItem(key);
       }
     } catch {
       // ignore storage errors
     }
   }
 
-  public reset(): void {
+  public reset(division?: GenderDivision): void {
+    if (division) this.activeDivision = division;
     this.state = null;
     this.save();
   }

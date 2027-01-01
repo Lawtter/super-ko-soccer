@@ -26,6 +26,7 @@ export interface RenderablePlayer {
   y: number;
   z: number;
   facing: number; // 1 derecha, -1 izquierda
+  vy?: number;
   state: PlayerAnimState;
   animTime: number;
   runPhase?: number;

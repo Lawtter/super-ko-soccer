@@ -936,8 +936,16 @@ function renderPlayerSpriteInternal(
   } else if (p.state === 'dive') {
     col = usedFemaleSheet ? 0 : 1;
     row = 1;
-    rot = -0.22;
-    offsetY = -4;
+    if (p.isKeeper) {
+      // ¡Volada horizontal de arquero hacia los palos!
+      rot = (p.vy ?? 0) < -10 ? -0.95 : (p.vy ?? 0) > 10 ? 0.95 : -0.75;
+      scaleX = 1.16;
+      scaleY = 0.92;
+      offsetY = -5;
+    } else {
+      rot = -0.22;
+      offsetY = -4;
+    }
   } else if (p.state === 'run' && run8Sheet) {
     // ¡SECUENCIA FLUIDA REAL DE 8 CUADROS PARA HOMBRES Y MUJERES CON VELOCIDAD PROPORCIONAL (caminar/trotar vs correr rápido)!
     activeSheet = run8Sheet;

@@ -204,71 +204,71 @@ class RetroAudio {
     }
   }
 
-  /** Música épica (riff de 1.6s) cuando se ejecuta cualquier Súper Tiro (atenúa la música de fondo!) */
-  public playSuperShotMusic(superType?: string): void {
+  /** Sonido cinematográfico de Súper Tiro: golpe de impacto + paso supersónico tipo avión (sin cornetica!) */
+  public playSuperShotMusic(_superType?: string): void {
     const ctx = this.ensure();
     if (!ctx) return;
-    this.bgmDuckUntil = ctx.currentTime + 1.85;
+    const now = ctx.currentTime;
+    this.bgmDuckUntil = now + 1.45;
 
-    const isLegendary =
-      superType === 'meteor' ||
-      superType === 'phoenix' ||
-      superType === 'dragon' ||
-      superType === 'portal' ||
-      superType === 'ufo';
-    const isParty =
-      superType === 'disco' ||
-      superType === 'heart' ||
-      superType === 'beer' ||
-      superType === 'unicorn' ||
-      superType === 'rubik';
+    // 1) GOLPE DE IMPACTO PROFUNDO (boom cinético al patear)
+    const punch = ctx.createOscillator();
+    const punchGain = ctx.createGain();
+    punch.type = 'sine';
+    punch.frequency.setValueAtTime(165, now);
+    punch.frequency.exponentialRampToValueAtTime(34, now + 0.24);
+    punchGain.gain.setValueAtTime(0.46, now);
+    punchGain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+    punch.connect(punchGain);
+    punchGain.connect(ctx.destination);
+    punch.start(now);
+    punch.stop(now + 0.3);
 
-    if (isLegendary) {
-      // Riff épico anime dramático (metales + arpegio ascendente + caída de bajo)
-      const seq = [
-        { f: 440, t: 0.0, d: 0.1 },
-        { f: 523.25, t: 0.1, d: 0.1 },
-        { f: 659.25, t: 0.2, d: 0.12 },
-        { f: 880, t: 0.34, d: 0.22 },
-        { f: 783.99, t: 0.58, d: 0.12 },
-        { f: 880, t: 0.72, d: 0.14 },
-        { f: 1046.5, t: 0.88, d: 0.45 },
-      ];
-      seq.forEach((n) => {
-        this.tone(n.f, n.f * 1.01, n.d, 'sawtooth', 0.11, n.t);
-        this.tone(n.f * 0.5, n.f * 0.5, n.d, 'triangle', 0.1, n.t);
-      });
-    } else if (isParty) {
-      // Riff latino-disco alegre y bailable
-      const seq = [
-        { f: 523.25, t: 0.0, d: 0.09 },
-        { f: 659.25, t: 0.1, d: 0.09 },
-        { f: 783.99, t: 0.2, d: 0.1 },
-        { f: 659.25, t: 0.32, d: 0.09 },
-        { f: 880, t: 0.42, d: 0.16 },
-        { f: 783.99, t: 0.62, d: 0.12 },
-        { f: 1046.5, t: 0.76, d: 0.38 },
-      ];
-      seq.forEach((n) => {
-        this.tone(n.f, n.f, n.d, 'square', 0.09, n.t);
-        this.tone(n.f * 0.5, n.f * 0.5, n.d, 'sine', 0.1, n.t);
-      });
-    } else {
-      // Riff arcade energético de poder (Tiburón, Clásico, Relámpago, Bomba, Cohete, etc.)
-      const seq = [
-        { f: 329.63, t: 0.0, d: 0.09 },
-        { f: 392.0, t: 0.09, d: 0.09 },
-        { f: 493.88, t: 0.18, d: 0.09 },
-        { f: 659.25, t: 0.28, d: 0.18 },
-        { f: 587.33, t: 0.48, d: 0.1 },
-        { f: 659.25, t: 0.6, d: 0.12 },
-        { f: 783.99, t: 0.74, d: 0.36 },
-      ];
-      seq.forEach((n) => {
-        this.tone(n.f, n.f, n.d, 'sawtooth', 0.1, n.t);
-        this.tone(n.f * 0.5, n.f * 0.5, n.d, 'square', 0.07, n.t);
-      });
+    // 2) RUGIDO / PASO DE AVIÓN SUPERSÓNICO (efecto Doppler con ruido filtrado barriendo de agudo a grave!)
+    const dur = 1.25;
+    const len = Math.floor(ctx.sampleRate * dur);
+    const jetBuf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const ch = jetBuf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      ch[i] = Math.random() * 2 - 1;
     }
+
+    const noise = ctx.createBufferSource();
+    noise.buffer = jetBuf;
+
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.Q.setValueAtTime(2.6, now);
+    // Barrido Doppler: sube rápido al acercarse y cae grave al pasar el avión!
+    bp.frequency.setValueAtTime(420, now);
+    bp.frequency.exponentialRampToValueAtTime(2400, now + 0.26);
+    bp.frequency.exponentialRampToValueAtTime(190, now + dur);
+
+    const jetGain = ctx.createGain();
+    jetGain.gain.setValueAtTime(0.02, now);
+    jetGain.gain.linearRampToValueAtTime(0.36, now + 0.24);
+    jetGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+    noise.connect(bp);
+    bp.connect(jetGain);
+    jetGain.connect(ctx.destination);
+    noise.start(now);
+    noise.stop(now + dur + 0.02);
+
+    // 3) Turbina grave acompañando el paso del viento
+    const turbine = ctx.createOscillator();
+    const tGain = ctx.createGain();
+    turbine.type = 'triangle';
+    turbine.frequency.setValueAtTime(140, now + 0.04);
+    turbine.frequency.exponentialRampToValueAtTime(220, now + 0.28);
+    turbine.frequency.exponentialRampToValueAtTime(62, now + 1.05);
+    tGain.gain.setValueAtTime(0.01, now + 0.04);
+    tGain.gain.linearRampToValueAtTime(0.16, now + 0.26);
+    tGain.gain.exponentialRampToValueAtTime(0.001, now + 1.1);
+    turbine.connect(tGain);
+    tGain.connect(ctx.destination);
+    turbine.start(now + 0.04);
+    turbine.stop(now + 1.12);
   }
 
   private tone(

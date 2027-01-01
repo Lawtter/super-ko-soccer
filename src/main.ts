@@ -12,6 +12,7 @@ import {
   drawImpactEffects,
   drawMeteorCraters,
   drawPitch,
+  drawSandstormOverlay,
   drawStadiumFloodlights,
   drawStormWeather,
   drawSurfaceParticles,
@@ -325,9 +326,9 @@ const worldCupModal = new WorldCupModal({
     launchMatch(cur.opponentIdx, cur.pitchIdx, cur.difficulty, cur.stageLabel, cur.allowDraw);
   },
   onResetCup: () => {
-    worldCupManager.reset();
+    worldCupManager.reset(selectState.division);
     worldCupManager.startNewCup(selectState.userTeamIdx, selectState.division);
-    worldCupModal.open();
+    worldCupModal.open(true);
   },
   onCloseToSelect: () => {
     screen = 'select';
@@ -498,9 +499,46 @@ function refreshGameMenuLabels(): void {
   }
 }
 
+// --- LÍMITE DE PAUSAS EN PARTIDOS WI-FI / EN LÍNEA (30s por pausa, máximo 3 por partido) ---
+let wifiPausesLeft = 3;
+let wifiPauseRemainingSec = 0;
+let wifiNoPauseBannerTimer = 0;
+const wifiPausePill = document.createElement('div');
+wifiPausePill.className = 'wifi-pause-pill';
+document.body.appendChild(wifiPausePill);
+
+function isOnlineOrWifiMatch(): boolean {
+  return Boolean((screen === 'match' && engine?.p2Controlled) || screen === 'wifi-guest');
+}
+
+function updateWifiPausePill(): void {
+  if (wifiNoPauseBannerTimer > 0) {
+    wifiPausePill.textContent = '🚫 Sin pausas disponibles (0/3)';
+    wifiPausePill.classList.add('open', 'warn');
+    return;
+  }
+  if (isOnlineOrWifiMatch() && gameMenuOpen && wifiPauseRemainingSec > 0) {
+    wifiPausePill.textContent = `⏸ PAUSA: ${Math.ceil(wifiPauseRemainingSec)}s · Quedan ${wifiPausesLeft}/3`;
+    wifiPausePill.classList.add('open');
+    wifiPausePill.classList.remove('warn');
+  } else {
+    wifiPausePill.classList.remove('open', 'warn');
+  }
+}
+
 function openGameMenu(): void {
   if (shopModal.openState) shopModal.close();
   if (lanLobby.isOpen) lanLobby.close();
+  if (isOnlineOrWifiMatch()) {
+    if (wifiPausesLeft <= 0) {
+      wifiNoPauseBannerTimer = 2.4;
+      audio.tackle();
+      updateWifiPausePill();
+      return;
+    }
+    wifiPausesLeft -= 1;
+    wifiPauseRemainingSec = 30;
+  }
   if (screen === 'match' && engine && engine.phase === 'playing') {
     engine.phase = 'paused';
   }
@@ -508,14 +546,17 @@ function openGameMenu(): void {
   refreshGameMenuLabels();
   gameMenuOverlay?.classList.add('open');
   gameMenuOverlay?.setAttribute('aria-hidden', 'false');
+  updateWifiPausePill();
   audio.blip();
 }
 
 function closeGameMenu(): void {
   if (!gameMenuOpen) return;
   gameMenuOpen = false;
+  wifiPauseRemainingSec = 0;
   gameMenuOverlay?.classList.remove('open');
   gameMenuOverlay?.setAttribute('aria-hidden', 'true');
+  updateWifiPausePill();
   if (screen === 'match' && engine && engine.phase === 'paused') {
     engine.phase = 'playing';
   }
@@ -722,17 +763,18 @@ function launchCurrentCupMatch(): void {
 
 function startSession(): void {
   if (selectState.mode === 'cup') {
-    // Si ya hay una Copa Mundial guardada en localStorage, la retomamos exactamente donde quedó!
-    // Solo se reinicia si el jugador pulsa "🔄 Reiniciar Copa".
-    if (!worldCupManager.state) {
+    // Cargar la Copa guardada para LA DIVISIÓN ELEGIDA (♂ o ♀) — así nunca mezcla femenino con masculino!
+    const existing = worldCupManager.loadForDivision(selectState.division);
+    const isNewDraw = !existing;
+    if (!existing) {
       worldCupManager.startNewCup(selectState.userTeamIdx, selectState.division);
     } else {
-      selectState.userTeamIdx = worldCupManager.state.userTeamIdx;
-      selectState.division = worldCupManager.state.division;
+      selectState.userTeamIdx = existing.userTeamIdx;
+      selectState.division = existing.division;
     }
     cupProgress = null;
     audio.confirm();
-    worldCupModal.open();
+    worldCupModal.open(isNewDraw);
   } else {
     cupProgress = null;
     const diffId = (DIFFICULTIES[selectState.difficultyIdx] ?? DIFFICULTIES[1]).id;
@@ -748,6 +790,10 @@ function launchMatch(
   allowDraw = false
 ): void {
   audio.confirm();
+  wifiPausesLeft = 3;
+  wifiPauseRemainingSec = 0;
+  wifiNoPauseBannerTimer = 0;
+  updateWifiPausePill();
   const uTeam = TEAMS[selectState.userTeamIdx];
   const cTeam = TEAMS[cpuIdx];
   const tactic = TACTICS[selectState.tacticIdx].id;
@@ -807,6 +853,17 @@ function handlePostMatchContinue(): void {
 function update(dt: number): void {
   appTime += dt;
   syncDribbleButtonIndicator();
+  if (wifiNoPauseBannerTimer > 0) {
+    wifiNoPauseBannerTimer = Math.max(0, wifiNoPauseBannerTimer - dt);
+    updateWifiPausePill();
+  }
+  if (isOnlineOrWifiMatch() && gameMenuOpen && wifiPauseRemainingSec > 0) {
+    wifiPauseRemainingSec = Math.max(0, wifiPauseRemainingSec - dt);
+    updateWifiPausePill();
+    if (wifiPauseRemainingSec <= 0) {
+      closeGameMenu();
+    }
+  }
   if (shopModal.openState || worldCupModal.openState) return;
 
   const inp = input.poll();
@@ -1265,6 +1322,16 @@ function render(): void {
 
     if (activeEngine.pitch.id === 'storm') {
       drawStormWeather(ctx, activeEngine.activePuddles, activeEngine.stormLightning, camX, camY);
+    }
+    if (activeEngine.pitch.id === 'sand' && activeEngine.sandstorm.intensity > 0.02) {
+      drawSandstormOverlay(
+        ctx,
+        GAME_CONFIG.CANVAS_W,
+        GAME_CONFIG.VIEW_H,
+        activeEngine.sandstorm.dirX,
+        activeEngine.sandstorm.intensity,
+        appTime
+      );
     }
     if (activeEngine.ball.superType === 'disco') {
       drawDiscoStageLights(ctx, GAME_CONFIG.CANVAS_W, GAME_CONFIG.VIEW_H, appTime);

@@ -3533,3 +3533,51 @@ export function drawImpactEffects(
     ctx.restore();
   }
 }
+
+
+/** Efecto polvoriento y ráfagas de arena volando en el aire durante la Tormenta de Arena */
+export function drawSandstormOverlay(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  dirX: number,
+  intensity: number,
+  time: number
+): void {
+  if (intensity <= 0.02) return;
+  ctx.save();
+  // Neblina dorada polvorienta cubriendo la cancha
+  const haze = ctx.createLinearGradient(0, 0, w, h);
+  haze.addColorStop(0, `rgba(217, 155, 67, ${0.26 * intensity})`);
+  haze.addColorStop(0.5, `rgba(245, 198, 118, ${0.34 * intensity})`);
+  haze.addColorStop(1, `rgba(180, 120, 48, ${0.28 * intensity})`);
+  ctx.fillStyle = haze;
+  ctx.fillRect(0, 0, w, h);
+
+  // Ráfagas rápidas de arena cruzando el aire en la dirección del viento
+  const dir = dirX >= 0 ? 1 : -1;
+  ctx.strokeStyle = `rgba(254, 243, 199, ${0.52 * intensity})`;
+  ctx.lineWidth = 1.2;
+  for (let i = 0; i < 36; i++) {
+    const speed = 260 + (i % 5) * 65;
+    const rawX = (time * speed * dir + i * 73) % (w + 80);
+    const sx = rawX < -40 ? rawX + w + 80 : rawX > w + 40 ? rawX - (w + 80) : rawX;
+    const sy = ((i * 37 + Math.sin(time * 4 + i) * 10) % h + h) % h;
+    const len = 18 + (i % 4) * 9;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(sx + dir * len, sy + 2.5);
+    ctx.stroke();
+  }
+
+  // Granos de polvo flotando
+  ctx.fillStyle = `rgba(253, 230, 138, ${0.65 * intensity})`;
+  for (let i = 0; i < 28; i++) {
+    const speed = 190 + (i % 4) * 55;
+    const rawX = (time * speed * dir + i * 51) % w;
+    const px = rawX < 0 ? rawX + w : rawX;
+    const py = ((i * 29 + Math.cos(time * 5 + i) * 8) % h + h) % h;
+    ctx.fillRect(px, py, 2, 1.5);
+  }
+  ctx.restore();
+}

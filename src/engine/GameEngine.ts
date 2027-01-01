@@ -198,6 +198,23 @@ export class GameEngine {
   /** Aliado seleccionado con 1er toque en cancha esperando el 2do toque de destino táctico */
   public selectedTacticalAllyId: number | null = null;
 
+  /** Tormenta de arena periódica en la cancha de arena: empuja jugadores y mueve mucho más rápido el balón suelto */
+  public sandstorm: {
+    active: boolean;
+    timer: number;
+    cooldown: number;
+    dirX: number;
+    dirY: number;
+    intensity: number;
+  } = {
+    active: false,
+    timer: 0,
+    cooldown: 12,
+    dirX: 1,
+    dirY: 0,
+    intensity: 0,
+  };
+
   /** Carga del agarre sosteniendo B sin balón (por equipo 0 / 1) */
   public grabChargeState: [
     { active: boolean; chargeTime: number },
@@ -976,6 +993,40 @@ export class GameEngine {
 
   private updateSurfaceParticles(dt: number): void {
     if (this.phase === 'playing') {
+      // --- TORMENTA DE ARENA EN LA CANCHA DE ARENA ---
+      if (this.pitch.id === 'sand') {
+        const st = this.sandstorm;
+        if (st.active) {
+          st.timer -= dt;
+          st.intensity = Math.min(1, st.intensity + dt * 1.8);
+          // Empuja suavemente a todos los jugadores en la dirección del viento
+          for (const pl of this.players) {
+            if (pl.koTimer > 0) continue;
+            pl.vx += st.dirX * 44 * dt;
+            pl.vy += st.dirY * 16 * dt;
+          }
+          // Si el balón NO está en posesión de nadie, el viento lo mueve MUCHÍSIMO más rápido!
+          if (this.ball.ownerId === null && !this.ball.superType) {
+            this.ball.vx += st.dirX * 175 * dt;
+            this.ball.vy += st.dirY * 52 * dt;
+          }
+          if (st.timer <= 0) {
+            st.active = false;
+            st.cooldown = 13 + Math.random() * 6;
+          }
+        } else {
+          st.intensity = Math.max(0, st.intensity - dt * 1.6);
+          st.cooldown -= dt;
+          if (st.cooldown <= 0) {
+            st.active = true;
+            st.timer = 5.5;
+            st.dirX = Math.random() < 0.5 ? 1 : -1;
+            st.dirY = (Math.random() - 0.5) * 0.5;
+            this.showBanner('🏜️ ¡TORMENTA DE ARENA!', st.dirX > 0 ? 'VIENTO FUERTE ➔' : '⬅ VIENTO FUERTE', 1.6, '#f59e0b');
+          }
+        }
+      }
+
       for (const p of this.players) {
         if (p.z > 2 || p.koTimer > 0) continue;
         const spd = Math.hypot(p.vx, p.vy);
@@ -1310,9 +1361,11 @@ export class GameEngine {
       const moveSpeed = inSandPit ? baseCarrySpeed * 0.82 : baseCarrySpeed;
       const targetVx = input.dx * moveSpeed;
       const targetVy = input.dy * moveSpeed;
-      // Si está en medio del impulso de Driblado (dribbleDashTimer > 0), mantiene el impulso direccional!
+      // Si está en medio del empuje inicial de Driblado, decae suavemente (empuje puntual, no velocidad constante)
       if (cap.dribbleDashTimer > 0) {
         cap.dribbleDashTimer = Math.max(0, cap.dribbleDashTimer - dt);
+        cap.vx *= 0.9;
+        cap.vy *= 0.9;
       } else {
         // Física de tracción: en Hielo (traction = 0.045) patina y derrapa suavemente!
         const isIce = this.pitch.id === 'ice';
@@ -1497,11 +1550,11 @@ export class GameEngine {
           const dirX = Math.abs(input.dx) + Math.abs(input.dy) > 0.1 ? input.dx : cap.facing;
           const dirY = Math.abs(input.dx) + Math.abs(input.dy) > 0.1 ? input.dy : 0;
           const len = Math.hypot(dirX, dirY) || 1;
-          cap.vx = (dirX / len) * (cap.speed * 2.15);
-          cap.vy = (dirY / len) * (cap.speed * 2.15);
+          cap.vx = (dirX / len) * (cap.speed * 1.85);
+          cap.vy = (dirY / len) * (cap.speed * 1.85);
           cap.facing = cap.vx >= 0 ? 1 : -1;
-          cap.dribbleDashTimer = 0.25;
-          cap.invulnTimer = 0.58;
+          cap.dribbleDashTimer = 0.18;
+          cap.invulnTimer = 0.52;
           this.dribbleDashCooldown[teamIndex] = 15.0;
           this.dribbleDashPassedToAlly[teamIndex] = false;
           this.spawnImpact(cap.x, cap.y, cap.z + 6, '#38bdf8', '#e0f2fe', 1.05, '💨 ¡DRIBLE!', 0);
@@ -2640,51 +2693,51 @@ export class GameEngine {
       GAME_CONFIG.GOAL_BOTTOM - 6
     );
 
-    // En tiros ondulantes (Corazón, Dragón, etc.), el arquero persigue directamente la Y del balón a máxima velocidad sin saltar antes de tiempo!
-    if (isWavingSuper && comingTowardsGoal && this.ball.ownerId == null) {
-      const trackY = clamp(this.ball.y, GAME_CONFIG.GOAL_TOP + 5, GAME_CONFIG.GOAL_BOTTOM - 5);
-      this.steerTowards(gk, goalLineX, trackY, gk.speed * 1.7);
-      gk.facing = attackDir;
-      return;
-    }
-
-    // ¡ESTIRADA ACROBÁTICA DE PALO A PALO + REACCIÓN RÁPIDA A TIROS RECTOS!
-    const goalCenterY = (GAME_CONFIG.GOAL_TOP + GAME_CONFIG.GOAL_BOTTOM) / 2;
-    const aimedAtCorner = Math.abs(predictedY - goalCenterY) >= 12;
+    // ¡ESTIRADA ACROBÁTICA DE PALO A PALO!
+    // Si el arquero solo tiene 1 carga de salud (<= 34% HP), NO puede tirarse a los palos: solo corre a tapar!
+    const canDiveToPosts = gk.hp / Math.max(1, gk.maxHp) > 0.34;
     const isIncomingShot =
       comingTowardsGoal &&
       this.ball.ownerId == null &&
-      (ballSpeed > 82 || Boolean(this.ball.superType)) &&
-      timeToGoal < 0.95 &&
-      distXToGoal < 245 &&
-      predictedY >= GAME_CONFIG.GOAL_TOP - 12 &&
-      predictedY <= GAME_CONFIG.GOAL_BOTTOM + 12;
+      (ballSpeed > 78 || Boolean(this.ball.superType)) &&
+      timeToGoal < 1.0 &&
+      distXToGoal < 255 &&
+      predictedY >= GAME_CONFIG.GOAL_TOP - 16 &&
+      predictedY <= GAME_CONFIG.GOAL_BOTTOM + 16;
 
     const lateralGap = targetY - gk.y;
-    const isFastShot = ballSpeed > 115 || Boolean(this.ball.superType);
-    if (
+    const isSuperIncoming = Boolean(this.ball.superType);
+    const isFastShot = ballSpeed > 105 || isSuperIncoming;
+    const wantDive =
+      canDiveToPosts &&
       isIncomingShot &&
       isFastShot &&
-      aimedAtCorner &&
-      timeToGoal < 0.36 &&
-      distXToGoal < 105 &&
-      Math.abs(lateralGap) >= 18 &&
-      gk.z <= 2
-    ) {
-      const diveDirY = Math.sign(lateralGap);
-      // Velocidad exacta a la distancia real del balón (sin mínimo inflado que lo haga volar por encima del palo!)
+      gk.z <= 2 &&
+      ((isSuperIncoming && distXToGoal < 155 && timeToGoal < 0.62 && Math.abs(lateralGap) >= 8) ||
+        (distXToGoal < 135 && timeToGoal < 0.48 && Math.abs(lateralGap) >= 12));
+
+    if (wantDive) {
+      const diveDirY = Math.sign(lateralGap) || (targetY > (GAME_CONFIG.GOAL_TOP + GAME_CONFIG.GOAL_BOTTOM) / 2 ? 1 : -1);
       const diveSpeed = clamp(
-        Math.abs(lateralGap) / Math.max(0.18, Math.min(0.3, timeToGoal)),
-        85,
-        205
+        Math.abs(lateralGap) / Math.max(0.16, Math.min(0.28, timeToGoal)),
+        105,
+        235
       );
       gk.state = 'dive';
-      gk.stateTimer = 0.42;
-      gk.vx = clamp((goalLineX - gk.x) * 2.4, -40, 40);
+      gk.stateTimer = 0.48;
+      gk.vx = clamp((goalLineX - gk.x) * 2.6, -48, 48);
       gk.vy = diveDirY * diveSpeed;
-      gk.vz = 76;
+      gk.vz = 86;
       gk.facing = attackDir;
       audio.jump();
+      return;
+    }
+
+    // En tiros ondulantes (Corazón, Dragón, etc.), si no se tiró aún, persigue directamente la Y del balón a máxima velocidad!
+    if (isWavingSuper && comingTowardsGoal && this.ball.ownerId == null) {
+      const trackY = clamp(this.ball.y, GAME_CONFIG.GOAL_TOP + 5, GAME_CONFIG.GOAL_BOTTOM - 5);
+      this.steerTowards(gk, goalLineX, trackY, gk.speed * 1.75);
+      gk.facing = attackDir;
       return;
     }
 
@@ -2770,10 +2823,10 @@ export class GameEngine {
       if (p.rockCooldown > 0) p.rockCooldown = Math.max(0, p.rockCooldown - dt);
       if (p.tornadoCooldown > 0) p.tornadoCooldown = Math.max(0, p.tornadoCooldown - dt);
 
-      // Regeneración pasiva de resistencia del arquero: recupera 1 raya (+30 HP) cada 25s si no recibe Súper Tiro!
+      // Regeneración pasiva de resistencia del arquero: recupera 1 raya (+30 HP) cada 20s (-5s vs antes!)
       if (p.isKeeper && p.koTimer <= 0 && p.hp > 0 && p.hp < p.maxHp) {
         this.keeperRegenTimer[p.teamIndex] += dt;
-        if (this.keeperRegenTimer[p.teamIndex] >= 25) {
+        if (this.keeperRegenTimer[p.teamIndex] >= 20) {
           this.keeperRegenTimer[p.teamIndex] = 0;
           p.hp = Math.min(p.maxHp, p.hp + 30);
           p.flashTimer = 0.25;
@@ -3843,7 +3896,7 @@ export class GameEngine {
                     ? 21
                     : p.isKeeper
                       ? p.state === 'dive'
-                        ? 25
+                        ? 31
                         : 19
                       : jumpingIntoMeteor
                         ? 16
@@ -3853,7 +3906,7 @@ export class GameEngine {
             ? 30
             : p.isKeeper
               ? p.state === 'dive'
-                ? 36
+                ? 42
                 : 30
               : jumpingIntoMeteor
                 ? 28

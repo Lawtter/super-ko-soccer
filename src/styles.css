@@ -2261,3 +2261,52 @@ body.in-match .btn-help-pill {
   margin-top: 4px;
   font-weight: 700;
 }
+
+
+/* --- PESTAÑAS SORTEO / LLAVE EN COPA MUNDIAL --- */
+.wc-tabs {
+  display: flex;
+  gap: 8px;
+}
+.wc-tab {
+  flex: 1 1 0;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(15, 23, 42, 0.58);
+  color: #cbd5e1;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.wc-tab.active {
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.72), rgba(37, 99, 235, 0.72));
+  border-color: rgba(186, 230, 253, 0.9);
+  color: #ffffff;
+}
+
+/* --- CONTADOR FLOTANTE DE PAUSA WI-FI / EN LÍNEA (30s · MÁX 3) --- */
+.wifi-pause-pill {
+  position: fixed;
+  top: 52px;
+  right: 14px;
+  z-index: 95;
+  display: none;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(125, 211, 252, 0.75);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: #e0f2fe;
+  font-size: 12px;
+  font-weight: 900;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+}
+.wifi-pause-pill.open {
+  display: block;
+}
+.wifi-pause-pill.warn {
+  border-color: rgba(248, 113, 113, 0.85);
+  color: #fecaca;
+}

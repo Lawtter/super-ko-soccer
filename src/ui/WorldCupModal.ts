@@ -22,7 +22,10 @@ export class WorldCupModal {
   private playBtn: HTMLButtonElement;
   private resetBtn: HTMLButtonElement;
   private closeBtn: HTMLButtonElement;
+  private tabsEl: HTMLDivElement;
   private isOpen = false;
+  private activeTab: 'groups' | 'bracket' = 'groups';
+  private isNewDraw = false;
   private cbs: WorldCupModalCallbacks;
 
   constructor(cbs: WorldCupModalCallbacks) {
@@ -42,6 +45,10 @@ export class WorldCupModal {
             <button type="button" class="wc-btn-close" id="wc-close-btn">✕ Menú</button>
           </div>
         </div>
+        <div class="wc-tabs" id="wc-tabs">
+          <button type="button" class="wc-tab active" data-tab="groups">📊 Fase de Grupos (A–D)</button>
+          <button type="button" class="wc-tab" data-tab="bracket">🏆 Llave Mata-Mata (Cruces)</button>
+        </div>
         <div class="wc-body" id="wc-body"></div>
         <div class="wc-footer">
           <button type="button" class="wc-btn-play" id="wc-play-btn">⚽ JUGAR PARTIDO</button>
@@ -52,10 +59,22 @@ export class WorldCupModal {
 
     this.titleEl = this.overlay.querySelector('#wc-title')!;
     this.subEl = this.overlay.querySelector('#wc-sub')!;
+    this.tabsEl = this.overlay.querySelector('#wc-tabs')!;
     this.bodyEl = this.overlay.querySelector('#wc-body')!;
     this.playBtn = this.overlay.querySelector('#wc-play-btn')!;
     this.resetBtn = this.overlay.querySelector('#wc-reset-btn')!;
     this.closeBtn = this.overlay.querySelector('#wc-close-btn')!;
+
+    this.tabsEl.addEventListener('click', (e) => {
+      const btn = (e.target as HTMLElement | null)?.closest('.wc-tab') as HTMLElement | null;
+      if (!btn || !worldCupManager.state) return;
+      const tab = btn.dataset.tab as 'groups' | 'bracket';
+      if (tab === 'groups' || tab === 'bracket') {
+        this.activeTab = tab;
+        audio.blip();
+        this.render(worldCupManager.state);
+      }
+    });
 
     this.playBtn.addEventListener('click', () => {
       audio.confirm();
@@ -86,9 +105,11 @@ export class WorldCupModal {
     return this.isOpen;
   }
 
-  public open(): void {
+  public open(isNewDraw = false): void {
     const st = worldCupManager.state;
     if (!st) return;
+    this.isNewDraw = isNewDraw;
+    this.activeTab = st.stage === 'groups' || st.stage === 'eliminated' ? 'groups' : 'bracket';
     this.isOpen = true;
     this.overlay.classList.add('open');
     this.overlay.setAttribute('aria-hidden', 'false');
@@ -105,36 +126,52 @@ export class WorldCupModal {
     const userTeam = TEAMS[st.userTeamIdx];
 
     if (st.stage === 'champion') {
+      this.tabsEl.style.display = 'none';
       this.renderCoronation(st);
       return;
     }
 
+    this.tabsEl.style.display = 'flex';
+    this.tabsEl.querySelectorAll('.wc-tab').forEach((el) => {
+      const t = (el as HTMLElement).dataset.tab;
+      el.classList.toggle('active', t === this.activeTab);
+    });
+
+    const divTag = st.division === 'female' ? '♀ FEMENINO' : '♂ MASCULINO';
     const cur = worldCupManager.getCurrentUserMatch();
     if (st.stage === 'groups') {
-      this.titleEl.textContent = `🏆 COPA DEL MUNDO · FASE DE GRUPOS (FECHA ${st.groupRound + 1}/3)`;
+      this.titleEl.textContent = this.isNewDraw
+        ? `🎲 SORTEO OFICIAL · COPA DEL MUNDO ${divTag}`
+        : `🏆 COPA DEL MUNDO ${divTag} · GRUPOS (FECHA ${st.groupRound + 1}/3)`;
       this.subEl.textContent = cur
         ? `Tu próximo partido: ${userTeam.name} vs ${TEAMS[cur.opponentIdx].name} · Cancha: ${PITCHES[cur.pitchIdx].emoji} ${PITCHES[cur.pitchIdx].name} · Empates permitidos (pasan los 2 primeros)`
         : 'Fase de Grupos';
       this.playBtn.textContent = cur
         ? `⚽ JUGAR FECHA ${st.groupRound + 1}: ${userTeam.code} vs ${TEAMS[cur.opponentIdx].code}`
         : '⚽ CONTINUAR';
-      this.renderGroupsGrid(st);
+      if (this.activeTab === 'bracket') {
+        this.renderKnockoutBracket(st);
+      } else {
+        this.renderGroupsGrid(st);
+      }
     } else if (st.stage === 'eliminated') {
       this.titleEl.textContent = '❌ ELIMINADO EN FASE DE GRUPOS';
       this.subEl.textContent = `${userTeam.name} no quedó entre los 2 primeros de su grupo. ¡Reinicia la Copa para intentarlo de nuevo!`;
       this.playBtn.textContent = '🔄 INICIAR NUEVA COPA';
-      this.renderGroupsGrid(st);
+      if (this.activeTab === 'bracket') this.renderKnockoutBracket(st);
+      else this.renderGroupsGrid(st);
     } else {
       const stageName =
         st.stage === 'qf' ? 'CUARTOS DE FINAL' : st.stage === 'sf' ? 'SEMIFINALES' : 'GRAN FINAL MUNDIAL';
-      this.titleEl.textContent = `🏆 MATA-MATA · ${stageName}`;
+      this.titleEl.textContent = `🏆 MATA-MATA ${divTag} · ${stageName}`;
       this.subEl.textContent = cur
         ? `Eliminación directa (Gol de Oro si empatan) · ${userTeam.name} vs ${TEAMS[cur.opponentIdx].name} · ${PITCHES[cur.pitchIdx].emoji} ${PITCHES[cur.pitchIdx].name}`
         : stageName;
       this.playBtn.textContent = cur
         ? `⚡ JUGAR ${stageName}: ${userTeam.code} vs ${TEAMS[cur.opponentIdx].code}`
         : '⚽ JUGAR';
-      this.renderKnockoutBracket(st);
+      if (this.activeTab === 'groups') this.renderGroupsGrid(st);
+      else this.renderKnockoutBracket(st);
     }
   }
 
@@ -183,7 +220,7 @@ export class WorldCupModal {
   }
 
   private renderKnockoutBracket(st: WorldCupState): void {
-    const renderCard = (m: KnockoutMatch, label: string) => {
+    const renderCard = (m: KnockoutMatch, label: string, phA: string, phB: string) => {
       const tA = m.teamA >= 0 ? TEAMS[m.teamA] : null;
       const tB = m.teamB >= 0 ? TEAMS[m.teamB] : null;
       const isUserMatch = m.teamA === st.userTeamIdx || m.teamB === st.userTeamIdx;
@@ -192,11 +229,11 @@ export class WorldCupModal {
         <div class="wc-ko-card${isUserMatch ? ' user-ko' : ''}${done ? ' done' : ''}">
           <div class="wc-ko-lbl">${label}</div>
           <div class="wc-ko-row${m.winner === m.teamA && done ? ' win' : ''}">
-            <span>${tA ? `${tA.name}${(tA.worldCups ?? 0) > 0 ? ` ★${tA.worldCups}` : ''}` : 'Por definir'}</span>
+            <span>${tA ? `${tA.name}${(tA.worldCups ?? 0) > 0 ? ` ★${tA.worldCups}` : ''}` : phA}</span>
             <strong>${m.scoreA ?? '-'}</strong>
           </div>
           <div class="wc-ko-row${m.winner === m.teamB && done ? ' win' : ''}">
-            <span>${tB ? `${tB.name}${(tB.worldCups ?? 0) > 0 ? ` ★${tB.worldCups}` : ''}` : 'Por definir'}</span>
+            <span>${tB ? `${tB.name}${(tB.worldCups ?? 0) > 0 ? ` ★${tB.worldCups}` : ''}` : phB}</span>
             <strong>${m.scoreB ?? '-'}</strong>
           </div>
         </div>
@@ -207,19 +244,19 @@ export class WorldCupModal {
       <div class="wc-bracket">
         <div class="wc-col">
           <div class="wc-col-title">CUARTOS DE FINAL</div>
-          ${renderCard(st.knockout[0], 'QF 1 · 1A vs 2B')}
-          ${renderCard(st.knockout[1], 'QF 2 · 1C vs 2D')}
-          ${renderCard(st.knockout[2], 'QF 3 · 1B vs 2A')}
-          ${renderCard(st.knockout[3], 'QF 4 · 1D vs 2C')}
+          ${renderCard(st.knockout[0], 'QF 1 · Cruce A–B', '1° Grupo A', '2° Grupo B')}
+          ${renderCard(st.knockout[1], 'QF 2 · Cruce C–D', '1° Grupo C', '2° Grupo D')}
+          ${renderCard(st.knockout[2], 'QF 3 · Cruce B–A', '1° Grupo B', '2° Grupo A')}
+          ${renderCard(st.knockout[3], 'QF 4 · Cruce D–C', '1° Grupo D', '2° Grupo C')}
         </div>
         <div class="wc-col">
           <div class="wc-col-title">SEMIFINALES</div>
-          ${renderCard(st.knockout[4], 'SEMIFINAL 1')}
-          ${renderCard(st.knockout[5], 'SEMIFINAL 2')}
+          ${renderCard(st.knockout[4], 'SEMIFINAL 1', 'Ganador QF 1', 'Ganador QF 2')}
+          ${renderCard(st.knockout[5], 'SEMIFINAL 2', 'Ganador QF 3', 'Ganador QF 4')}
         </div>
         <div class="wc-col">
           <div class="wc-col-title">🏆 GRAN FINAL</div>
-          ${renderCard(st.knockout[6], 'FINAL MUNDIAL')}
+          ${renderCard(st.knockout[6], 'FINAL MUNDIAL', 'Ganador SF 1', 'Ganador SF 2')}
         </div>
       </div>
     `;

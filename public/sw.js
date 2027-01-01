@@ -1,5 +1,5 @@
 // Service Worker para Super KO Soccer (PWA instalable en iPhone / Android + modo offline)
-const CACHE_NAME = 'super-ko-soccer-v1';
+const CACHE_NAME = 'super-ko-soccer-v3';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -29,6 +29,7 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
+  if (url.pathname.includes('supershots') || url.pathname.includes('preview-')) return;
 
   event.respondWith(
     fetch(event.request)
