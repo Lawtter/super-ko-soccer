@@ -68,19 +68,28 @@ export function drawLayeredPlayer(
   const sx = Math.round(p.x - camX);
   const sy = Math.round(p.y - camY);
 
-  // Aro luminoso en el césped bajo los pies del jugador que controlas (J1 dorado / J2 azul cian -> súper visible en celular!)
-  const isControlledPlayer =
-    ((p.isCaptain && p.isUserTeam) || Boolean(p.isP2Captain)) && p.state !== 'ko';
-  if (isControlledPlayer) {
-    const isP2 = Boolean(p.isP2Captain) && !p.isUserTeam;
+  // Aro luminoso en el césped bajo los pies de los Capitanes (J1 dorado / J2 azul cian / Capitán CPU rojo carmesí!)
+  const isUserCap = p.isCaptain && p.isUserTeam;
+  const isP2Cap = Boolean(p.isP2Captain) && !p.isUserTeam;
+  const isCpuCap = p.isCaptain && !p.isUserTeam && !isP2Cap;
+  const showCaptainRing = (isUserCap || isP2Cap || isCpuCap) && p.state !== 'ko';
+  if (showCaptainRing) {
     const pulse = 0.78 + Math.sin(p.animTime * 8) * 0.22;
     ctx.save();
-    ctx.strokeStyle = isP2 ? `rgba(56, 189, 248, ${pulse})` : `rgba(250, 204, 21, ${pulse})`;
+    ctx.strokeStyle = isP2Cap
+      ? `rgba(56, 189, 248, ${pulse})`
+      : isCpuCap
+        ? `rgba(244, 63, 94, ${pulse})`
+        : `rgba(250, 204, 21, ${pulse})`;
     ctx.lineWidth = 1.9;
     ctx.beginPath();
     ctx.ellipse(sx, sy, 11.5, 4.6, 0, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.fillStyle = isP2 ? 'rgba(56, 189, 248, 0.16)' : 'rgba(250, 204, 21, 0.16)';
+    ctx.fillStyle = isP2Cap
+      ? 'rgba(56, 189, 248, 0.16)'
+      : isCpuCap
+        ? 'rgba(244, 63, 94, 0.16)'
+        : 'rgba(250, 204, 21, 0.16)';
     ctx.fill();
     ctx.restore();
   }
@@ -370,7 +379,7 @@ export function drawLayeredPlayer(
     p.hp < p.maxHp ||
     p.hasBall ||
     p.isKeeper ||
-    (p.isCaptain && p.isUserTeam) ||
+    p.isCaptain ||
     Boolean(p.isP2Captain)
   ) {
     const ratio = Math.max(0, Math.min(1, p.hp / Math.max(1, p.maxHp)));
@@ -422,11 +431,11 @@ export function drawLayeredPlayer(
     ctx.restore();
   }
 
-  // Indicador GRANDE y claro del Capitán que controlas (dorado para J1 / azul cian para J2 en celular!) + ícono 🌀 si la BATIDORA está cargada
-  const showPointer =
-    ((p.isCaptain && p.isUserTeam) || Boolean(p.isP2Captain)) && p.state !== 'ko';
+  // Indicador GRANDE y claro de los Capitanes (dorado J1 / azul cian J2 / rojo carmesí Capitán CPU!) + ícono 🌀 si la BATIDORA está cargada
+  const showPointer = (p.isCaptain || Boolean(p.isP2Captain)) && p.state !== 'ko';
   if (showPointer) {
     const isP2 = Boolean(p.isP2Captain) && !p.isUserTeam;
+    const isCpu = p.isCaptain && !p.isUserTeam && !isP2;
     const bob = Math.sin(p.animTime * 9) * 1.8;
     const indY = drawY - 47 + bob;
     ctx.save();
@@ -437,9 +446,9 @@ export function drawLayeredPlayer(
     ctx.lineTo(sx + 5.8, indY);
     ctx.closePath();
     const ptrGrad = ctx.createLinearGradient(sx, indY, sx, indY + 7.2);
-    ptrGrad.addColorStop(0, isP2 ? '#e0f2fe' : '#fef9c3');
-    ptrGrad.addColorStop(0.5, isP2 ? '#38bdf8' : '#facc15');
-    ptrGrad.addColorStop(1, isP2 ? '#0284c7' : '#d97706');
+    ptrGrad.addColorStop(0, isP2 ? '#e0f2fe' : isCpu ? '#ffe4e6' : '#fef9c3');
+    ptrGrad.addColorStop(0.5, isP2 ? '#38bdf8' : isCpu ? '#f43f5e' : '#facc15');
+    ptrGrad.addColorStop(1, isP2 ? '#0284c7' : isCpu ? '#be123c' : '#d97706');
     ctx.fillStyle = ptrGrad;
     ctx.fill();
     ctx.strokeStyle = '#090d16';

@@ -2069,6 +2069,16 @@ export class GameEngine {
         const targetY = (GAME_CONFIG.GOAL_TOP + GAME_CONFIG.GOAL_BOTTOM) / 2;
         this.steerTowards(p, targetX, targetY, p.speed * 0.78);
 
+        // ¡SOLO los jugadores principales (capitanes) cargan el Súper Tiro corriendo con el balón!
+        if (p.isCaptain && p.teamIndex === 1 && !this.p2Controlled) {
+          const spd = Math.hypot(p.vx, p.vy);
+          if (spd > 20 && p.z <= 0.1) {
+            this.dribbleHoldTime[1] += dt;
+            const escalate = 1 + Math.min(2.2, this.dribbleHoldTime[1] * 0.4);
+            this.addSuperCharge(1, GAME_CONFIG.SUPER_GAIN_DRIBBLE_PER_SEC * escalate * dt);
+          }
+        }
+
         if (p.aiThinkTimer <= 0) {
           p.aiThinkTimer =
             p.teamIndex === 1
