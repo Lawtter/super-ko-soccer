@@ -3091,6 +3091,7 @@ export class GameEngine {
           this.banner = null;
           this.cutIn = {
             cosmetics: defGk.cosmetics,
+            isKeeper: true,
             shotName: 'ARQUERO AL 100%',
             shout: '¡LA VOY A DETENER!',
             accentColor: '#22c55e',

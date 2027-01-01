@@ -1,7 +1,9 @@
 import type { PlayerCosmetics } from '../data/teams';
+import { drawChibiPortrait } from '../sprites/ChibiSpriteSheet';
 
 export interface SuperCutInState {
   cosmetics: PlayerCosmetics;
+  isKeeper?: boolean;
   shotName: string;
   shout: string;
   accentColor: string;
@@ -100,8 +102,11 @@ export function drawSuperCutIn(
   ctx.fillStyle = '#1e293b';
   ctx.fillRect(4, 4, 48, 46);
 
-  // Retrato en primer plano del jugador hablando/gritando!
-  drawCloseUpPortrait(ctx, cutIn.cosmetics, 28, 34, progress);
+  // Retrato en primer plano del MISMO sprite real que está en cancha (2D HD o Pixel-Art 16-bit)!
+  const jitter = Math.sin(progress * 45) * 0.9;
+  if (!drawChibiPortrait(ctx, cutIn.cosmetics, Boolean(cutIn.isKeeper), 4, 4, 48, 46, jitter)) {
+    drawCloseUpPortrait(ctx, cutIn.cosmetics, 28, 34, progress);
+  }
 
   ctx.restore();
 

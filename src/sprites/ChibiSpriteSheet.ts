@@ -839,3 +839,86 @@ function drawSpriteHeadCosmetics(ctx: CanvasRenderingContext2D, p: RenderablePla
 
   ctx.restore();
 }
+
+/**
+ * Dibuja un primer plano (cabeza + hombros) del MISMO sprite real que está en la cancha
+ * (2D HD o Pixel-Art 16-bit, masculino o femenino, arquero o jugador, con su piel, pelo, uniforme y accesorios)
+ * dentro de los recuadros de acción (Cut-In de Súper Tiro y Arquero!).
+ */
+export function drawChibiPortrait(
+  ctx: CanvasRenderingContext2D,
+  cosmetics: RenderablePlayer['cosmetics'],
+  isKeeper: boolean,
+  boxX: number,
+  boxY: number,
+  boxW: number,
+  boxH: number,
+  jitterY = 0
+): boolean {
+  const isFemale = cosmetics.gender === 'female';
+  const isPixel = cosmetics.skinStyle === '8bit';
+  const skinHex = cosmetics.skin || '#f1c27d';
+  const hairHex = cosmetics.hairColor || '#451a03';
+
+  const sheet = isPixel
+    ? getPixelSheet(isFemale, cosmetics.jerseyPrimary, cosmetics.shortsColor, skinHex, hairHex, isKeeper)
+    : isFemale
+      ? getFemaleSheet(cosmetics.jerseyPrimary, cosmetics.shortsColor, skinHex, hairHex, isKeeper)
+      : getMainSheet(cosmetics.jerseyPrimary, cosmetics.shortsColor, skinHex, hairHex, isKeeper);
+  if (!sheet) return false;
+
+  const cellW = sheet.width / 3;
+  const cellH = sheet.height / 2;
+  // Usamos la pose de patada/grito (boca abierta expresiva!) para el Cut-In:
+  // en hoja femenina y pixel-art está en (col 2, row 0); en hoja masculina HD en (col 0, row 1)!
+  const col = isPixel || isFemale ? 2 : 0;
+  const row = isPixel || isFemale ? 0 : 1;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(boxX, boxY, boxW, boxH);
+  ctx.clip();
+
+  // Resplandor radial anime detrás del rostro
+  const cx = boxX + boxW / 2;
+  const cy = boxY + boxH / 2;
+  const aura = ctx.createRadialGradient(cx, cy, 4, cx, cy, boxW * 0.7);
+  aura.addColorStop(0, 'rgba(250, 204, 21, 0.42)');
+  aura.addColorStop(1, 'rgba(15, 23, 42, 0)');
+  ctx.fillStyle = aura;
+  ctx.fillRect(boxX, boxY, boxW, boxH);
+
+  // Recorte centrado en cabeza + hombros (65% superior de la celda)
+  const cropW = cellW * 0.76;
+  const cropH = cellH * 0.68;
+  const sx = col * cellW + (cellW - cropW) * 0.5;
+  const sy = row * cellH + cellH * 0.03;
+
+  ctx.imageSmoothingEnabled = !isPixel;
+  ctx.drawImage(sheet, sx, sy, cropW, cropH, boxX - 3, boxY - 1 + jitterY, boxW + 6, boxH + 5);
+
+  // Dibujar también sus accesorios/barba reales escalados al primer plano!
+  ctx.translate(cx - 1, boxY + boxH + 22 + jitterY);
+  ctx.scale(1.9, 1.9);
+  drawSpriteHeadCosmetics(ctx, {
+    x: 0,
+    y: 0,
+    z: 0,
+    facing: 1,
+    state: 'idle',
+    animTime: performance.now() / 1000,
+    isCaptain: true,
+    isUserTeam: true,
+    isKeeper,
+    hasBall: false,
+    flashTimer: 0,
+    hp: 100,
+    maxHp: 100,
+    koTimer: 0,
+    koMaxDuration: 4,
+    cosmetics,
+  });
+
+  ctx.restore();
+  return true;
+}
