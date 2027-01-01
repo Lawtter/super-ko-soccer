@@ -529,61 +529,10 @@ class RetroAudio {
       return;
     }
 
-    // 3) AVE FÉNIX -> Grito majestuoso de águila/halcón en llamas + batir de alas de fuego!
+    // 3) AVE FÉNIX -> Audio real de Ave Fénix en llamas!
     if (superType === 'phoenix') {
-      const bird = ctx.createOscillator();
-      const bird2 = ctx.createOscillator();
-      const vib = ctx.createOscillator();
-      const vibG = ctx.createGain();
-      bird.type = 'sawtooth';
-      bird2.type = 'triangle';
-      bird.frequency.setValueAtTime(3250, now + 0.04);
-      bird.frequency.exponentialRampToValueAtTime(2450, now + 0.32);
-      bird.frequency.exponentialRampToValueAtTime(1280, now + 1.05);
-      bird2.frequency.setValueAtTime(1625, now + 0.04);
-      bird2.frequency.exponentialRampToValueAtTime(640, now + 1.05);
-
-      vib.frequency.setValueAtTime(38, now);
-      vibG.gain.setValueAtTime(185, now);
-      vib.connect(vibG);
-      vibG.connect(bird.frequency);
-
-      const bp = ctx.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.frequency.setValueAtTime(2200, now);
-      bp.Q.value = 3.5;
-      const bg = ctx.createGain();
-      bg.gain.setValueAtTime(0.01, now + 0.04);
-      bg.gain.linearRampToValueAtTime(0.32, now + 0.12);
-      bg.gain.exponentialRampToValueAtTime(0.001, now + 1.1);
-
-      bird.connect(bp);
-      bird2.connect(bp);
-      bp.connect(bg);
-      bg.connect(ctx.destination);
-      bird.start(now + 0.04);
-      bird2.start(now + 0.04);
-      vib.start(now + 0.04);
-      bird.stop(now + 1.12);
-      bird2.stop(now + 1.12);
-      vib.stop(now + 1.12);
-
-      // 2 aletazos de fuego
-      [0.05, 0.42].forEach((d) => {
-        const w = makeNoise(0.42);
-        const wlp = ctx.createBiquadFilter();
-        wlp.type = 'bandpass';
-        wlp.frequency.setValueAtTime(700, now + d);
-        wlp.frequency.exponentialRampToValueAtTime(240, now + d + 0.38);
-        const wg = ctx.createGain();
-        wg.gain.setValueAtTime(0.28, now + d);
-        wg.gain.exponentialRampToValueAtTime(0.001, now + d + 0.4);
-        w.connect(wlp);
-        wlp.connect(wg);
-        wg.connect(ctx.destination);
-        w.start(now + d);
-        w.stop(now + d + 0.42);
-      });
+      this.bgmDuckUntil = now + 2.8;
+      this.playSample('./assets/sfx_phoenix.mp3', 0.94);
       return;
     }
 
