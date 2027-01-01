@@ -3626,36 +3626,66 @@ export class GameEngine {
       return;
     }
 
-    // Cancha cerrada tipo hockey/showbol: ¡REBOTES EN TODOS LOS MUROS (sin saques de banda ni córner)!
+    // Cancha cerrada tipo hockey/showbol: ¡REBOTES EN TODOS LOS MUROS!
+    // Si un Súper Tiro pega en un muro lateral, de fondo o en el palo/travesaño -> vuelve a balón normal (no queda dando vueltas!)
     const bounceRestitution = 0.86;
     const pad = GAME_CONFIG.BALL_RADIUS;
+    let bouncedWall = false;
+    let hitGoalpost = false;
 
     // Muros superior e inferior + malla
     if (this.ball.y < FIELD_TOP + pad) {
       this.ball.y = FIELD_TOP + pad;
       this.ball.vy = Math.abs(this.ball.vy) * bounceRestitution;
-      this.ball.superBaseDirY = Math.abs(this.ball.superBaseDirY);
+      bouncedWall = true;
       if (Math.abs(this.ball.vy) > 18) audio.wallBounce();
     } else if (this.ball.y > FIELD_BOTTOM - pad) {
       this.ball.y = FIELD_BOTTOM - pad;
       this.ball.vy = -Math.abs(this.ball.vy) * bounceRestitution;
-      this.ball.superBaseDirY = -Math.abs(this.ball.superBaseDirY);
+      bouncedWall = true;
       if (Math.abs(this.ball.vy) > 18) audio.wallBounce();
     }
 
-    // Muros izquierdo y derecho (fuera de la boca del arco, o por encima del travesaño)
+    // Muros izquierdo y derecho (fuera de la boca del arco, o por encima del travesaño / palos)
     const blockedByEndWall = !inGoalY || this.ball.z > GOAL_HEIGHT;
     if (blockedByEndWall) {
       if (this.ball.x > FIELD_RIGHT - pad) {
         this.ball.x = FIELD_RIGHT - pad;
         this.ball.vx = -Math.abs(this.ball.vx) * bounceRestitution;
-        this.ball.superBaseDirX = -Math.abs(this.ball.superBaseDirX);
+        bouncedWall = true;
+        if (
+          Math.abs(this.ball.y - GOAL_TOP) <= 12 ||
+          Math.abs(this.ball.y - GOAL_BOTTOM) <= 12 ||
+          (inGoalY && this.ball.z > GOAL_HEIGHT)
+        ) {
+          hitGoalpost = true;
+        }
         if (Math.abs(this.ball.vx) > 18) audio.wallBounce();
       } else if (this.ball.x < FIELD_LEFT + pad) {
         this.ball.x = FIELD_LEFT + pad;
         this.ball.vx = Math.abs(this.ball.vx) * bounceRestitution;
-        this.ball.superBaseDirX = Math.abs(this.ball.superBaseDirX);
+        bouncedWall = true;
+        if (
+          Math.abs(this.ball.y - GOAL_TOP) <= 12 ||
+          Math.abs(this.ball.y - GOAL_BOTTOM) <= 12 ||
+          (inGoalY && this.ball.z > GOAL_HEIGHT)
+        ) {
+          hitGoalpost = true;
+        }
         if (Math.abs(this.ball.vx) > 18) audio.wallBounce();
+      }
+    }
+
+    if (bouncedWall && this.ball.superType) {
+      this.ball.superType = null;
+      this.ball.superBonusLevel = 0;
+      this.ball.trail = [];
+      this.ball.vx *= 0.62;
+      this.ball.vy *= 0.62;
+      this.ball.vz = Math.max(this.ball.vz, 55);
+      if (hitGoalpost) {
+        this.shakeTimer = Math.max(this.shakeTimer, 0.16);
+        this.spawnImpact(this.ball.x, this.ball.y, this.ball.z, '#fde047', '#ffffff', 1.15, '¡PALO!', 0.04);
       }
     }
   }
