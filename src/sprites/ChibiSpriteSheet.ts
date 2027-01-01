@@ -52,6 +52,10 @@ const maleBaldRaw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0
 const femaleBaldRaw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 3, rows: 2, chroma: 'green' };
 const pixelMaleBaldRaw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 3, rows: 2, chroma: 'magenta' };
 const pixelFemaleBaldRaw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 3, rows: 2, chroma: 'green' };
+const maleBaldRun8Raw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 8, rows: 1, chroma: 'green' };
+const femaleBaldRun8Raw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 8, rows: 1, chroma: 'green' };
+const pixelMaleBaldRun8Raw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 8, rows: 1, chroma: 'green' };
+const pixelFemaleBaldRun8Raw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 8, rows: 1, chroma: 'green' };
 const hairMaleRaw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 3, rows: 2, chroma: 'green' };
 const hairFemaleRaw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 3, rows: 2, chroma: 'green' };
 const pixelHairMaleRaw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 3, rows: 2, chroma: 'green' };
@@ -76,6 +80,10 @@ const maleBaldSheetCache = new Map<string, HTMLCanvasElement>();
 const femaleBaldSheetCache = new Map<string, HTMLCanvasElement>();
 const pixelMaleBaldCache = new Map<string, HTMLCanvasElement>();
 const pixelFemaleBaldCache = new Map<string, HTMLCanvasElement>();
+const maleBaldRun8Cache = new Map<string, HTMLCanvasElement>();
+const femaleBaldRun8Cache = new Map<string, HTMLCanvasElement>();
+const pixelMaleBaldRun8Cache = new Map<string, HTMLCanvasElement>();
+const pixelFemaleBaldRun8Cache = new Map<string, HTMLCanvasElement>();
 const hairMaleSheetCache = new Map<string, HTMLCanvasElement>();
 const hairFemaleSheetCache = new Map<string, HTMLCanvasElement>();
 const pixelHairMaleCache = new Map<string, HTMLCanvasElement>();
@@ -433,6 +441,46 @@ function getBaldSheet(
   );
 }
 
+function getBaldRun8Sheet(
+  isFemale: boolean,
+  isPixelMode: boolean,
+  jerseyHex: string,
+  shortsHex: string,
+  skinHex: string,
+  hairHex: string,
+  isKeeper: boolean
+): HTMLCanvasElement | null {
+  const raw = isFemale
+    ? isPixelMode
+      ? pixelFemaleBaldRun8Raw
+      : femaleBaldRun8Raw
+    : isPixelMode
+      ? pixelMaleBaldRun8Raw
+      : maleBaldRun8Raw;
+  const cache = isFemale
+    ? isPixelMode
+      ? pixelFemaleBaldRun8Cache
+      : femaleBaldRun8Cache
+    : isPixelMode
+      ? pixelMaleBaldRun8Cache
+      : maleBaldRun8Cache;
+  const url = isFemale
+    ? './assets/player_chibi_female_bald_run8.png'
+    : './assets/player_chibi_male_bald_run8.png';
+  return getCachedRecolor(
+    raw,
+    cache,
+    url,
+    isPixelMode ? 400 : 1120,
+    jerseyHex,
+    shortsHex,
+    skinHex,
+    hairHex,
+    isKeeper,
+    isPixelMode
+  );
+}
+
 /** Recolorea una hoja de peinados ilustrados 2D HD (chroma verde + teñido al color de pelo elegido en Tienda) */
 function getHairOverlaySheet(
   isFemale: boolean,
@@ -552,9 +600,9 @@ function renderPlayerSpriteInternal(
     : isPixelMode
       ? getPixelSheet(false, p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
       : getMainSheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper);
-  // Si usa base calva (peinado personalizado de la Tienda), usamos las poses de la base calva para que nunca se asome el pelo original!
+  // ¡Si usa base calva (peinado personalizado de la Tienda), usamos las carreras fluidas de 8 cuadros calvas (Google Flow) en HD y Pixel-Art!
   const run8Sheet = baldSheet
-    ? null
+    ? getBaldRun8Sheet(isFemale, isPixelMode, p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
     : isPixelMode
       ? getPixelRun8Sheet(isFemale, p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
       : getRun8Sheet(isFemale, p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper);
@@ -735,8 +783,8 @@ function renderPlayerSpriteInternal(
         : Math.floor(p.animTime * 11) % 8;
     row = 0;
     const isJogging = (p.moveSpeed ?? 65) < 44;
-    // Calibración exacta por fillRatio real (0.955 hombre -> 32.5, 0.871 mujer -> 35.6 = ambos 31.0px reales!)
-    drawH = isFemale ? 35.6 : 32.5;
+    // Calibración exacta por fillRatio real (0.955 hombre -> 32.5, 0.871 mujer -> 35.6, calvos 0.80 -> 38.2 = todos 31.0px reales!)
+    drawH = baldSheet ? 38.2 : isFemale ? 35.6 : 32.5;
     offsetY = isJogging ? 0 : -0.5;
     rot = isJogging ? -0.04 : 0.03;
   } else if (p.state === 'run' || p.state === 'jump') {
