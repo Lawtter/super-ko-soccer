@@ -200,8 +200,36 @@ export class InputManager {
         const origin = pointerOrigins.get(e.pointerId);
         if (!origin) return;
 
-        // Botón B (TIRO / AGARRE): permite apuntar manualmente el tiro en 360° arrastrando el dedo!
+        // Botón B (TIRO / AGARRE): si arrastras la yema hasta el botón C (arriba) -> ¡SALTA SIEMPRE (con o sin balón)!
+        // Si mantienes/arrastras alrededor de B sin tocar C -> apunta el tiro manual 360° y carga Súper Tiro!
         if (origin.startAction === 'b') {
+          const cBtn = actionButtons.find((b) => b.dataset.action === 'jump');
+          let hitC = false;
+          if (cBtn) {
+            const r = cBtn.getBoundingClientRect();
+            const pad = 12;
+            hitC =
+              e.clientX >= r.left - pad &&
+              e.clientX <= r.right + pad &&
+              e.clientY >= r.top - pad &&
+              e.clientY <= r.bottom + pad;
+          }
+
+          if (!origin.slidToOther && hitC) {
+            origin.dragging = true;
+            origin.slidToOther = cBtn ?? origin.startBtn;
+            if (cBtn) cBtn.classList.add('pressed');
+            this.touchBAimActive = false;
+            this.pendingB = 0;
+            this.pendingC = 0;
+            this.cHoldFired = true;
+            this.touchSwipeJumpQueued = true;
+            syncDraggingFlag();
+            return;
+          }
+
+          if (origin.slidToOther) return;
+
           const vx = e.clientX - origin.startX;
           const vy = e.clientY - origin.startY;
           const dist = Math.hypot(vx, vy);
@@ -214,7 +242,7 @@ export class InputManager {
           }
           // Si NO tiene balón, arrastrar B hacia arriba (> 24px) también salta (GameEngine decide según hasBall!)
           const dyUp = origin.startY - e.clientY;
-          if (!origin.slidToOther && dyUp >= 24) {
+          if (dyUp >= 24) {
             origin.slidToOther = origin.startBtn;
             this.touchBSwipeUpQueued = true;
           }
