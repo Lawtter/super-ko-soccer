@@ -9,7 +9,7 @@ class RetroAudio {
   private bgmDuckUntil = 0;
   private bgmRunning = false;
   private noiseBuf: AudioBuffer | null = null;
-  private beesNodes: { oscs: OscillatorNode[]; gain: GainNode } | null = null;
+  private beesNodes: { sources: AudioScheduledSourceNode[]; gain: GainNode } | null = null;
 
   private ensure(): AudioContext | null {
     if (this.muted) return null;
@@ -76,7 +76,7 @@ class RetroAudio {
     this.stopBeesSwarm();
   }
 
-  /** Inicia el zumbido realista continuo de un enjambre de abejas hasta que termine el tiro! */
+  /** Inicia el zumbido orgánico realista de un panal/enjambre de abejas hasta que termine el tiro! */
   public startBeesSwarm(): void {
     const ctx = this.ensure();
     if (!ctx) return;
@@ -85,70 +85,112 @@ class RetroAudio {
 
     const master = ctx.createGain();
     master.gain.setValueAtTime(0.01, now);
-    // Crece mientras las abejas se juntan y salen volando en enjambre!
-    master.gain.linearRampToValueAtTime(0.32, now + 0.55);
+    // Crece orgánicamente mientras salen las abejas del panal y vuelan en nube!
+    master.gain.linearRampToValueAtTime(0.42, now + 0.45);
 
-    // Doble filtro resonante que reproduce el timbre nasal inconfundible de alas de abejas ("bzzzzz!")
-    const bpLow = ctx.createBiquadFilter();
-    bpLow.type = 'bandpass';
-    bpLow.frequency.value = 620;
-    bpLow.Q.value = 1.4;
+    // Filtro formante de alas de insecto (elimina el sonido "sintetizador" y deja el zumbido áspero y aéreo de abejas reales)
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 320;
 
-    const bpHigh = ctx.createBiquadFilter();
-    bpHigh.type = 'peaking';
-    bpHigh.frequency.value = 1850;
-    bpHigh.gain.value = 8;
+    const bp1 = ctx.createBiquadFilter();
+    bp1.type = 'bandpass';
+    bp1.frequency.value = 1180;
+    bp1.Q.value = 1.3;
 
-    bpLow.connect(bpHigh);
-    bpHigh.connect(master);
+    const shelf = ctx.createBiquadFilter();
+    shelf.type = 'peaking';
+    shelf.frequency.value = 2650;
+    shelf.gain.value = 7;
+
+    hp.connect(bp1);
+    bp1.connect(shelf);
+    shelf.connect(master);
     master.connect(ctx.destination);
 
-    const oscs: OscillatorNode[] = [];
-    // 6 abejas individuales con frecuencias y aleteos distintos para un enjambre vivo y real
-    const beeFreqs = [138, 152, 169, 186, 204, 226];
-    beeFreqs.forEach((baseF, idx) => {
+    const sources: AudioScheduledSourceNode[] = [];
+
+    // CAPA 1: 7 abejas individuales con aleteo rápido (185..255 Hz) + vaivén errático tipo vuelo alrededor del oído
+    const beeSpecs = [
+      { f: 188, wob: 2.3, dep: 22, flt: 29 },
+      { f: 201, wob: 3.1, dep: 28, flt: 34 },
+      { f: 213, wob: 1.9, dep: 18, flt: 26 },
+      { f: 224, wob: 3.7, dep: 32, flt: 38 },
+      { f: 236, wob: 2.7, dep: 24, flt: 31 },
+      { f: 248, wob: 4.1, dep: 30, flt: 41 },
+      { f: 196, wob: 5.2, dep: 36, flt: 36 },
+    ];
+
+    beeSpecs.forEach((b) => {
       const osc = ctx.createOscillator();
-      const lfo = ctx.createOscillator();
-      const lfoG = ctx.createGain();
-      const amLfo = ctx.createOscillator();
-      const amGain = ctx.createGain();
-      const voiceGain = ctx.createGain();
+      const wob = ctx.createOscillator();
+      const wobG = ctx.createGain();
+      const flt = ctx.createOscillator();
+      const fltG = ctx.createGain();
+      const vGain = ctx.createGain();
 
       osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(baseF, now);
-      osc.frequency.linearRampToValueAtTime(baseF * 1.18, now + 0.75);
+      osc.frequency.setValueAtTime(b.f, now);
 
-      // Vibración rápida de alas (FM)
-      lfo.type = 'sine';
-      lfo.frequency.setValueAtTime(19 + idx * 4.5, now);
-      lfoG.gain.setValueAtTime(16 + (idx % 3) * 6, now);
-      lfo.connect(lfoG);
-      lfoG.connect(osc.frequency);
+      // Movimiento irregular de la abeja acercándose y alejándose (Doppler de vuelo!)
+      wob.type = 'sine';
+      wob.frequency.setValueAtTime(b.wob, now);
+      wobG.gain.setValueAtTime(b.dep, now);
+      wob.connect(wobG);
+      wobG.connect(osc.frequency);
 
-      // Aleteo pulsante de volumen (AM)
-      amLfo.type = 'sine';
-      amLfo.frequency.setValueAtTime(8 + idx * 2.3, now);
-      amGain.gain.setValueAtTime(0.06, now);
-      amLfo.connect(amGain);
-      amGain.connect(voiceGain.gain);
+      // Vibración rápida de aleteo en amplitud
+      flt.type = 'triangle';
+      flt.frequency.setValueAtTime(b.flt, now);
+      fltG.gain.setValueAtTime(0.055, now);
+      flt.connect(fltG);
+      fltG.connect(vGain.gain);
 
-      voiceGain.gain.setValueAtTime(0.14, now);
-      osc.connect(voiceGain);
-      voiceGain.connect(bpLow);
+      vGain.gain.setValueAtTime(0.11, now);
+      osc.connect(vGain);
+      vGain.connect(hp);
 
       osc.start(now);
-      lfo.start(now);
-      amLfo.start(now);
-      oscs.push(osc, lfo, amLfo);
+      wob.start(now);
+      flt.start(now);
+      sources.push(osc, wob, flt);
     });
 
-    this.beesNodes = { oscs, gain: master };
+    // CAPA 2: Ruido aéreo de alas batiendo a 215 Hz (el secreto de cine para que suene a insectos reales y no a órgano!)
+    const noiseLen = Math.floor(ctx.sampleRate * 2.0);
+    const nBuf = ctx.createBuffer(1, noiseLen, ctx.sampleRate);
+    const nCh = nBuf.getChannelData(0);
+    for (let i = 0; i < noiseLen; i++) {
+      // Modulación directa de ráfagas de aire de alas (~215 Hz + ligera variación caótica)
+      const tSec = i / ctx.sampleRate;
+      const wingEnv = 0.5 + 0.5 * Math.sin(2 * Math.PI * (215 + Math.sin(tSec * 9) * 18) * tSec);
+      nCh[i] = (Math.random() * 2 - 1) * wingEnv;
+    }
+    const wingNoise = ctx.createBufferSource();
+    wingNoise.buffer = nBuf;
+    wingNoise.loop = true;
+
+    const wingBp = ctx.createBiquadFilter();
+    wingBp.type = 'bandpass';
+    wingBp.frequency.value = 1750;
+    wingBp.Q.value = 1.1;
+
+    const wingG = ctx.createGain();
+    wingG.gain.setValueAtTime(0.34, now);
+
+    wingNoise.connect(wingBp);
+    wingBp.connect(wingG);
+    wingG.connect(master);
+    wingNoise.start(now);
+    sources.push(wingNoise);
+
+    this.beesNodes = { sources, gain: master };
   }
 
   /** Detiene suavemente el zumbido de abejas cuando el tiro termina */
   public stopBeesSwarm(): void {
     if (!this.beesNodes) return;
-    const { oscs, gain } = this.beesNodes;
+    const { sources, gain } = this.beesNodes;
     this.beesNodes = null;
     const ctx = this.ctx;
     if (!ctx) return;
@@ -157,9 +199,9 @@ class RetroAudio {
       gain.gain.cancelScheduledValues(now);
       gain.gain.setValueAtTime(Math.max(0.001, gain.gain.value), now);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
-      oscs.forEach((o) => {
+      sources.forEach((s) => {
         try {
-          o.stop(now + 0.18);
+          s.stop(now + 0.18);
         } catch {
           // ignore already stopped
         }
