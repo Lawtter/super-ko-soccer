@@ -750,26 +750,28 @@ function drawTintedSilhouetteAura(
   const innerGlow = tone === 'purple' ? '#d946ef' : '#fef08a';
 
   ctx.save();
-  // Capa exterior amplia morado oscuro-intenso rodeando toda la figura (sin formar círculo!)
+  // Anclamos la base del aura exactamente a la altura del piso/pies (y = 2) para que NUNCA baje del suelo!
+  const floorY = 2;
+
+  // Capa exterior amplia morado oscuro-intenso rodeando toda la figura hacia arriba y los lados
   const outerScaleX = (tone === 'purple' ? 1.40 : 1.26) * pulse;
-  const outerScaleY = (tone === 'purple' ? 1.32 : 1.20) * pulse;
+  const outerScaleY = (tone === 'purple' ? 1.24 : 1.16) * pulse;
   const ow = drawW * outerScaleX;
   const oh = drawH * outerScaleY;
-  const cy = -drawH * 0.48 + 2;
   ctx.shadowColor = outerGlow;
   ctx.shadowBlur = tone === 'purple' ? 14 : 11;
   ctx.globalAlpha = tone === 'purple' ? 0.80 : 0.72;
-  ctx.drawImage(auraMaskCanvas, 0, 0, mw, mh, -ow / 2, cy - oh / 2, ow, oh);
+  ctx.drawImage(auraMaskCanvas, 0, 0, mw, mh, -ow / 2, floorY - oh, ow, oh);
 
-  // Capa intermedia intensa pegada al contorno del cuerpo (cabeza, brazos y piernas)
+  // Capa intermedia intensa pegada al contorno del cuerpo (anclada al piso igual)
   const midScaleX = (tone === 'purple' ? 1.22 : 1.13) * pulse;
-  const midScaleY = (tone === 'purple' ? 1.16 : 1.09) * pulse;
+  const midScaleY = (tone === 'purple' ? 1.12 : 1.07) * pulse;
   const midW = drawW * midScaleX;
   const midH = drawH * midScaleY;
   ctx.shadowColor = innerGlow;
   ctx.shadowBlur = tone === 'purple' ? 7.5 : 5.5;
   ctx.globalAlpha = tone === 'purple' ? 0.90 : 0.88;
-  ctx.drawImage(auraMaskCanvas, 0, 0, mw, mh, -midW / 2, cy - midH / 2, midW, midH);
+  ctx.drawImage(auraMaskCanvas, 0, 0, mw, mh, -midW / 2, floorY - midH, midW, midH);
   ctx.restore();
 }
 
