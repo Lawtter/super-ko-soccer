@@ -1302,6 +1302,21 @@ export class GameEngine {
     audio.tackle();
   }
 
+  /** Calcula el daño exacto para quitar SIEMPRE 1 sola raya de la barra de 3 rayas (3 -> 2 -> 1 -> 0 KO) */
+  private oneBarDamage(victim: PlayerEntity): number {
+    const ratio = victim.hp / Math.max(1, victim.maxHp);
+    if (ratio > 0.67) {
+      // 3 rayas -> exactamente 2 rayas (60%)
+      return Math.max(1, victim.hp - Math.round(victim.maxHp * 0.6));
+    }
+    if (ratio > 0.34) {
+      // 2 rayas -> exactamente 1 raya (28%)
+      return Math.max(1, victim.hp - Math.round(victim.maxHp * 0.28));
+    }
+    // 1 raya -> 0 (KO)
+    return victim.hp;
+  }
+
   /** Lanza al jugador agarrado hacia la dirección señalada con las flechas! */
   private throwGrabbedPlayer(
     grabber: PlayerEntity,
@@ -1318,8 +1333,8 @@ export class GameEngine {
     grabber.stateTimer = 0.22;
     grabber.facing = nx >= 0 ? 1 : -1;
 
-    // Daño inicial del agarrón/lanzamiento
-    victim.hp = Math.max(0, victim.hp - 34);
+    // Daño exacto de 1 sola raya por el agarrón/lanzamiento
+    victim.hp = Math.max(0, victim.hp - this.oneBarDamage(victim));
     victim.state = 'thrown';
     victim.stateTimer = 0.55;
     victim.thrownByTeam = grabber.teamIndex;
@@ -2510,12 +2525,12 @@ export class GameEngine {
           audio.wallBounce();
           if (!p.wallSlammed) {
             p.wallSlammed = true;
-            p.extraStunOnLand += 1.0;
+            p.extraStunOnLand += 2.0; // ¡+2 segundos extra de stun por estrellarse contra el muro!
             this.shakeTimer = Math.max(this.shakeTimer, 0.22);
           }
         }
 
-        // ¡Choque contra OTRO jugador del mismo equipo rival -> +1s stun adicional y aturde al compañero!
+        // ¡Choque contra OTRO jugador del mismo equipo rival -> +2s stun adicional y 1 raya al compañero!
         const attackerTeam = p.thrownByTeam ?? (p.teamIndex === 0 ? 1 : 0);
         for (const ally of this.players) {
           if (
@@ -2528,8 +2543,8 @@ export class GameEngine {
             continue;
           }
           if (Math.hypot(ally.x - p.x, ally.y - p.y) < 17) {
-            p.extraStunOnLand += 1.0; // ¡+1 segundo extra de stun por chocar con su compañero!
-            this.damagePlayer(ally, 34, p.vx, p.vy, attackerTeam);
+            p.extraStunOnLand += 2.0; // ¡+2 segundos extra de stun por chocar con su compañero!
+            this.damagePlayer(ally, this.oneBarDamage(ally), p.vx, p.vy, attackerTeam);
             p.vx *= 0.45;
             p.vy *= 0.45;
             break;
@@ -2780,13 +2795,8 @@ export class GameEngine {
               break;
             }
 
-            // La batidora quita exactamente 1 raya (1/3 de la resistencia); barrida y agarrón mantienen su daño
-            const dmg =
-              isHurricane || isDive
-                ? Math.ceil(other.maxHp / 3)
-                : p.state === 'slide'
-                  ? 38
-                  : 34;
+            // Barrida, Agarrón, Plancha y Batidora SIEMPRE quitan exactamente 1 sola raya (nunca 2 de golpe!)
+            const dmg = this.oneBarDamage(other);
             const knockX = other.x - p.x || p.facing;
             const knockY = other.y - p.y;
             const moveType = p.state as 'slide' | 'shoulder' | 'hurricane' | 'dive';
