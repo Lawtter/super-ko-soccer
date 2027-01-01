@@ -1375,20 +1375,20 @@ function drawIllustratedHairOverlay(
     topClipRatio?: number;
   };
   const maleMap: Record<string, HairCell> = {
-    receding: { col: 0, row: 0, w: 17.5, h: 12.2, ox: 0.4, oy: -2.4 },
-    afro: { col: 1, row: 0, w: 20.5, h: 14.8, ox: 0.1, oy: -2.6 },
-    mohawk: { col: 2, row: 0, w: 18.5, h: 14.8, ox: 0.2, oy: -3.2 },
-    dreads: { col: 0, row: 1, w: 19.5, h: 16.0, ox: -0.6, oy: -0.4, splitBack: true, topClipRatio: 0.48 },
-    quiff: { col: 1, row: 1, w: 18.5, h: 13.0, ox: 0.8, oy: -2.6 },
-    mullet: { col: 2, row: 1, w: 20.0, h: 15.5, ox: -0.2, oy: -0.8, splitBack: true, topClipRatio: 0.52 },
+    receding: { col: 0, row: 0, w: 18.8, h: 13.2, ox: 0.2, oy: -2.0 },
+    afro: { col: 1, row: 0, w: 20.8, h: 15.0, ox: 0.2, oy: -2.5 },
+    mohawk: { col: 2, row: 0, w: 19.0, h: 15.2, ox: 0.3, oy: -2.5 },
+    dreads: { col: 0, row: 1, w: 19.8, h: 16.2, ox: -0.5, oy: -0.3, splitBack: true, topClipRatio: 0.48 },
+    quiff: { col: 1, row: 1, w: 19.0, h: 13.5, ox: 0.7, oy: -2.2 },
+    mullet: { col: 2, row: 1, w: 20.4, h: 15.8, ox: -0.2, oy: -0.6, splitBack: true, topClipRatio: 0.52 },
   };
   const femaleMap: Record<string, HairCell> = {
-    ponytail: { col: 0, row: 0, w: 21.5, h: 15.2, ox: -2.2, oy: -2.0 },
-    long: { col: 1, row: 0, w: 21.0, h: 17.5, ox: -0.2, oy: 0.2, splitBack: true, topClipRatio: 0.44 },
-    pigtails: { col: 2, row: 0, w: 21.5, h: 16.2, ox: -0.2, oy: -0.8, splitBack: true, topClipRatio: 0.46 },
-    bun: { col: 0, row: 1, w: 19.8, h: 15.0, ox: -1.4, oy: -2.4 },
-    braids: { col: 1, row: 1, w: 20.2, h: 17.5, ox: -0.2, oy: 0.2, splitBack: true, topClipRatio: 0.46 },
-    afro: { col: 2, row: 1, w: 20.5, h: 15.0, ox: 0.0, oy: -2.4 },
+    ponytail: { col: 0, row: 0, w: 25.0, h: 18.0, ox: -1.4, oy: -1.0 },
+    long: { col: 1, row: 0, w: 23.2, h: 18.8, ox: -0.4, oy: 0.6, splitBack: true, topClipRatio: 0.50 },
+    pigtails: { col: 2, row: 0, w: 23.8, h: 17.8, ox: -0.3, oy: 0.0, splitBack: true, topClipRatio: 0.50 },
+    bun: { col: 0, row: 1, w: 24.0, h: 18.2, ox: -0.8, oy: -0.6 },
+    braids: { col: 1, row: 1, w: 23.0, h: 19.2, ox: -0.2, oy: 0.8, splitBack: true, topClipRatio: 0.50 },
+    afro: { col: 2, row: 1, w: 22.8, h: 16.8, ox: 0.6, oy: -1.2 },
   };
 
   const cfg = isFemale ? femaleMap[p.cosmetics.hairStyle] : maleMap[p.cosmetics.hairStyle];
