@@ -1171,17 +1171,18 @@ export class GameEngine {
           return;
         }
 
-        // Sin balón en el aire + B -> ¡BATIDORA si está cargada, o PUÑO / EMBESTIDA AÉREA si aún se está cargando!
-        if (input.bJustPressed) {
-          if (cap.hurricaneReady && !cap.hurricaneUsedInJump) {
-            this.startHurricaneKick(cap, input.dx, input.dy);
-          } else {
-            this.startAerialPunch(cap, input.dx, input.dy);
-          }
+        // Sin balón en el aire: si la BATIDORA está cargada, tanto A como B la lanzan al instante!
+        if ((input.aJustPressed || input.bJustPressed) && cap.hurricaneReady && !cap.hurricaneUsedInJump) {
+          this.startHurricaneKick(cap, input.dx, input.dy);
           return;
         }
 
-        // Sin balón en el aire + A -> ¡PATADA / PLANCHA VOLADORA en picada (siempre disponible)!
+        // Si aún no está cargada la Batidora: B = Puño aéreo, A = Patada / Plancha voladora!
+        if (input.bJustPressed) {
+          this.startAerialPunch(cap, input.dx, input.dy);
+          return;
+        }
+
         if (input.aJustPressed) {
           this.startAerialDive(cap, input.dx, input.dy);
           return;
