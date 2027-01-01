@@ -728,7 +728,7 @@ export function drawChibiSprite(ctx: CanvasRenderingContext2D, p: RenderablePlay
   return true;
 }
 
-/** Dibuja una llama tribal curva con puntas afiladas (estilo Ultra Ego, NO palos rectos!) */
+/** Dibuja 4 variantes distintas de llamas tribales curvas con puntas afiladas (estilo Ultra Ego!) */
 function drawTribalFlame(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -738,7 +738,8 @@ function drawTribalFlame(
   flipX: number,
   alpha: number,
   fillCol: string,
-  glowCol: string
+  glowCol: string,
+  variant = 0
 ): void {
   ctx.save();
   ctx.translate(x, y);
@@ -749,14 +750,42 @@ function drawTribalFlame(
   ctx.shadowBlur = 5.5;
   ctx.fillStyle = fillCol;
 
-  // Forma tribal orgánica con curva en C, púa lateral y cola enroscada afilada
   ctx.beginPath();
-  ctx.moveTo(-1.2, 4.2);
-  ctx.bezierCurveTo(-4.8, 2.2, -5.2, -2.5, -1.6, -5.4);
-  ctx.quadraticCurveTo(-0.2, -6.5, 2.2, -7.2); // punta superior afilada
-  ctx.bezierCurveTo(0.4, -4.4, 0.8, -2.2, 3.2, -1.8); // púa tribal secundaria
-  ctx.bezierCurveTo(1.2, -0.4, 0.6, 1.5, 2.4, 3.2); // gancho inferior
-  ctx.bezierCurveTo(0.2, 2.6, -0.4, 3.5, -1.2, 4.2);
+  const v = ((variant % 4) + 4) % 4;
+  if (v === 0) {
+    // Variante 0: Tribal garra en C con púa lateral y gancho inferior
+    ctx.moveTo(-1.2, 4.2);
+    ctx.bezierCurveTo(-4.8, 2.2, -5.2, -2.5, -1.6, -5.4);
+    ctx.quadraticCurveTo(-0.2, -6.5, 2.2, -7.2);
+    ctx.bezierCurveTo(0.4, -4.4, 0.8, -2.2, 3.2, -1.8);
+    ctx.bezierCurveTo(1.2, -0.4, 0.6, 1.5, 2.4, 3.2);
+    ctx.bezierCurveTo(0.2, 2.6, -0.4, 3.5, -1.2, 4.2);
+  } else if (v === 1) {
+    // Variante 1: Tribal serpiente en S con doble curva fluida y puntas gemelas
+    ctx.moveTo(-3.4, 4.8);
+    ctx.bezierCurveTo(-0.5, 3.6, 2.8, 1.8, 1.8, -0.6);
+    ctx.bezierCurveTo(0.8, -2.8, -3.2, -3.2, -2.2, -6.6);
+    ctx.quadraticCurveTo(-0.2, -4.4, 1.6, -5.2);
+    ctx.bezierCurveTo(0.4, -2.6, 4.2, -1.2, 3.6, 1.8);
+    ctx.bezierCurveTo(3.0, 4.2, -0.4, 5.4, -3.4, 4.8);
+  } else if (v === 2) {
+    // Variante 2: Tribal cuerno bifurcado (dos puntas afiladas en horquilla)
+    ctx.moveTo(-1.0, 4.6);
+    ctx.bezierCurveTo(-3.6, 2.2, -4.8, -0.8, -3.6, -5.4);
+    ctx.quadraticCurveTo(-2.0, -2.2, -0.4, -2.4);
+    ctx.bezierCurveTo(0.4, -4.4, 2.0, -6.2, 4.2, -6.0);
+    ctx.bezierCurveTo(2.4, -3.2, 2.2, -0.8, 3.4, 1.6);
+    ctx.bezierCurveTo(1.4, 1.0, 0.4, 2.8, -1.0, 4.6);
+  } else {
+    // Variante 3: Tribal espiral/remolino compacto con cola afilada
+    ctx.moveTo(-4.0, 2.0);
+    ctx.bezierCurveTo(-4.6, -1.8, -1.2, -5.2, 2.8, -4.4);
+    ctx.bezierCurveTo(5.0, -3.8, 5.2, -0.6, 2.6, 0.6);
+    ctx.quadraticCurveTo(3.6, -1.6, 1.4, -2.4);
+    ctx.bezierCurveTo(-1.0, -3.0, -2.2, -0.4, -0.6, 1.8);
+    ctx.bezierCurveTo(0.4, 3.2, 2.6, 3.2, 3.8, 4.4);
+    ctx.bezierCurveTo(0.6, 4.8, -3.4, 4.4, -4.0, 2.0);
+  }
   ctx.closePath();
   ctx.fill();
 
@@ -767,87 +796,80 @@ function drawTribalFlame(
   ctx.restore();
 }
 
-/** Aura Épico 2 (Ultra Ego Morado): llamas tribales morado-oscuras + silueta ajustada al personaje */
-function drawUltraEgoKiBack(ctx: CanvasRenderingContext2D): void {
+interface EgoOrbitTribal {
+  yBase: number;
+  rx: number;
+  ry: number;
+  speed: number;
+  phase: number;
+  variant: number;
+  scale: number;
+  flip: number;
+  isMagenta: boolean;
+}
+
+const EGO_ORBIT_TRIBALS: EgoOrbitTribal[] = [
+  { yBase: -27, rx: 14.5, ry: 4.2, speed: 2.4, phase: 0.0, variant: 0, scale: 0.82, flip: 1, isMagenta: false },
+  { yBase: -22, rx: 16.0, ry: 4.8, speed: -2.1, phase: 1.5, variant: 1, scale: 0.88, flip: -1, isMagenta: false },
+  { yBase: -15, rx: 15.0, ry: 4.4, speed: 2.7, phase: 3.1, variant: 2, scale: 0.84, flip: 1, isMagenta: false },
+  { yBase: -9, rx: 13.8, ry: 3.8, speed: -2.5, phase: 4.6, variant: 3, scale: 0.78, flip: -1, isMagenta: false },
+  { yBase: -25, rx: 11.8, ry: 3.5, speed: 3.1, phase: 2.2, variant: 2, scale: 0.72, flip: -1, isMagenta: true },
+  { yBase: -12, rx: 12.2, ry: 3.6, speed: -2.9, phase: 5.3, variant: 0, scale: 0.74, flip: 1, isMagenta: true },
+  { yBase: -18, rx: 16.5, ry: 5.0, speed: 1.9, phase: 0.9, variant: 3, scale: 0.8, flip: 1, isMagenta: false },
+];
+
+/** Dibuja los tribales que orbitan 360° alrededor del personaje (capa trasera o delantera según profundidad Z) */
+function drawUltraEgoOrbitingTribals(ctx: CanvasRenderingContext2D, frontPass: boolean): void {
   const now = performance.now() / 1000;
-  ctx.save();
+  for (let i = 0; i < EGO_ORBIT_TRIBALS.length; i++) {
+    const tr = EGO_ORBIT_TRIBALS[i];
+    const ang = now * tr.speed + tr.phase;
+    const depth = Math.sin(ang); // < 0 detrás del cuerpo, >= 0 delante del cuerpo
+    if (frontPass ? depth < 0 : depth >= 0) continue;
 
-  // 1. Llamaradas fucsia-magenta orgánicas brotando detrás de hombros y piernas (sin círculo redondo!)
-  for (let i = 0; i < 6; i++) {
-    const phase = (now * 1.9 + i / 6) % 1;
-    const side = i % 2 === 0 ? -1 : 1;
-    const alpha = Math.sin(phase * Math.PI) * 0.75;
-    const lx = side * (6 + (i % 3) * 2.6) + Math.sin(now * 10 + i * 2) * 1.5;
-    const ly = -3 - phase * 27;
+    const x = Math.cos(ang) * tr.rx;
+    const y = tr.yBase + depth * tr.ry + Math.sin(now * 5 + i) * 1.1;
+    // Más grande y nítido cuando pasa por delante, ligeramente más pequeño detrás
+    const depthScale = tr.scale * (0.86 + depth * 0.18);
+    const alpha = frontPass ? 0.92 : 0.78;
+    const tangentRot = Math.cos(ang) * 0.45 * Math.sign(tr.speed) + Math.sin(now * 4 + i) * 0.2;
+
     drawTribalFlame(
       ctx,
-      lx,
-      ly,
-      0.85 + (1 - phase) * 0.45,
-      side * (0.25 + phase * 0.35),
-      side,
+      x,
+      y,
+      depthScale,
+      tangentRot,
+      tr.flip,
       alpha,
-      'rgba(232, 121, 249, 0.82)',
-      '#f0abfc'
+      tr.isMagenta ? 'rgba(217, 70, 239, 0.84)' : '#18032e',
+      tr.isMagenta ? '#f5d0fe' : '#e879f9',
+      tr.variant
     );
   }
+}
 
-  // 2. Tribales oscuros (morado-negro con halo fucsia brillante) ondulando por detrás del contorno
-  for (let i = 0; i < 5; i++) {
-    const phase = (now * 1.25 + i * 0.2) % 1;
-    const side = i % 2 === 0 ? -1 : 1;
-    const alpha = Math.sin(phase * Math.PI);
-    const tx = side * (9.5 + (i % 2) * 3.5) + Math.sin(now * 8 + i * 2.3) * 2.0;
-    const ty = -6 - phase * 31;
-    const rot = side * (0.35 + Math.sin(now * 6 + i) * 0.25);
-    drawTribalFlame(
-      ctx,
-      tx,
-      ty,
-      0.72 + (1 - phase) * 0.5,
-      rot,
-      side,
-      Math.min(1, alpha * 1.15),
-      '#1a0430',
-      '#e879f9'
-    );
-  }
-
+/** Aura Épico 2 (Ultra Ego Morado): tribales variados orbitando por detrás del personaje */
+function drawUltraEgoKiBack(ctx: CanvasRenderingContext2D): void {
+  ctx.save();
+  drawUltraEgoOrbitingTribals(ctx, false);
   ctx.restore();
 }
 
-/** Efectos frontales de Épico 2 (Ultra Ego Morado): tribales oscuros flotantes + anillito y chispas magenta */
+/** Efectos frontales de Épico 2 (Ultra Ego Morado): tribales orbitando al frente + anillito y chispas magenta */
 function drawUltraEgoKiFront(ctx: CanvasRenderingContext2D): void {
   const now = performance.now() / 1000;
   ctx.save();
 
-  // 1. 3 llamas tribales oscuras con brillo fucsia flotando cerca de los bordes del cuerpo
-  for (let i = 0; i < 3; i++) {
-    const phase = (now * 1.45 + i * 0.33) % 1;
-    const side = i === 1 ? 1 : -1;
-    const alpha = Math.sin(phase * Math.PI) * 0.92;
-    const bx = side * (8.5 + i * 2.1) + Math.sin(now * 9 + i * 2.2) * 1.8;
-    const by = -5 - phase * 26;
-    drawTribalFlame(
-      ctx,
-      bx,
-      by,
-      0.62 + (1 - phase) * 0.35,
-      side * (0.2 + phase * 0.4),
-      side,
-      alpha,
-      '#160329',
-      '#f0abfc'
-    );
-  }
+  // 1. Tribales pasando por delante en su órbita 360°
+  drawUltraEgoOrbitingTribals(ctx, true);
 
-  // 2. Anillito de energía fucsia-blanco brillante flotando a un costado
-  const ringPhase = (now * 1.4) % 1;
-  const ringAlpha = Math.sin(ringPhase * Math.PI) * 0.9;
-  const ringX = 12.5 + Math.sin(now * 4) * 1.5;
-  const ringY = -14 - ringPhase * 12;
+  // 2. Anillito de energía fucsia-blanco orbitando alrededor
+  const ringAng = now * 2.2 + 0.8;
+  const ringX = Math.cos(ringAng) * 13.5;
+  const ringY = -18 + Math.sin(ringAng) * 4.5;
   ctx.save();
-  ctx.globalAlpha = ringAlpha;
+  ctx.globalAlpha = 0.88;
   ctx.strokeStyle = '#f0abfc';
   ctx.lineWidth = 1.5;
   ctx.beginPath();
@@ -858,16 +880,15 @@ function drawUltraEgoKiFront(ctx: CanvasRenderingContext2D): void {
   ctx.stroke();
   ctx.restore();
 
-  // 3. Chispitas magenta-blancas flotando alrededor del aura
-  for (let s = 0; s < 5; s++) {
-    const p = (now * 2.1 + s * 0.2) % 1;
-    const angle = s * 1.35 + now * 1.8;
-    const sx = Math.cos(angle) * (10 + (s % 2) * 4);
-    const sy = -4 - p * 32;
-    const a = Math.sin(p * Math.PI) * 0.95;
-    ctx.fillStyle = s % 2 === 0 ? `rgba(255, 255, 255, ${a})` : `rgba(240, 171, 252, ${a})`;
+  // 3. Chispitas magenta-blancas girando alrededor del cuerpo
+  for (let s = 0; s < 6; s++) {
+    const a = now * (s % 2 === 0 ? 3.2 : -2.6) + (s / 6) * Math.PI * 2;
+    const sx = Math.cos(a) * (11 + (s % 3) * 2.4);
+    const sy = -10 - (s % 4) * 5.5 + Math.sin(a) * 3.2;
+    const pulse = 0.65 + Math.sin(now * 12 + s) * 0.35;
+    ctx.fillStyle = s % 2 === 0 ? `rgba(255, 255, 255, ${pulse})` : `rgba(240, 171, 252, ${pulse})`;
     ctx.beginPath();
-    ctx.arc(sx, sy, 0.8 + (1 - p) * 0.65, 0, Math.PI * 2);
+    ctx.arc(sx, sy, 0.85 + (s % 2) * 0.45, 0, Math.PI * 2);
     ctx.fill();
   }
 
