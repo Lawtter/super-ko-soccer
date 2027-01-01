@@ -8,7 +8,7 @@
 - [x] **Sprite sheet Femenino (`♀`) base dedicado:** Integrada en `player_chibi_female_sheet.jpg` (6 poses con anatomía deportiva femenina natural y coleta alta)!
 - [x] **Poses de acción Femeninas (`♀`):** Integrada en `player_chibi_female_actions_sheet.jpg` (Agarrón, Batidora, Celebración, Puño aéreo, Chilena y Cabezazo)!
 - [x] **Ciclo de 8 cuadros corriendo para Femenino (`♀`):** Extraído de Google Flow e integrado en `player_chibi_female_run8.png`!
-- [ ] **Cortes de cabello variados y animados en 2D HD:** Ilustrar peinados distintos (afro, mohawk, coleta, rastas, mullet, copete, trenzas, etc.) integrados y animados con el movimiento del jugador.
+- [x] **Cortes de cabello variados y animados en 2D HD:** Bases calvas (`player_chibi_male_bald_sheet.jpg`, `player_chibi_female_bald_sheet.jpg`) + hojas de peinados ilustrados 2D HD (`hairstyles_male_sheet.jpg`, `hairstyles_female_sheet.jpg`) con recoloreo automático y doble capa (melena trasera + flequillo) integrados y verificados!
 - [ ] **Rostros, barbas y expresiones variadas en 2D HD:** Diferentes caras y expresiones (concentrado, celebrando, gritando, enamorado 💖, mareado 🍺, KO) para que cada jugador y avatar tenga personalidad única.
 - [x] **Acabado / efecto pixelado 16-bit pulido (♂ y ♀):** Integrados `player_pixel_male_sheet.jpg` y `player_pixel_female_sheet.jpg` (Nano Banana SNES/GBA) para el estilo Retro Pixelado!
 

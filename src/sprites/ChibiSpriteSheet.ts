@@ -48,6 +48,14 @@ const pixelRun8FemaleRaw: RawSheetData = { img: null, loaded: false, pixels: nul
 const pixelActionsMaleRaw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 3, rows: 2, chroma: 'green' };
 const pixelActionsFemaleRaw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 3, rows: 2, chroma: 'green' };
 const pixelHurricane8MaleRaw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 8, rows: 1, chroma: 'green' };
+const maleBaldRaw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 3, rows: 2, chroma: 'magenta' };
+const femaleBaldRaw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 3, rows: 2, chroma: 'green' };
+const pixelMaleBaldRaw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 3, rows: 2, chroma: 'magenta' };
+const pixelFemaleBaldRaw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 3, rows: 2, chroma: 'green' };
+const hairMaleRaw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 3, rows: 2, chroma: 'green' };
+const hairFemaleRaw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 3, rows: 2, chroma: 'green' };
+const pixelHairMaleRaw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 3, rows: 2, chroma: 'green' };
+const pixelHairFemaleRaw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 3, rows: 2, chroma: 'green' };
 
 // Caché de hojas recoloreadas por equipo + rol (1 sola vez por selección -> 60 FPS!)
 const mainSheetCache = new Map<string, HTMLCanvasElement>();
@@ -64,6 +72,14 @@ const pixelRun8FemaleCache = new Map<string, HTMLCanvasElement>();
 const pixelActionsMaleCache = new Map<string, HTMLCanvasElement>();
 const pixelActionsFemaleCache = new Map<string, HTMLCanvasElement>();
 const pixelHurricane8MaleCache = new Map<string, HTMLCanvasElement>();
+const maleBaldSheetCache = new Map<string, HTMLCanvasElement>();
+const femaleBaldSheetCache = new Map<string, HTMLCanvasElement>();
+const pixelMaleBaldCache = new Map<string, HTMLCanvasElement>();
+const pixelFemaleBaldCache = new Map<string, HTMLCanvasElement>();
+const hairMaleSheetCache = new Map<string, HTMLCanvasElement>();
+const hairFemaleSheetCache = new Map<string, HTMLCanvasElement>();
+const pixelHairMaleCache = new Map<string, HTMLCanvasElement>();
+const pixelHairFemaleCache = new Map<string, HTMLCanvasElement>();
 
 function ensureSheetLoaded(
   slot: RawSheetData,
@@ -377,6 +393,129 @@ function getPixelHurricane8Sheet(
   );
 }
 
+function getBaldSheet(
+  isFemale: boolean,
+  isPixelMode: boolean,
+  jerseyHex: string,
+  shortsHex: string,
+  skinHex: string,
+  hairHex: string,
+  isKeeper: boolean
+): HTMLCanvasElement | null {
+  const raw = isFemale
+    ? isPixelMode
+      ? pixelFemaleBaldRaw
+      : femaleBaldRaw
+    : isPixelMode
+      ? pixelMaleBaldRaw
+      : maleBaldRaw;
+  const cache = isFemale
+    ? isPixelMode
+      ? pixelFemaleBaldCache
+      : femaleBaldSheetCache
+    : isPixelMode
+      ? pixelMaleBaldCache
+      : maleBaldSheetCache;
+  const url = isFemale
+    ? './assets/player_chibi_female_bald_sheet.jpg'
+    : './assets/player_chibi_male_bald_sheet.jpg';
+  return getCachedRecolor(
+    raw,
+    cache,
+    url,
+    isPixelMode ? 216 : 720,
+    jerseyHex,
+    shortsHex,
+    skinHex,
+    hairHex,
+    isKeeper,
+    isPixelMode
+  );
+}
+
+/** Recolorea una hoja de peinados ilustrados 2D HD (chroma verde + teñido al color de pelo elegido en Tienda) */
+function getHairOverlaySheet(
+  isFemale: boolean,
+  isPixelMode: boolean,
+  hairHex: string
+): HTMLCanvasElement | null {
+  const raw = isFemale
+    ? isPixelMode
+      ? pixelHairFemaleRaw
+      : hairFemaleRaw
+    : isPixelMode
+      ? pixelHairMaleRaw
+      : hairMaleRaw;
+  const cache = isFemale
+    ? isPixelMode
+      ? pixelHairFemaleCache
+      : hairFemaleSheetCache
+    : isPixelMode
+      ? pixelHairMaleCache
+      : hairMaleSheetCache;
+  const url = isFemale ? './assets/hairstyles_female_sheet.jpg' : './assets/hairstyles_male_sheet.jpg';
+  if (!ensureSheetLoaded(raw, url, isPixelMode ? 216 : 600, isPixelMode)) return null;
+
+  const key = hairHex.toLowerCase();
+  const hit = cache.get(key);
+  if (hit) return hit;
+  if (cache.size > 40) cache.clear();
+  if (!raw.pixels) return null;
+
+  const { w, h } = raw;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  const src = raw.pixels.data;
+  const out = ctx.createImageData(w, h);
+  const dst = out.data;
+  const hairRgb = hexToRgb(hairHex);
+
+  for (let i = 0; i < src.length; i += 4) {
+    const r = src[i];
+    const g = src[i + 1];
+    const b = src[i + 2];
+
+    // Eliminar fondo verde puro (#00FF00) y halo verde de antialiasing
+    if (g > 115 && g - r > 32 && g - b > 32) {
+      dst[i + 3] = 0;
+      continue;
+    }
+
+    // Mantener contornos negros/muy oscuros nítidos y recolorear el cuerpo castaño del peinado
+    const maxCh = Math.max(r, g, b);
+    if (maxCh < 48) {
+      dst[i] = r;
+      dst[i + 1] = g;
+      dst[i + 2] = b;
+      dst[i + 3] = 255;
+    } else {
+      const lum = Math.min(1.38, Math.max(0.36, (r * 0.55 + g * 0.3 + b * 0.15) / 102));
+      dst[i] = Math.min(255, Math.round(hairRgb.r * lum));
+      dst[i + 1] = Math.min(255, Math.round(hairRgb.g * lum));
+      dst[i + 2] = Math.min(255, Math.round(hairRgb.b * lum));
+      dst[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(out, 0, 0);
+  cache.set(key, canvas);
+  return canvas;
+}
+
+const CUSTOM_MALE_HAIRS = new Set(['bald', 'receding', 'afro', 'mohawk', 'dreads', 'quiff', 'mullet']);
+const CUSTOM_FEMALE_HAIRS = new Set(['ponytail', 'long', 'pigtails', 'bun', 'braids', 'afro']);
+
+function usesCustomBaldBase(p: RenderablePlayer): boolean {
+  const hs = p.cosmetics.hairStyle;
+  if (!hs) return false;
+  return p.cosmetics.gender === 'female'
+    ? CUSTOM_FEMALE_HAIRS.has(hs)
+    : CUSTOM_MALE_HAIRS.has(hs);
+}
+
 /**
  * Dibuja al jugador en modo RETRO PIXEL-ART 16-BIT (SNES/GBA) reutilizando automáticamente
  * los ciclos fluidos de 8 cuadros (Google Flow), la batidora 360° y las 6 poses de acción en versión pixelada nítida!
@@ -404,26 +543,39 @@ function renderPlayerSpriteInternal(
   const isFemale = p.cosmetics.gender === 'female';
   const skinHex = p.cosmetics.skin || '#f1c27d';
   const hairHex = p.cosmetics.hairColor || '#451a03';
-  const mainSheet = isPixelMode
-    ? getPixelSheet(false, p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
-    : getMainSheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper);
-  const run8Sheet = isPixelMode
-    ? getPixelRun8Sheet(isFemale, p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
-    : getRun8Sheet(isFemale, p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper);
-  const actionsSheet = isPixelMode
-    ? getPixelActionsSheet(isFemale, p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
-    : isFemale
-      ? getFemaleActionsSheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
-      : getActionsSheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper);
-  const hurricane8Sheet = !isFemale
+  const useBald = usesCustomBaldBase(p);
+  const baldSheet = useBald
+    ? getBaldSheet(isFemale, isPixelMode, p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
+    : null;
+  const mainSheet = baldSheet
+    ? baldSheet
+    : isPixelMode
+      ? getPixelSheet(false, p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
+      : getMainSheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper);
+  // Si usa base calva (peinado personalizado de la Tienda), usamos las poses de la base calva para que nunca se asome el pelo original!
+  const run8Sheet = baldSheet
+    ? null
+    : isPixelMode
+      ? getPixelRun8Sheet(isFemale, p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
+      : getRun8Sheet(isFemale, p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper);
+  const actionsSheet = baldSheet
+    ? null
+    : isPixelMode
+      ? getPixelActionsSheet(isFemale, p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
+      : isFemale
+        ? getFemaleActionsSheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
+        : getActionsSheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper);
+  const hurricane8Sheet = !isFemale && !baldSheet
     ? isPixelMode
       ? getPixelHurricane8Sheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
       : getHurricane8Sheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
     : null;
   const femaleSheet = isFemale
-    ? isPixelMode
-      ? getPixelSheet(true, p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
-      : getFemaleSheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
+    ? baldSheet
+      ? baldSheet
+      : isPixelMode
+        ? getPixelSheet(true, p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
+        : getFemaleSheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
     : null;
   if (!mainSheet) return false;
 
@@ -649,6 +801,11 @@ function renderPlayerSpriteInternal(
     );
   }
 
+  // ¡Capa TRASERA del peinado (pelo largo, rastas, mullet) DETRÁS de la cara y hombros para que nunca tape el rostro!
+  if (baldSheet && p.cosmetics.hairStyle !== 'bald') {
+    drawIllustratedHairOverlay(ctx, p, isPixelMode, hairHex, 'back');
+  }
+
   ctx.drawImage(
     activeSheet,
     col * cellW,
@@ -682,6 +839,11 @@ function renderPlayerSpriteInternal(
     ctx.arc(headBaseX - 1.2, headBaseY - 0.5, 2.2, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
+  }
+
+  // ¡PEINADO ILUSTRADO 2D HD / PIXEL-ART (capa frontal / flequillo) sobre la base calva!
+  if (baldSheet && p.cosmetics.hairStyle !== 'bald') {
+    drawIllustratedHairOverlay(ctx, p, isPixelMode, hairHex, 'front');
   }
 
   // Accesorios (corona, gorra, gafas, banda, moño) y barbas 2D HD sobre la cabeza!
@@ -1186,6 +1348,107 @@ function drawDbzKiLightningFront(ctx: CanvasRenderingContext2D, isLegend: boolea
     ctx.stroke();
   }
 
+  ctx.restore();
+}
+
+/** Dibuja el peinado ilustrado 2D HD (o pixel-art) recortado de las hojas de Nano Banana y anclado a la cabeza calva */
+function drawIllustratedHairOverlay(
+  ctx: CanvasRenderingContext2D,
+  p: RenderablePlayer,
+  isPixelMode: boolean,
+  hairHex: string,
+  layer: 'back' | 'front'
+): void {
+  const isFemale = p.cosmetics.gender === 'female';
+  const hairSheet = getHairOverlaySheet(isFemale, isPixelMode, hairHex);
+  if (!hairSheet) return;
+
+  type HairCell = {
+    col: number;
+    row: number;
+    w: number;
+    h: number;
+    ox: number;
+    oy: number;
+    /** Si true, la melena trasera va detrás del cuerpo y solo el flequillo superior (topClip) va por delante de la frente */
+    splitBack?: boolean;
+    topClipRatio?: number;
+  };
+  const maleMap: Record<string, HairCell> = {
+    receding: { col: 0, row: 0, w: 17.5, h: 12.2, ox: 0.4, oy: -2.4 },
+    afro: { col: 1, row: 0, w: 20.5, h: 14.8, ox: 0.1, oy: -2.6 },
+    mohawk: { col: 2, row: 0, w: 18.5, h: 14.8, ox: 0.2, oy: -3.2 },
+    dreads: { col: 0, row: 1, w: 19.5, h: 16.0, ox: -0.6, oy: -0.4, splitBack: true, topClipRatio: 0.48 },
+    quiff: { col: 1, row: 1, w: 18.5, h: 13.0, ox: 0.8, oy: -2.6 },
+    mullet: { col: 2, row: 1, w: 20.0, h: 15.5, ox: -0.2, oy: -0.8, splitBack: true, topClipRatio: 0.52 },
+  };
+  const femaleMap: Record<string, HairCell> = {
+    ponytail: { col: 0, row: 0, w: 21.5, h: 15.2, ox: -2.2, oy: -2.0 },
+    long: { col: 1, row: 0, w: 21.0, h: 17.5, ox: -0.2, oy: 0.2, splitBack: true, topClipRatio: 0.44 },
+    pigtails: { col: 2, row: 0, w: 21.5, h: 16.2, ox: -0.2, oy: -0.8, splitBack: true, topClipRatio: 0.46 },
+    bun: { col: 0, row: 1, w: 19.8, h: 15.0, ox: -1.4, oy: -2.4 },
+    braids: { col: 1, row: 1, w: 20.2, h: 17.5, ox: -0.2, oy: 0.2, splitBack: true, topClipRatio: 0.46 },
+    afro: { col: 2, row: 1, w: 20.5, h: 15.0, ox: 0.0, oy: -2.4 },
+  };
+
+  const cfg = isFemale ? femaleMap[p.cosmetics.hairStyle] : maleMap[p.cosmetics.hairStyle];
+  if (!cfg) return;
+
+  // Si el peinado no usa capa trasera, saltamos el pase 'back'
+  if (layer === 'back' && !cfg.splitBack) return;
+
+  // Posición exacta de la cabeza según pose en las hojas calvas 3x2
+  let hx = 0.6;
+  let hy = -23.4;
+  let extraRot = 0;
+  if (p.state === 'run' || p.state === 'jump') {
+    hx = isFemale ? 1.8 : 1.6;
+    hy = isFemale ? -22.6 : -22.8;
+    extraRot = Math.sin(p.animTime * 14) * 0.04;
+  } else if (p.state === 'kick' || p.state === 'volley') {
+    hx = isFemale ? 2.2 : -0.4;
+    hy = isFemale ? -22.2 : -22.4;
+  } else if (p.state === 'slide') {
+    hx = isFemale ? -1.4 : -2.6;
+    hy = isFemale ? -19.2 : -18.2;
+    extraRot = -0.06;
+  } else if (p.state === 'hurt' || p.state === 'recover' || p.state === 'grabbed') {
+    hx = isFemale ? 0.8 : -2.4;
+    hy = isFemale ? -18.8 : -18.2;
+  } else if (p.state === 'ko' || p.state === 'thrown') {
+    hx = -3.8;
+    hy = -17.6;
+    extraRot = -0.25;
+  }
+
+  const cw = hairSheet.width / 3;
+  const ch = hairSheet.height / 2;
+  const bounce = p.state === 'run' ? Math.sin(p.animTime * 16) * 0.45 : 0;
+
+  ctx.save();
+  ctx.imageSmoothingEnabled = !isPixelMode;
+  ctx.translate(hx + cfg.ox, hy + cfg.oy + bounce);
+  if (extraRot !== 0) ctx.rotate(extraRot);
+
+  if (layer === 'front' && cfg.splitBack) {
+    // En el pase frontal, recortamos solo el flequillo superior para que la melena quede detrás de la cara y hombros!
+    const clipH = cfg.h * (cfg.topClipRatio ?? 0.46);
+    ctx.beginPath();
+    ctx.rect(-cfg.w / 2, -cfg.h / 2, cfg.w, clipH);
+    ctx.clip();
+  }
+
+  ctx.drawImage(
+    hairSheet,
+    cfg.col * cw,
+    cfg.row * ch,
+    cw,
+    ch,
+    -cfg.w / 2,
+    -cfg.h / 2,
+    cfg.w,
+    cfg.h
+  );
   ctx.restore();
 }
 
