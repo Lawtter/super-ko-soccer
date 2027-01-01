@@ -1218,6 +1218,124 @@ class RetroAudio {
       return;
     }
 
+    // 14E) ONDA KAME -> Carga energética ascendente -> ¡ESTALLIDO DE RAYO DE PLASMA CONTINUO!
+    if (superType === 'kame') {
+      this.bgmDuckUntil = now + 1.85;
+      const chg = ctx.createOscillator();
+      const chgG = ctx.createGain();
+      chg.type = 'sine';
+      chg.frequency.setValueAtTime(220, now);
+      chg.frequency.exponentialRampToValueAtTime(1480, now + 0.26);
+      chgG.gain.setValueAtTime(0.18, now);
+      chgG.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+      chg.connect(chgG);
+      chgG.connect(ctx.destination);
+      chg.start(now);
+      chg.stop(now + 0.32);
+
+      const beam = makeNoise(1.45);
+      const dist = ctx.createWaveShaper();
+      dist.curve = this.makeDistortionCurve(50);
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(1850, now + 0.14);
+      bp.frequency.exponentialRampToValueAtTime(420, now + 1.55);
+      bp.Q.value = 1.6;
+      const bg = ctx.createGain();
+      bg.gain.setValueAtTime(0.01, now + 0.12);
+      bg.gain.linearRampToValueAtTime(0.5, now + 0.24);
+      bg.gain.exponentialRampToValueAtTime(0.001, now + 1.58);
+      beam.connect(dist);
+      dist.connect(bp);
+      bp.connect(bg);
+      bg.connect(ctx.destination);
+      beam.start(now + 0.12);
+      beam.stop(now + 1.6);
+
+      // Resonancia láser grave acompañando el haz
+      this.tone(420, 140, 1.35, 'sawtooth', 0.16, 0.18);
+      return;
+    }
+
+    // 14F) DISCO ELÉCTRICO -> Sierra de energía girando a alta velocidad + chispazos eléctricos!
+    if (superType === 'destructodisc') {
+      this.bgmDuckUntil = now + 1.55;
+      const saw = ctx.createOscillator();
+      const lfo = ctx.createOscillator();
+      const lfoG = ctx.createGain();
+      const sg = ctx.createGain();
+      saw.type = 'sawtooth';
+      saw.frequency.setValueAtTime(1450, now);
+      saw.frequency.exponentialRampToValueAtTime(820, now + 1.25);
+      lfo.frequency.setValueAtTime(36, now);
+      lfoG.gain.setValueAtTime(190, now);
+      lfo.connect(lfoG);
+      lfoG.connect(saw.frequency);
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 2100;
+      bp.Q.value = 2.5;
+      sg.gain.setValueAtTime(0.26, now);
+      sg.gain.exponentialRampToValueAtTime(0.001, now + 1.3);
+      saw.connect(bp);
+      bp.connect(sg);
+      sg.connect(ctx.destination);
+      saw.start(now);
+      lfo.start(now);
+      saw.stop(now + 1.32);
+      lfo.stop(now + 1.32);
+
+      [0.05, 0.22, 0.42, 0.65].forEach((d) => {
+        this.tone(3200, 900, 0.06, 'square', 0.12, d);
+      });
+      return;
+    }
+
+    // 14G) RAYO ESPIRAL -> Taladro láser perforador girando + descarga eléctrica!
+    if (superType === 'spiralbeam') {
+      this.bgmDuckUntil = now + 1.65;
+      const drill = ctx.createOscillator();
+      const mod = ctx.createOscillator();
+      const modG = ctx.createGain();
+      const dg = ctx.createGain();
+      drill.type = 'sawtooth';
+      drill.frequency.setValueAtTime(980, now);
+      drill.frequency.exponentialRampToValueAtTime(2200, now + 0.28);
+      drill.frequency.exponentialRampToValueAtTime(540, now + 1.35);
+      mod.frequency.setValueAtTime(52, now);
+      modG.gain.setValueAtTime(260, now);
+      mod.connect(modG);
+      modG.connect(drill.frequency);
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 1650;
+      bp.Q.value = 2.2;
+      dg.gain.setValueAtTime(0.32, now);
+      dg.gain.exponentialRampToValueAtTime(0.001, now + 1.4);
+      drill.connect(bp);
+      bp.connect(dg);
+      dg.connect(ctx.destination);
+      drill.start(now);
+      mod.start(now);
+      drill.stop(now + 1.42);
+      mod.stop(now + 1.42);
+
+      const whoosh = makeNoise(1.1);
+      const wbp = ctx.createBiquadFilter();
+      wbp.type = 'bandpass';
+      wbp.frequency.setValueAtTime(2400, now + 0.05);
+      wbp.frequency.exponentialRampToValueAtTime(320, now + 1.1);
+      const wg = ctx.createGain();
+      wg.gain.setValueAtTime(0.3, now + 0.05);
+      wg.gain.exponentialRampToValueAtTime(0.001, now + 1.12);
+      whoosh.connect(wbp);
+      wbp.connect(wg);
+      wg.connect(ctx.destination);
+      whoosh.start(now + 0.05);
+      whoosh.stop(now + 1.15);
+      return;
+    }
+
     // 15) FUEGO / METEORITO / CLÁSICO -> Paso supersónico de avión / cometa en llamas!
     const dur = 1.25;
     const jet = makeNoise(dur);

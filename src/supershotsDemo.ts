@@ -38,7 +38,10 @@ type DemoShotId =
   | 'disco'
   | 'portal'
   | 'bees'
-  | 'cactus';
+  | 'cactus'
+  | 'kame'
+  | 'destructodisc'
+  | 'spiralbeam';
 
 interface ShotSpec {
   id: DemoShotId;
@@ -65,6 +68,30 @@ const SHOTS: ShotSpec[] = [
     short: 'Balón ardiendo con gran estela de fuego como en la portada',
     detail: 'Tiro básico masculino (sin mejora Nv.2): el balón se enciende en llamas doradas y naranjas dejando una potente estela de fuego y chispas rumbo al arco.',
     color: '#f97316',
+  },
+  {
+    id: 'kame',
+    emoji: '🌊',
+    name: 'TIRO ONDA KAME',
+    short: 'Onda gigante de energía azul-blanca con rayo continuo',
+    detail: 'Dispara una masiva esfera de plasma celeste-blanco con rayo láser continuo y anillos de presión que arrasa defensas hacia el arco.',
+    color: '#38bdf8',
+  },
+  {
+    id: 'destructodisc',
+    emoji: '💿',
+    name: 'TIRO DISCO ELÉCTRICO',
+    short: 'Disco plano giratorio cortante envuelto en rayos eléctricos',
+    detail: 'Lanza un disco de energía dorado-blanco girando a toda velocidad con chispas y arcos eléctricos azules cortando el aire.',
+    color: '#facc15',
+  },
+  {
+    id: 'spiralbeam',
+    emoji: '🌀',
+    name: 'TIRO RAYO ESPIRAL',
+    short: 'Haz dorado perforador rodeado por espiral y rayos',
+    detail: 'Disparo láser dorado perforador envuelto en una hélice espiral amarilla con estela magenta y rayos celestes.',
+    color: '#fde047',
   },
   {
     id: 'shark',
@@ -592,10 +619,16 @@ function update(dt: number): void {
     ball.trail.push({ x: ball.x, y: ball.y, z: ball.z });
     if (ball.trail.length > 16) ball.trail.shift();
 
-    if (currentShot === 'classic' || currentShot === 'fire') {
-      ball.x += 235 * dt;
+    if (
+      currentShot === 'classic' ||
+      currentShot === 'fire' ||
+      currentShot === 'kame' ||
+      currentShot === 'destructodisc' ||
+      currentShot === 'spiralbeam'
+    ) {
+      ball.x += (currentShot === 'spiralbeam' ? 275 : 240) * dt;
       ball.y = 132;
-      ball.z = 8;
+      ball.z = 10;
     } else if (currentShot === 'shark') {
       ball.x += 200 * dt;
       ball.y = 132 + Math.sin(shotTime * 11) * 10;
@@ -1826,7 +1859,13 @@ function drawHdSuperBall(): void {
   const bz = ball.z;
   const drawY = by - bz;
 
-  if (currentShot === 'classic' || currentShot === 'fire') {
+  if (
+    currentShot === 'classic' ||
+    currentShot === 'fire' ||
+    currentShot === 'kame' ||
+    currentShot === 'destructodisc' ||
+    currentShot === 'spiralbeam'
+  ) {
     drawBall(
       ctx,
       {

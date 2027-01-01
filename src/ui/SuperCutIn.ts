@@ -40,6 +40,9 @@ const SHOT_SHOUTS: Record<string, string> = {
   'TIRO PORTAL': '¡TELETRANSPORTE!',
   'TIRO ENJAMBRE': '¡CUIDADO ABEJAS!',
   'TIRO CACTUS': '¡PURO ESPINAZO!',
+  'TIRO ONDA KAME': '¡ONDA DE PODER!',
+  'TIRO DISCO ELÉCTRICO': '¡DISCO CORTANTE!',
+  'TIRO RAYO ESPIRAL': '¡RAYO ESPIRAL!',
 };
 
 export function getShoutForShot(shotName: string): string {

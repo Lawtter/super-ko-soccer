@@ -22,7 +22,10 @@ export type SuperShotType =
   | 'disco'
   | 'portal'
   | 'bees'
-  | 'cactus';
+  | 'cactus'
+  | 'kame'
+  | 'destructodisc'
+  | 'spiralbeam';
 
 export type HeadAccessory = 'none' | 'headband' | 'cap' | 'shades' | 'crown' | 'bow';
 
@@ -123,6 +126,9 @@ export const SUPER_SHOT_NAMES: Record<SuperShotType, string> = {
   portal: 'TIRO PORTAL',
   bees: 'TIRO ENJAMBRE',
   cactus: 'TIRO CACTUS',
+  kame: 'TIRO ONDA KAME',
+  destructodisc: 'TIRO DISCO ELÉCTRICO',
+  spiralbeam: 'TIRO RAYO ESPIRAL',
 };
 
 export const TEAMS: TeamDef[] = [

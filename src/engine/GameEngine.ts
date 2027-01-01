@@ -1968,8 +1968,8 @@ export class GameEngine {
         shooter.teamIndex === 0
           ? playerProfile.isSuperShotUpgraded(superType)
           : (this.teams[1].worldCups ?? 0) > 0;
-      if (shotUpgraded && superType === 'rocket') {
-        speed = Math.round(speed * 1.25);
+      if (shotUpgraded && (superType === 'rocket' || superType === 'spiralbeam')) {
+        speed = Math.round(speed * 1.22);
       }
       if (shotUpgraded && superType === 'unicorn') {
         // Mejora Unicornio: acelera a los aliados cercanos con la estela arcoíris!
@@ -3961,6 +3961,9 @@ export class GameEngine {
               } else if (keeperShotUpgraded && this.ball.superType === 'dragon') {
                 p.shockTimer = Math.max(p.shockTimer, 1.5);
                 this.spawnImpact(p.x, p.y, p.z + 8, '#ef4444', '#fde047', 1.35, '🐉 ¡CHAMUSCADO!', 0.06);
+              } else if (keeperShotUpgraded && (this.ball.superType === 'kame' || this.ball.superType === 'spiralbeam')) {
+                p.shockTimer = Math.max(p.shockTimer, 1.5);
+                this.spawnImpact(p.x, p.y, p.z + 8, '#38bdf8', '#fde047', 1.4, '⚡ ¡ATURDIDO!', 0.06);
               } else if (keeperShotUpgraded && this.ball.superType === 'meteor') {
                 p.shockTimer = Math.max(p.shockTimer, 1.5);
                 this.spawnImpact(p.x, p.y, p.z + 8, '#f97316', '#fef08a', 1.4, '☄️ ¡IMPACTO +12s!', 0.06);

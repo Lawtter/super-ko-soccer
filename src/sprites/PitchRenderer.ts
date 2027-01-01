@@ -1073,6 +1073,210 @@ function drawBallCore(
     return;
   }
 
+  // --- TIRO ONDA KAME (Estilo Kamehameha: esfera de plasma celeste + rayo láser continuo + corona de picos) ---
+  if (ball.superType === 'kame') {
+    const now = performance.now() / 1000;
+    const cy = by - bz;
+    const dir = (ball.vx ?? 1) >= 0 ? 1 : -1;
+    const r = 13.5 + Math.sin(now * 32) * 1.4;
+    const beamLen = 155;
+
+    ctx.save();
+    // 1. Halo exterior azul eléctrico del rayo continuo
+    const beamGrad = ctx.createLinearGradient(bx, cy - r * 1.15, bx, cy + r * 1.15);
+    beamGrad.addColorStop(0, 'rgba(56, 189, 248, 0)');
+    beamGrad.addColorStop(0.22, 'rgba(56, 189, 248, 0.82)');
+    beamGrad.addColorStop(0.5, 'rgba(240, 249, 255, 0.98)');
+    beamGrad.addColorStop(0.78, 'rgba(56, 189, 248, 0.82)');
+    beamGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    ctx.fillStyle = beamGrad;
+    ctx.fillRect(dir > 0 ? bx - beamLen : bx, cy - r * 1.15, beamLen, r * 2.3);
+
+    // 2. Núcleo blanco incandescente central del rayo
+    ctx.fillStyle = '#ffffff';
+    ctx.globalAlpha = 0.94;
+    ctx.fillRect(dir > 0 ? bx - beamLen : bx, cy - r * 0.45, beamLen, r * 0.9);
+    ctx.globalAlpha = 1;
+
+    // 3. Anillos de presión recorriendo el rayo
+    for (let i = 0; i < 3; i++) {
+      const p = (now * 5 + i / 3) % 1;
+      const rx = bx - dir * (16 + p * 110);
+      ctx.strokeStyle = `rgba(186, 230, 253, ${(1 - p) * 0.85})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(rx, cy, 4, r * (0.95 + p * 0.4), 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // 4. Cabeza esférica gigante de plasma + picos de energía hacia atrás (como en la referencia!)
+    const headGlow = ctx.createRadialGradient(bx, cy, 2, bx, cy, r * 1.7);
+    headGlow.addColorStop(0, '#ffffff');
+    headGlow.addColorStop(0.45, 'rgba(186, 230, 253, 0.95)');
+    headGlow.addColorStop(0.75, 'rgba(56, 189, 248, 0.65)');
+    headGlow.addColorStop(1, 'rgba(2, 132, 199, 0)');
+    ctx.fillStyle = headGlow;
+    ctx.beginPath();
+    ctx.arc(bx, cy, r * 1.7, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Picos flameantes celeste-blancos en el borde de la esfera
+    ctx.fillStyle = '#e0f2fe';
+    for (let k = 0; k < 7; k++) {
+      const ang = (k / 6 - 0.5) * 1.9 + Math.sin(now * 28 + k) * 0.12;
+      const spikeLen = r * (1.35 + (k % 2) * 0.45);
+      ctx.beginPath();
+      ctx.moveTo(bx + dir * Math.cos(ang) * (r * 0.5), cy + Math.sin(ang) * (r * 0.7));
+      ctx.lineTo(bx - dir * spikeLen * 0.95, cy + Math.sin(ang) * spikeLen);
+      ctx.lineTo(bx - dir * (r * 0.3), cy + Math.sin(ang) * (r * 0.35));
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(bx, cy, r * 0.88, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    return;
+  }
+
+  // --- TIRO DISCO ELÉCTRICO (Estilo Kienzan eléctrico: disco plano cortante giratorio + rayos eléctricos) ---
+  if (ball.superType === 'destructodisc') {
+    const now = performance.now() / 1000;
+    const cy = by - bz;
+    const rx = 17.5 + Math.sin(now * 40) * 1.1;
+    const ry = 6.2;
+
+    ctx.save();
+    // 1. Halo eléctrico alrededor del disco
+    const glow = ctx.createRadialGradient(bx, cy, 3, bx, cy, rx + 9);
+    glow.addColorStop(0, 'rgba(254, 249, 195, 0.92)');
+    glow.addColorStop(0.55, 'rgba(56, 189, 248, 0.52)');
+    glow.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.ellipse(bx, cy, rx + 9, ry + 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 2. Disco cortante plano incandescente con filo luminoso
+    const discGrad = ctx.createRadialGradient(bx, cy, 2, bx, cy, rx);
+    discGrad.addColorStop(0, 'rgba(255, 255, 255, 0.92)');
+    discGrad.addColorStop(0.55, 'rgba(254, 240, 138, 0.88)');
+    discGrad.addColorStop(0.85, 'rgba(250, 204, 21, 0.95)');
+    discGrad.addColorStop(1, '#ffffff');
+    ctx.fillStyle = discGrad;
+    ctx.strokeStyle = '#fef08a';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.ellipse(bx, cy, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Líneas de giro ultrarrápido dentro del disco
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.lineWidth = 1.2;
+    for (let i = 0; i < 3; i++) {
+      const a = now * 26 + (i * Math.PI * 2) / 3;
+      ctx.beginPath();
+      ctx.ellipse(bx, cy, rx * 0.72, ry * 0.72, 0, a, a + 0.9);
+      ctx.stroke();
+    }
+
+    // 3. Rayos eléctricos azules/blancos crepitando por todo el filo del disco!
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 1.6;
+    for (let b = 0; b < 4; b++) {
+      const baseA = now * 16 + (b * Math.PI) / 2;
+      const x1 = bx + Math.cos(baseA) * rx;
+      const y1 = cy + Math.sin(baseA) * ry;
+      const x2 = bx + Math.cos(baseA + 0.7) * (rx + 4);
+      const y2 = cy + Math.sin(baseA + 0.7) * (ry + 4);
+      const mx = (x1 + x2) / 2 + Math.sin(now * 60 + b * 4) * 4;
+      const my = (y1 + y2) / 2 + Math.cos(now * 55 + b * 3) * 4;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(mx, my);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+    }
+    ctx.restore();
+    return;
+  }
+
+  // --- TIRO RAYO ESPIRAL (Estilo Makankosappo de Piccoro: haz dorado perforador + hélice espiral + rayos celestes) ---
+  if (ball.superType === 'spiralbeam') {
+    const now = performance.now() / 1000;
+    const cy = by - bz;
+    const dir = (ball.vx ?? 1) >= 0 ? 1 : -1;
+    const beamLen = 135;
+
+    ctx.save();
+    // 1. Estela púrpura-magenta de velocidad detrás del rayo (como en la referencia!)
+    const auraGrad = ctx.createLinearGradient(bx, cy - 15, bx, cy + 15);
+    auraGrad.addColorStop(0, 'rgba(192, 38, 211, 0)');
+    auraGrad.addColorStop(0.5, 'rgba(217, 70, 239, 0.55)');
+    auraGrad.addColorStop(1, 'rgba(192, 38, 211, 0)');
+    ctx.fillStyle = auraGrad;
+    ctx.fillRect(dir > 0 ? bx - beamLen : bx, cy - 15, beamLen, 30);
+
+    // 2. Haz central dorado-amarillo brillante
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 6.5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(bx - dir * beamLen, cy);
+    ctx.lineTo(bx + dir * 6, cy);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.moveTo(bx - dir * beamLen, cy);
+    ctx.lineTo(bx + dir * 7, cy);
+    ctx.stroke();
+
+    // 3. Espiral helicoidal amarilla envolviendo todo el rayo!
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    const steps = 38;
+    for (let i = 0; i <= steps; i++) {
+      const u = i / steps; // 0 = punta, 1 = cola
+      const x = bx - dir * (u * beamLen);
+      const amp = 11.5 * (1 - u * 0.45); // más ancha cerca de la punta, más fina atrás!
+      const y = cy + Math.sin(u * Math.PI * 10 - now * 28) * amp;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    // 4. Rayos eléctricos celestes rodeando la espiral
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 1.3;
+    for (let k = 0; k < 3; k++) {
+      const u0 = ((now * 3.5 + k / 3) % 0.8) + 0.05;
+      const sx = bx - dir * (u0 * beamLen);
+      ctx.beginPath();
+      ctx.moveTo(sx, cy - 11);
+      ctx.lineTo(sx - dir * 8, cy + Math.sin(now * 50 + k) * 9);
+      ctx.lineTo(sx - dir * 16, cy + 10);
+      ctx.stroke();
+    }
+
+    // 5. Punta perforadora brillante
+    ctx.fillStyle = '#fef08a';
+    ctx.beginPath();
+    ctx.ellipse(bx + dir * 5, cy, 11, 7.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.ellipse(bx + dir * 6, cy, 6.5, 4.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    return;
+  }
+
   // --- TIRO CUBO DE RUBIK ---
   if (ball.superType === 'rubik') {
     const colors = ['#ef4444', '#3b82f6', '#facc15', '#22c55e', '#f97316', '#ffffff'];
