@@ -673,28 +673,28 @@ export function drawChibiSprite(ctx: CanvasRenderingContext2D, p: RenderablePlay
   return true;
 }
 
-/** Aura constante amarilla dorada estilo Super Saiyajin (DBZ) envolviendo al personaje! */
+/** Aura constante azul eléctrica estilo Super Saiyajin Blue (DBZ) envolviendo al personaje! */
 function drawDbzKiBack(ctx: CanvasRenderingContext2D, isLegend: boolean): void {
   const now = performance.now() / 1000;
   const pulse = 1 + Math.sin(now * 9) * 0.045;
   ctx.save();
 
-  // 1. Resplandor constante amarillo-dorado envolviendo todo el cuerpo (de pies a cabeza)
+  // 1. Resplandor constante azul eléctrico envolviendo todo el cuerpo (de pies a cabeza)
   ctx.save();
   ctx.translate(0, -16);
   ctx.scale(1, 1.38);
   const bodyAura = ctx.createRadialGradient(0, 0, 3, 0, 0, 17.5 * pulse);
-  bodyAura.addColorStop(0, 'rgba(254, 249, 195, 0.78)');
-  bodyAura.addColorStop(0.42, 'rgba(250, 204, 21, 0.56)');
-  bodyAura.addColorStop(0.75, isLegend ? 'rgba(192, 132, 252, 0.34)' : 'rgba(234, 179, 8, 0.28)');
-  bodyAura.addColorStop(1, 'rgba(250, 204, 21, 0)');
+  bodyAura.addColorStop(0, 'rgba(224, 242, 254, 0.80)');
+  bodyAura.addColorStop(0.42, 'rgba(56, 189, 248, 0.56)');
+  bodyAura.addColorStop(0.75, isLegend ? 'rgba(168, 85, 247, 0.36)' : 'rgba(2, 132, 199, 0.30)');
+  bodyAura.addColorStop(1, 'rgba(14, 165, 233, 0)');
   ctx.fillStyle = bodyAura;
   ctx.beginPath();
   ctx.arc(0, 0, 17.5 * pulse, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 
-  // 2. Silueta continua de llama de Ki amarilla con borde vibrante constante alrededor del cuerpo
+  // 2. Silueta continua de llama de Ki azul suave sin borde duro
   const flicker = Math.sin(now * 16) * 0.9;
   const w = 13.5 * pulse;
   const topY = -36 - flicker;
@@ -707,17 +707,17 @@ function drawDbzKiBack(ctx: CanvasRenderingContext2D, isLegend: boolean): void {
   ctx.closePath();
 
   const flameGrad = ctx.createLinearGradient(0, 3, 0, topY);
-  flameGrad.addColorStop(0, 'rgba(254, 240, 138, 0.58)');
-  flameGrad.addColorStop(0.55, 'rgba(250, 204, 21, 0.36)');
-  flameGrad.addColorStop(1, isLegend ? 'rgba(216, 180, 254, 0.22)' : 'rgba(253, 224, 71, 0.14)');
+  flameGrad.addColorStop(0, 'rgba(186, 230, 253, 0.60)');
+  flameGrad.addColorStop(0.55, 'rgba(56, 189, 248, 0.38)');
+  flameGrad.addColorStop(1, isLegend ? 'rgba(192, 132, 252, 0.24)' : 'rgba(14, 165, 233, 0.14)');
   ctx.fillStyle = flameGrad;
   ctx.fill();
 
   // 3. Base luminosa constante en los pies
   const footGrad = ctx.createRadialGradient(0, -1, 2, 0, -2, 16);
-  footGrad.addColorStop(0, 'rgba(254, 249, 195, 0.75)');
-  footGrad.addColorStop(0.55, 'rgba(250, 204, 21, 0.38)');
-  footGrad.addColorStop(1, 'rgba(250, 204, 21, 0)');
+  footGrad.addColorStop(0, 'rgba(224, 242, 254, 0.78)');
+  footGrad.addColorStop(0.55, 'rgba(56, 189, 248, 0.40)');
+  footGrad.addColorStop(1, 'rgba(14, 165, 233, 0)');
   ctx.fillStyle = footGrad;
   ctx.beginPath();
   ctx.ellipse(0, -1, 16, 6.5, 0, 0, Math.PI * 2);
