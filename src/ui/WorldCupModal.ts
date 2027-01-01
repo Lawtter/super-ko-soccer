@@ -1,0 +1,273 @@
+import { PITCHES } from '../data/pitches';
+import { TEAMS } from '../data/teams';
+import {
+  computeGroupStandings,
+  worldCupManager,
+  type KnockoutMatch,
+  type WorldCupState,
+} from '../state/WorldCupManager';
+import { audio } from '../audio/RetroAudio';
+
+export interface WorldCupModalCallbacks {
+  onPlayCurrentMatch: () => void;
+  onResetCup: () => void;
+  onCloseToSelect: () => void;
+}
+
+export class WorldCupModal {
+  private overlay: HTMLDivElement;
+  private bodyEl: HTMLDivElement;
+  private titleEl: HTMLDivElement;
+  private subEl: HTMLDivElement;
+  private playBtn: HTMLButtonElement;
+  private resetBtn: HTMLButtonElement;
+  private closeBtn: HTMLButtonElement;
+  private isOpen = false;
+  private cbs: WorldCupModalCallbacks;
+
+  constructor(cbs: WorldCupModalCallbacks) {
+    this.cbs = cbs;
+    this.overlay = document.createElement('div');
+    this.overlay.className = 'wc-overlay';
+    this.overlay.setAttribute('aria-hidden', 'true');
+    this.overlay.innerHTML = `
+      <div class="wc-panel">
+        <div class="wc-header">
+          <div>
+            <div class="wc-title" id="wc-title">🏆 COPA DEL MUNDO · SUPER KO SOCCER</div>
+            <div class="wc-sub" id="wc-sub">Fase de Grupos · 4 Grupos de 4 Selecciones</div>
+          </div>
+          <div class="wc-header-actions">
+            <button type="button" class="wc-btn-reset" id="wc-reset-btn" title="Borrar avance y empezar Copa nueva">🔄 Reiniciar Copa</button>
+            <button type="button" class="wc-btn-close" id="wc-close-btn">✕ Menú</button>
+          </div>
+        </div>
+        <div class="wc-body" id="wc-body"></div>
+        <div class="wc-footer">
+          <button type="button" class="wc-btn-play" id="wc-play-btn">⚽ JUGAR PARTIDO</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(this.overlay);
+
+    this.titleEl = this.overlay.querySelector('#wc-title')!;
+    this.subEl = this.overlay.querySelector('#wc-sub')!;
+    this.bodyEl = this.overlay.querySelector('#wc-body')!;
+    this.playBtn = this.overlay.querySelector('#wc-play-btn')!;
+    this.resetBtn = this.overlay.querySelector('#wc-reset-btn')!;
+    this.closeBtn = this.overlay.querySelector('#wc-close-btn')!;
+
+    this.playBtn.addEventListener('click', () => {
+      audio.confirm();
+      const st = worldCupManager.state;
+      if (!st || st.stage === 'champion' || st.stage === 'eliminated') {
+        this.close();
+        this.cbs.onResetCup();
+        return;
+      }
+      this.close();
+      this.cbs.onPlayCurrentMatch();
+    });
+
+    this.resetBtn.addEventListener('click', () => {
+      audio.blip();
+      this.close();
+      this.cbs.onResetCup();
+    });
+
+    this.closeBtn.addEventListener('click', () => {
+      audio.blip();
+      this.close();
+      this.cbs.onCloseToSelect();
+    });
+  }
+
+  public get openState(): boolean {
+    return this.isOpen;
+  }
+
+  public open(): void {
+    const st = worldCupManager.state;
+    if (!st) return;
+    this.isOpen = true;
+    this.overlay.classList.add('open');
+    this.overlay.setAttribute('aria-hidden', 'false');
+    this.render(st);
+  }
+
+  public close(): void {
+    this.isOpen = false;
+    this.overlay.classList.remove('open');
+    this.overlay.setAttribute('aria-hidden', 'true');
+  }
+
+  private render(st: WorldCupState): void {
+    const userTeam = TEAMS[st.userTeamIdx];
+
+    if (st.stage === 'champion') {
+      this.renderCoronation(st);
+      return;
+    }
+
+    const cur = worldCupManager.getCurrentUserMatch();
+    if (st.stage === 'groups') {
+      this.titleEl.textContent = `🏆 COPA DEL MUNDO · FASE DE GRUPOS (FECHA ${st.groupRound + 1}/3)`;
+      this.subEl.textContent = cur
+        ? `Tu próximo partido: ${userTeam.name} vs ${TEAMS[cur.opponentIdx].name} · Cancha: ${PITCHES[cur.pitchIdx].emoji} ${PITCHES[cur.pitchIdx].name} · Empates permitidos (pasan los 2 primeros)`
+        : 'Fase de Grupos';
+      this.playBtn.textContent = cur
+        ? `⚽ JUGAR FECHA ${st.groupRound + 1}: ${userTeam.code} vs ${TEAMS[cur.opponentIdx].code}`
+        : '⚽ CONTINUAR';
+      this.renderGroupsGrid(st);
+    } else if (st.stage === 'eliminated') {
+      this.titleEl.textContent = '❌ ELIMINADO EN FASE DE GRUPOS';
+      this.subEl.textContent = `${userTeam.name} no quedó entre los 2 primeros de su grupo. ¡Reinicia la Copa para intentarlo de nuevo!`;
+      this.playBtn.textContent = '🔄 INICIAR NUEVA COPA';
+      this.renderGroupsGrid(st);
+    } else {
+      const stageName =
+        st.stage === 'qf' ? 'CUARTOS DE FINAL' : st.stage === 'sf' ? 'SEMIFINALES' : 'GRAN FINAL MUNDIAL';
+      this.titleEl.textContent = `🏆 MATA-MATA · ${stageName}`;
+      this.subEl.textContent = cur
+        ? `Eliminación directa (Gol de Oro si empatan) · ${userTeam.name} vs ${TEAMS[cur.opponentIdx].name} · ${PITCHES[cur.pitchIdx].emoji} ${PITCHES[cur.pitchIdx].name}`
+        : stageName;
+      this.playBtn.textContent = cur
+        ? `⚡ JUGAR ${stageName}: ${userTeam.code} vs ${TEAMS[cur.opponentIdx].code}`
+        : '⚽ JUGAR';
+      this.renderKnockoutBracket(st);
+    }
+  }
+
+  private renderGroupsGrid(st: WorldCupState): void {
+    const html = `
+      <div class="wc-groups-grid">
+        ${st.groups
+          .map((grp) => {
+            const rows = computeGroupStandings(grp);
+            const isUserGroup = grp.teams.includes(st.userTeamIdx);
+            return `
+              <div class="wc-group-card${isUserGroup ? ' user-group' : ''}">
+                <div class="wc-group-hdr">GRUPO ${grp.name}${isUserGroup ? ' · TU GRUPO' : ''}</div>
+                <table class="wc-table">
+                  <thead>
+                    <tr><th>#</th><th>Selección</th><th>PJ</th><th>G-E-P</th><th>DG</th><th>PTS</th></tr>
+                  </thead>
+                  <tbody>
+                    ${rows
+                      .map((r, idx) => {
+                        const t = TEAMS[r.teamIdx];
+                        const isMe = r.teamIdx === st.userTeamIdx;
+                        const stars = (t.worldCups ?? 0) > 0 ? ` ★${t.worldCups}` : '';
+                        const dg = r.gf - r.gc;
+                        return `
+                          <tr class="${isMe ? 'me' : ''}${idx < 2 ? ' qual' : ''}">
+                            <td>${idx + 1}</td>
+                            <td>${t.name}${stars}</td>
+                            <td>${r.pj}</td>
+                            <td>${r.pg}-${r.pe}-${r.pp}</td>
+                            <td>${dg >= 0 ? '+' + dg : dg}</td>
+                            <td><strong>${r.pts}</strong></td>
+                          </tr>
+                        `;
+                      })
+                      .join('')}
+                  </tbody>
+                </table>
+              </div>
+            `;
+          })
+          .join('')}
+      </div>
+    `;
+    this.bodyEl.innerHTML = html;
+  }
+
+  private renderKnockoutBracket(st: WorldCupState): void {
+    const renderCard = (m: KnockoutMatch, label: string) => {
+      const tA = m.teamA >= 0 ? TEAMS[m.teamA] : null;
+      const tB = m.teamB >= 0 ? TEAMS[m.teamB] : null;
+      const isUserMatch = m.teamA === st.userTeamIdx || m.teamB === st.userTeamIdx;
+      const done = m.winner !== undefined;
+      return `
+        <div class="wc-ko-card${isUserMatch ? ' user-ko' : ''}${done ? ' done' : ''}">
+          <div class="wc-ko-lbl">${label}</div>
+          <div class="wc-ko-row${m.winner === m.teamA && done ? ' win' : ''}">
+            <span>${tA ? `${tA.name}${(tA.worldCups ?? 0) > 0 ? ` ★${tA.worldCups}` : ''}` : 'Por definir'}</span>
+            <strong>${m.scoreA ?? '-'}</strong>
+          </div>
+          <div class="wc-ko-row${m.winner === m.teamB && done ? ' win' : ''}">
+            <span>${tB ? `${tB.name}${(tB.worldCups ?? 0) > 0 ? ` ★${tB.worldCups}` : ''}` : 'Por definir'}</span>
+            <strong>${m.scoreB ?? '-'}</strong>
+          </div>
+        </div>
+      `;
+    };
+
+    this.bodyEl.innerHTML = `
+      <div class="wc-bracket">
+        <div class="wc-col">
+          <div class="wc-col-title">CUARTOS DE FINAL</div>
+          ${renderCard(st.knockout[0], 'QF 1 · 1A vs 2B')}
+          ${renderCard(st.knockout[1], 'QF 2 · 1C vs 2D')}
+          ${renderCard(st.knockout[2], 'QF 3 · 1B vs 2A')}
+          ${renderCard(st.knockout[3], 'QF 4 · 1D vs 2C')}
+        </div>
+        <div class="wc-col">
+          <div class="wc-col-title">SEMIFINALES</div>
+          ${renderCard(st.knockout[4], 'SEMIFINAL 1')}
+          ${renderCard(st.knockout[5], 'SEMIFINAL 2')}
+        </div>
+        <div class="wc-col">
+          <div class="wc-col-title">🏆 GRAN FINAL</div>
+          ${renderCard(st.knockout[6], 'FINAL MUNDIAL')}
+        </div>
+      </div>
+    `;
+  }
+
+  /** Pantalla de Coronación Mundial + Video opcional (Google Flow) + Créditos de LAW Games */
+  private renderCoronation(st: WorldCupState): void {
+    const champ = TEAMS[st.userTeamIdx];
+    this.titleEl.textContent = `🏆 ¡${champ.name} CAMPEÓN DEL MUNDO!`;
+    this.subEl.textContent = 'Has conquistado la Copa Mundial de Super KO Soccer (+10 💎 Diamantes)';
+    this.playBtn.textContent = '🏆 JUGAR NUEVA COPA DEL MUNDO';
+
+    this.bodyEl.innerHTML = `
+      <div class="wc-coronation">
+        <div class="wc-coronation-stage">
+          <video class="wc-coronation-video" id="wc-coronation-video" autoplay loop muted playsinline>
+            <source src="./assets/worldcup_coronation.mp4" type="video/mp4" />
+          </video>
+          <div class="wc-coronation-fallback" id="wc-coronation-fallback">
+            <div class="wc-trophy-glow">🏆</div>
+            <div class="wc-champ-banner">¡CAMPEÓN MUNDIAL!</div>
+            <div class="wc-champ-team">${champ.name}</div>
+            <div class="wc-confetti">✨ 🎉 🎆 🏆 🎆 🎉 ✨</div>
+          </div>
+        </div>
+        <div class="wc-credits-box">
+          <div class="wc-credits-title">CRÉDITOS OFICIALES</div>
+          <div class="wc-credit-line"><span>Creador & Director del Juego</span><strong>Walter</strong></div>
+          <div class="wc-credit-line"><span>Casa de Desarrollo</span><strong>LAW Games</strong></div>
+          <div class="wc-credit-line"><span>Producción</span><strong>Super KO Soccer · 6 vs 6 Arcade</strong></div>
+          <div class="wc-credit-thanks">¡Gracias por jugar y levantar la Copa del Mundo! ⚽🏆</div>
+        </div>
+      </div>
+    `;
+
+    // Si existe public/assets/worldcup_coronation.mp4 lo reproduce; si no, muestra la animación de trofeo!
+    const vid = this.bodyEl.querySelector('#wc-coronation-video') as HTMLVideoElement | null;
+    const fb = this.bodyEl.querySelector('#wc-coronation-fallback') as HTMLElement | null;
+    if (vid && fb) {
+      vid.style.display = 'none';
+      vid.addEventListener('canplay', () => {
+        vid.style.display = 'block';
+        fb.style.display = 'none';
+      });
+      vid.addEventListener('error', () => {
+        vid.style.display = 'none';
+        fb.style.display = 'flex';
+      });
+    }
+  }
+}

@@ -98,6 +98,11 @@ export interface PlayerEntity extends RenderablePlayer {
   tacticalTargetX?: number;
   tacticalTargetY?: number;
   tacticalTimer?: number;
+  /** Invisibilidad/invulnerabilidad breve al driblar con A */
+  invulnTimer: number;
+  dribbleDashTimer: number;
+  /** Nivel de carga del agarre actual (0..1) para mayor alcance en área y distancia */
+  grabChargePower: number;
   cosmetics: PlayerCosmetics;
 }
 
@@ -179,6 +184,8 @@ export class GameEngine {
   public cutIn: SuperCutInState | null = null;
   public lastScorerTeam: 0 | 1 = 0;
   public isGoldenGoal = false;
+  /** Permite empates al finalizar el 2do tiempo (Fase de Grupos de la Copa Mundial) */
+  public allowDraw = false;
 
   private kickoffTeam: 0 | 1 = 0;
   private keeperCutInTriggered = false;
@@ -190,6 +197,19 @@ export class GameEngine {
 
   /** Aliado seleccionado con 1er toque en cancha esperando el 2do toque de destino táctico */
   public selectedTacticalAllyId: number | null = null;
+
+  /** Carga del agarre sosteniendo B sin balón (por equipo 0 / 1) */
+  public grabChargeState: [
+    { active: boolean; chargeTime: number },
+    { active: boolean; chargeTime: number },
+  ] = [
+    { active: false, chargeTime: 0 },
+    { active: false, chargeTime: 0 },
+  ];
+
+  /** Recarga de 15s del Driblado con A sostenido (se reduce -5s al pasar a un aliado y recibirla de vuelta!) */
+  public dribbleDashCooldown: [number, number] = [0, 0];
+  private dribbleDashPassedToAlly: [boolean, boolean] = [false, false];
 
   /** Estado de apuntado manual + carga de Súper Tiro manteniendo B sostenido (por equipo 0 / 1) */
   public shotAimState: [
@@ -472,6 +492,9 @@ export class GameEngine {
           beerDizzyPending: false,
           beesStungPending: false,
           tornadoCooldown: 0,
+          invulnTimer: 0,
+          dribbleDashTimer: 0,
+          grabChargePower: 0,
           cosmetics,
         };
         this.players.push(p);
@@ -850,7 +873,7 @@ export class GameEngine {
           this.phase = 'halftime';
           return;
         }
-        if (this.score[0] === this.score[1]) {
+        if (this.score[0] === this.score[1] && !this.allowDraw) {
           this.isGoldenGoal = true;
           this.showBanner('¡GOL DE ORO!', 'EL PRÓXIMO GOL GANA', 2.0, '#facc15');
           this.resetPositions(0);
@@ -1273,26 +1296,35 @@ export class GameEngine {
     if (cap.koTimer <= 0 && cap.frozenTimer <= 0 && cap.state !== 'slide' && cap.state !== 'shoulder' && cap.state !== 'hurricane') {
       const inSandPit = cap.z <= 2 && this.getSandPitAt(cap.x, cap.y) !== null;
       const isChargingShot = this.shotAimState[teamIndex].active;
-      // El jugador con el balón corre más lento (0.78x); cargando tiro con B sostenido se frena ligeramente (0.58x)
-      const moveSpeed = inSandPit
-        ? cap.speed * 0.14
-        : isChargingShot
-          ? cap.speed * 0.58
-          : cap.hasBall
-            ? cap.speed * 0.78
-            : cap.speed;
+      const isChargingGrab = this.grabChargeState[teamIndex].active;
+      // Al saltar con el balón avanza mucho menos horizontalmente (0.42x) que corriendo (0.78x).
+      // En baches de arena solo reduce ~18% (0.82x).
+      const baseCarrySpeed =
+        cap.hasBall && cap.z > 0.5
+          ? cap.speed * 0.42
+          : isChargingShot || isChargingGrab
+            ? cap.speed * 0.58
+            : cap.hasBall
+              ? cap.speed * 0.78
+              : cap.speed;
+      const moveSpeed = inSandPit ? baseCarrySpeed * 0.82 : baseCarrySpeed;
       const targetVx = input.dx * moveSpeed;
       const targetVy = input.dy * moveSpeed;
-      // Física de tracción: en Hielo (traction = 0.045) patina y derrapa suavemente!
-      const isIce = this.pitch.id === 'ice';
-      const hasStickInput = Math.hypot(input.dx, input.dy) > 0.1;
-      if (isIce && !hasStickInput) {
-        cap.vx *= 0.968;
-        cap.vy *= 0.968;
+      // Si está en medio del impulso de Driblado (dribbleDashTimer > 0), mantiene el impulso direccional!
+      if (cap.dribbleDashTimer > 0) {
+        cap.dribbleDashTimer = Math.max(0, cap.dribbleDashTimer - dt);
       } else {
-        const tr = isIce ? Math.min(1, dt * 3.2) : this.pitch.traction;
-        cap.vx += (targetVx - cap.vx) * tr;
-        cap.vy += (targetVy - cap.vy) * tr;
+        // Física de tracción: en Hielo (traction = 0.045) patina y derrapa suavemente!
+        const isIce = this.pitch.id === 'ice';
+        const hasStickInput = Math.hypot(input.dx, input.dy) > 0.1;
+        if (isIce && !hasStickInput) {
+          cap.vx *= 0.968;
+          cap.vy *= 0.968;
+        } else {
+          const tr = isIce ? Math.min(1, dt * 3.2) : this.pitch.traction;
+          cap.vx += (targetVx - cap.vx) * tr;
+          cap.vy += (targetVy - cap.vy) * tr;
+        }
       }
       if (Math.abs(input.dx) > 0.1) {
         cap.facing = input.dx > 0 ? 1 : -1;
@@ -1457,15 +1489,24 @@ export class GameEngine {
         aim.chargeTime = 0;
         const useSuper = this.canUseSuperShot(cap);
         this.shootBall(cap, input.dx, input.dy, useSuper, capInPit, false);
-      } else if (input.aJustPressed && cap.z <= 0.5 && cap.state !== 'slide') {
+      } else if (input.aHeld && cap.z <= 0.5 && cap.state !== 'slide') {
         aim.active = false;
         aim.chargeTime = 0;
-        // ¡Barrida incluso llevando el balón: adelanta ligeramente la pelota y barre al rival!
-        const dirX = Math.abs(input.dx) + Math.abs(input.dy) > 0.1 ? input.dx : cap.facing;
-        const dirY = Math.abs(input.dx) + Math.abs(input.dy) > 0.1 ? input.dy : 0;
-        const len = Math.hypot(dirX, dirY) || 1;
-        this.releaseBall(cap, (dirX / len) * 95, (dirY / len) * 95, 10, null);
-        this.startSlideTackle(cap, dirX, dirY);
+        // ¡DRIBLADO CON A SOSTENIDO: esquiva en la dirección elegida con invisibilidad breve! Recarga 15s (-5s si pasas a aliado y vuelve)
+        if (this.dribbleDashCooldown[teamIndex] <= 0 && cap.dribbleDashTimer <= 0) {
+          const dirX = Math.abs(input.dx) + Math.abs(input.dy) > 0.1 ? input.dx : cap.facing;
+          const dirY = Math.abs(input.dx) + Math.abs(input.dy) > 0.1 ? input.dy : 0;
+          const len = Math.hypot(dirX, dirY) || 1;
+          cap.vx = (dirX / len) * (cap.speed * 2.15);
+          cap.vy = (dirY / len) * (cap.speed * 2.15);
+          cap.facing = cap.vx >= 0 ? 1 : -1;
+          cap.dribbleDashTimer = 0.25;
+          cap.invulnTimer = 0.58;
+          this.dribbleDashCooldown[teamIndex] = 15.0;
+          this.dribbleDashPassedToAlly[teamIndex] = false;
+          this.spawnImpact(cap.x, cap.y, cap.z + 6, '#38bdf8', '#e0f2fe', 1.05, '💨 ¡DRIBLE!', 0);
+          audio.jump();
+        }
       }
       return;
     } else {
@@ -1508,7 +1549,8 @@ export class GameEngine {
       }
     }
 
-    // --- SIN BALÓN: A = BARRIDA, B = AGARRÓN (100% separados de C = PASES!) ---
+    // --- SIN BALÓN: A = BARRIDA, B = AGARRÓN CARGABLE (dejar B unido carga mayor alcance en distancia y área!) ---
+    const grabCharge = this.grabChargeState[teamIndex];
     const justPassedOrKicked =
       cap.state === 'kick' ||
       cap.state === 'volley' ||
@@ -1521,12 +1563,28 @@ export class GameEngine {
       cap.state !== 'shoulder'
     ) {
       if (input.aJustPressed) {
+        grabCharge.active = false;
+        grabCharge.chargeTime = 0;
         this.startSlideTackle(cap, input.dx, input.dy);
         this.commandNearestTeammatePress();
+      } else if (input.bHeld) {
+        grabCharge.active = true;
+        grabCharge.chargeTime = Math.min(1.1, grabCharge.chargeTime + dt);
+      } else if (grabCharge.active && (input.bReleased || !input.bHeld)) {
+        const chargeRatio = Math.min(1, grabCharge.chargeTime / 0.95);
+        grabCharge.active = false;
+        grabCharge.chargeTime = 0;
+        this.startShoulderTackle(cap, input.dx, input.dy, chargeRatio);
+        this.commandNearestTeammatePress();
       } else if (input.bJustPressed) {
-        this.startShoulderTackle(cap, input.dx, input.dy);
+        grabCharge.active = false;
+        grabCharge.chargeTime = 0;
+        this.startShoulderTackle(cap, input.dx, input.dy, 0);
         this.commandNearestTeammatePress();
       }
+    } else if (grabCharge.active) {
+      grabCharge.active = false;
+      grabCharge.chargeTime = 0;
     }
   }
 
@@ -1562,19 +1620,24 @@ export class GameEngine {
     audio.tackle();
   }
 
-  /** Agarrón con las manos (si falla el agarrón, pierde ~1 segundo recuperándose igual que la barrida!) */
-  private startShoulderTackle(p: PlayerEntity, dx: number, dy: number): void {
+  /** Agarrón con las manos (dejar B unido carga mayor alcance en distancia y área!) */
+  private startShoulderTackle(p: PlayerEntity, dx: number, dy: number, chargeRatio = 0): void {
     const dirX = Math.abs(dx) + Math.abs(dy) > 0.1 ? dx : p.facing;
     const dirY = Math.abs(dx) + Math.abs(dy) > 0.1 ? dy : 0;
     const len = Math.hypot(dirX, dirY) || 1;
     const isIce = this.pitch.id === 'ice';
+    const charge = clamp(chargeRatio, 0, 1);
     p.state = 'shoulder';
-    p.stateTimer = GAME_CONFIG.SHOULDER_DURATION * (isIce ? 1.4 : 1);
+    p.stateTimer = GAME_CONFIG.SHOULDER_DURATION * (isIce ? 1.4 : 1) * (1 + charge * 0.45);
     p.tackleConnected = false;
-    const spdMult = isIce ? 1.68 : 1.38;
+    p.grabChargePower = charge;
+    const spdMult = (isIce ? 1.68 : 1.38) * (1 + charge * 0.52);
     p.vx = (dirX / len) * (p.speed * spdMult);
     p.vy = (dirY / len) * (p.speed * spdMult);
     p.facing = p.vx >= 0 ? 1 : -1;
+    if (charge >= 0.45) {
+      this.spawnImpact(p.x, p.y, p.z + 6, '#38bdf8', '#fde047', 0.95 + charge * 0.4, '⚡ ¡AGARRE+!', 0);
+    }
     audio.tackle();
   }
 
@@ -1676,6 +1739,9 @@ export class GameEngine {
   }
 
   private passBall(passer: PlayerEntity, dx: number, dy: number, highCross: boolean): void {
+    if (passer.isCaptain) {
+      this.dribbleDashPassedToAlly[passer.teamIndex] = true;
+    }
     const aimX = Math.abs(dx) + Math.abs(dy) > 0.1 ? dx : passer.facing;
     const aimY = Math.abs(dx) + Math.abs(dy) > 0.1 ? dy : 0;
 
@@ -1836,7 +1902,9 @@ export class GameEngine {
               ? 240
               : 250;
       const shotUpgraded =
-        shooter.teamIndex === 0 && playerProfile.isSuperShotUpgraded(superType);
+        shooter.teamIndex === 0
+          ? playerProfile.isSuperShotUpgraded(superType)
+          : (this.teams[1].worldCups ?? 0) > 0;
       if (shotUpgraded && superType === 'rocket') {
         speed = Math.round(speed * 1.25);
       }
@@ -2001,12 +2069,21 @@ export class GameEngine {
   }
 
   private giveBallTo(p: PlayerEntity): void {
+    const prevOwnerTeam = this.ball.lastTouchTeam;
     this.players.forEach((pl) => (pl.hasBall = false));
     p.hasBall = true;
     this.ball.ownerId = p.id;
     this.ball.lastTouchTeam = p.teamIndex;
     this.ball.superType = null;
     this.ball.trail = [];
+    // Si el capitán pasó a un aliado y la recibe de vuelta -> reduce 5s la recarga del Driblado!
+    if (p.isCaptain && prevOwnerTeam === p.teamIndex && this.dribbleDashPassedToAlly[p.teamIndex]) {
+      this.dribbleDashPassedToAlly[p.teamIndex] = false;
+      if (this.dribbleDashCooldown[p.teamIndex] > 0) {
+        this.dribbleDashCooldown[p.teamIndex] = Math.max(0, this.dribbleDashCooldown[p.teamIndex] - 5.0);
+        this.spawnImpact(p.x, p.y, p.z + 12, '#22c55e', '#bbf7d0', 0.9, '⚡ -5s DRIBLE', 0);
+      }
+    }
     // Sincronizar posición del balón al instante para evitar saltos/teletransportes
     this.ball.x = p.x + p.facing * (p.isKeeper ? 6 : 8);
     this.ball.y = p.y + 1;
@@ -2642,27 +2719,7 @@ export class GameEngine {
     const dy = ty - p.y;
     const dist = Math.hypot(dx, dy);
     const inPit = p.z <= 2 && !p.isKeeper && this.getSandPitAt(p.x, p.y) !== null;
-    if (inPit) {
-      // IA atascada en bache de arena: salta automáticamente para salir (o hace pase alto si tiene balón!)
-      p.vx *= 0.6;
-      p.vy *= 0.6;
-      if (p.hasBall && p.aiThinkTimer <= 0) {
-        p.aiThinkTimer = 0.6;
-        const mates = this.players.filter(
-          (m) => m.teamIndex === p.teamIndex && m.id !== p.id && !m.isKeeper && !this.isIncapacitated(m)
-        );
-        if (mates.length > 0) {
-          this.passBallToTarget(p, mates[0], true);
-        }
-      } else if (p.z <= 0.5 && Math.random() < 0.04) {
-        p.vz = GAME_CONFIG.PLAYER_JUMP_VEL;
-        p.state = 'jump';
-        const len = Math.max(1, dist);
-        p.vx = (dx / len) * speed;
-        p.vy = (dy / len) * speed;
-      }
-      return;
-    }
+    const effectiveSpeed = inPit ? speed * 0.82 : speed;
 
     // Zona muerta con histéresis: si la IA ya está quieta esperando el balón, no da micro-pasitos nerviosos (< 9px)!
     const stopDist = p.state === 'run' ? 5 : 9.5;
@@ -2683,8 +2740,8 @@ export class GameEngine {
 
     // Llegada suave + interpolación de velocidad para que la carrera de 8 cuadros se vea SIEMPRE fluida sin "pulsitos"!
     const arriveScale = dist < 24 ? clamp((dist - 4) / 20, 0.42, 1) : 1;
-    const desiredVx = (dx / dist) * speed * arriveScale;
-    const desiredVy = (dy / dist) * speed * arriveScale;
+    const desiredVx = (dx / dist) * effectiveSpeed * arriveScale;
+    const desiredVy = (dy / dist) * effectiveSpeed * arriveScale;
     if (this.pitch.id === 'ice') {
       // También la IA patina y derrapa en la Pista de Hielo!
       p.vx += (desiredVx - p.vx) * 0.055;
@@ -2700,6 +2757,14 @@ export class GameEngine {
     for (const p of this.players) {
       p.animTime += dt;
       if (p.flashTimer > 0) p.flashTimer = Math.max(0, p.flashTimer - dt);
+      if (p.invulnTimer > 0) p.invulnTimer = Math.max(0, p.invulnTimer - dt);
+      if (p.isCaptain && this.dribbleDashCooldown[p.teamIndex] > 0) {
+        this.dribbleDashCooldown[p.teamIndex] = Math.max(0, this.dribbleDashCooldown[p.teamIndex] - dt);
+      }
+      p.grabChargeRatio =
+        p.isCaptain && this.grabChargeState[p.teamIndex].active
+          ? Math.min(1, this.grabChargeState[p.teamIndex].chargeTime / 0.95)
+          : 0;
       if (p.callPassTimer > 0) p.callPassTimer = Math.max(0, p.callPassTimer - dt);
       if (p.stealCooldown > 0) p.stealCooldown = Math.max(0, p.stealCooldown - dt);
       if (p.rockCooldown > 0) p.rockCooldown = Math.max(0, p.rockCooldown - dt);
@@ -3029,20 +3094,9 @@ export class GameEngine {
         }
       }
 
-      // Integrar posición (si está en el suelo dentro de un bache de arena, NO puede salir a tierra firme caminando -> solo saltando!)
-      const prevPit = p.z <= 2 && !p.isKeeper ? this.getSandPitAt(p.x, p.y) : null;
+      // Integrar posición libremente (los baches de arena ya solo reducen ~18% la velocidad, sin atascar!)
       p.x += p.vx * dt;
       p.y += p.vy * dt;
-      if (prevPit && p.z <= 2 && this.getSandPitAt(p.x, p.y) === null) {
-        const dx = p.x - prevPit.x;
-        const dy = (p.y - prevPit.y) / 0.68;
-        const d = Math.hypot(dx, dy);
-        if (d > prevPit.r - 3) {
-          const clampR = prevPit.r - 3;
-          p.x = prevPit.x + (dx / d) * clampR;
-          p.y = prevPit.y + (dy / d) * clampR * 0.68;
-        }
-      }
 
       // Límites cerrados de la cancha indoor (nadie sale de los muros)
       const hitLeft = p.x < GAME_CONFIG.FIELD_LEFT + 5;
@@ -3122,10 +3176,13 @@ export class GameEngine {
         if ((isSlide || p.state === 'shoulder') && p.tackleConnected) {
           continue;
         }
-        const hitRadius = isHurricane ? 24 : isDive ? 18 : this.pitch.id === 'ice' ? 19 : 15;
-        const zTolerance = isHurricane ? 42 : isDive ? 28 : isSlide ? 2 : 10;
+        const baseTackleRad = this.pitch.id === 'ice' ? 19 : 15;
+        const grabBonusRad = p.state === 'shoulder' ? (p.grabChargePower ?? 0) * 10 : 0;
+        const hitRadius = isHurricane ? 24 : isDive ? 18 : baseTackleRad + grabBonusRad;
+        // Si el rival salta en el momento exacto del agarre (other.z > 4), logra esquivarlo!
+        const zTolerance = isHurricane ? 42 : isDive ? 28 : isSlide ? 2 : 4;
         for (const other of this.players) {
-          if (other.id === p.id || other.flashTimer > 0) continue;
+          if (other.id === p.id || other.flashTimer > 0 || other.invulnTimer > 0) continue;
           const isAlly = other.teamIndex === p.teamIndex;
           // Solo la Batidora puede volver a levantar a un rival caído/recuperándose en el suelo (koTimer > 0)!
           if (other.koTimer > 0 && (!isHurricane || isAlly || other.isKeeper)) continue;
@@ -3710,18 +3767,24 @@ export class GameEngine {
           this.ball.vx = atkDir * 280;
         }
         audio.ko();
+      } else if (!this.ball.superType && this.getSandPitAt(this.ball.x, this.ball.y)) {
+        // ¡En la cancha de arena, si el balón cae en un bache de arena se queda quieto allí sin rebotar!
+        this.ball.vx = 0;
+        this.ball.vy = 0;
+        this.ball.vz = 0;
       } else if (Math.abs(this.ball.vz) > 35) {
         this.ball.vz = -this.ball.vz * GAME_CONFIG.BALL_BOUNCE;
       } else {
         this.ball.vz = 0;
       }
       if (!this.ball.superType) {
-        this.ball.vx *= this.pitch.ballFriction;
-        this.ball.vy *= this.pitch.ballFriction;
-        // Si el balón rueda a ras de piso dentro de un bache de arena, se frena fuerte (solo sale con pase alto!)
-        if (this.ball.z <= 3 && this.getSandPitAt(this.ball.x, this.ball.y)) {
-          this.ball.vx *= 0.82;
-          this.ball.vy *= 0.82;
+        if (this.ball.z <= 1 && this.getSandPitAt(this.ball.x, this.ball.y)) {
+          this.ball.vx = 0;
+          this.ball.vy = 0;
+          this.ball.vz = 0;
+        } else {
+          this.ball.vx *= this.pitch.ballFriction;
+          this.ball.vy *= this.pitch.ballFriction;
         }
       }
       if (Math.hypot(this.ball.vx, this.ball.vy) < 40) {

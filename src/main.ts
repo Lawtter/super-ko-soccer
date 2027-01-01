@@ -20,6 +20,8 @@ import { drawLayeredPlayer } from './sprites/LayeredPlayer';
 import { drawHud } from './ui/HudRenderer';
 import { ShopModal } from './ui/ShopModal';
 import { HalftimeModal } from './ui/HalftimeModal';
+import { WorldCupModal } from './ui/WorldCupModal';
+import { worldCupManager } from './state/WorldCupManager';
 import { LanClient, type LanRoomState, type NetMatchSnapshot } from './net/LanClient';
 import { LanLobbyModal } from './ui/LanLobbyModal';
 import { type InputSnapshot } from './engine/InputManager';
@@ -313,6 +315,52 @@ const halftimeModal = new HalftimeModal({
     );
   },
 });
+
+const worldCupModal = new WorldCupModal({
+  onPlayCurrentMatch: () => {
+    const cur = worldCupManager.getCurrentUserMatch();
+    if (!cur || !worldCupManager.state) return;
+    selectState.userTeamIdx = worldCupManager.state.userTeamIdx;
+    selectState.division = worldCupManager.state.division;
+    launchMatch(cur.opponentIdx, cur.pitchIdx, cur.difficulty, cur.stageLabel, cur.allowDraw);
+  },
+  onResetCup: () => {
+    worldCupManager.reset();
+    worldCupManager.startNewCup(selectState.userTeamIdx, selectState.division);
+    worldCupModal.open();
+  },
+  onCloseToSelect: () => {
+    screen = 'select';
+  },
+});
+
+const btnAEl = document.querySelector<HTMLButtonElement>('.btn-retro.btn-a');
+const btnACaptionEl = btnAEl?.parentElement?.querySelector<HTMLElement>('.btn-caption') ?? null;
+
+function syncDribbleButtonIndicator(): void {
+  if (!btnAEl || !btnACaptionEl) return;
+  if (screen !== 'match' || !engine || engine.phase !== 'playing') {
+    btnAEl.classList.remove('dribble-ready', 'dribble-cd');
+    btnACaptionEl.textContent = 'BARRIDA';
+    return;
+  }
+  const cap = engine.getUserCaptain();
+  if (cap?.hasBall) {
+    const cd = engine.dribbleDashCooldown[0];
+    if (cd <= 0.05) {
+      btnAEl.classList.add('dribble-ready');
+      btnAEl.classList.remove('dribble-cd');
+      btnACaptionEl.textContent = '⚡ DRIBLE';
+    } else {
+      btnAEl.classList.remove('dribble-ready');
+      btnAEl.classList.add('dribble-cd');
+      btnACaptionEl.textContent = `⏳ ${Math.ceil(cd)}s`;
+    }
+  } else {
+    btnAEl.classList.remove('dribble-ready', 'dribble-cd');
+    btnACaptionEl.textContent = 'BARRIDA';
+  }
+}
 
 const gameMenuOverlay = document.getElementById('game-menu-modal') as HTMLElement | null;
 const gameMenuTitle = document.getElementById('game-menu-title') as HTMLElement | null;
@@ -674,35 +722,17 @@ function launchCurrentCupMatch(): void {
 
 function startSession(): void {
   if (selectState.mode === 'cup') {
-    // 8 partidos distintos contra 8 selecciones al azar de las 15 rivales!
-    const others = TEAMS.map((_, i) => i).filter((i) => i !== selectState.userTeamIdx);
-    for (let i = others.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [others[i], others[j]] = [others[j], others[i]];
+    // Si ya hay una Copa Mundial guardada en localStorage, la retomamos exactamente donde quedó!
+    // Solo se reinicia si el jugador pulsa "🔄 Reiniciar Copa".
+    if (!worldCupManager.state) {
+      worldCupManager.startNewCup(selectState.userTeamIdx, selectState.division);
+    } else {
+      selectState.userTeamIdx = worldCupManager.state.userTeamIdx;
+      selectState.division = worldCupManager.state.division;
     }
-    const opponents = others.slice(0, 8);
-    const pitches = [
-      0, // P1: Estadio Césped
-      1, // P2: Tierra y Piedras
-      2, // P3: Pista de Hielo
-      3, // P4: Playa / Arena
-      4, // P5: Tormenta Eléctrica
-      1 + Math.floor(Math.random() * 3), // P6: Cuartos (aleatoria)
-      Math.random() < 0.5 ? 2 : 3, // P7: Semifinal (Hielo o Arena)
-      4, // P8: Gran Final en Tormenta Eléctrica!
-    ];
-    cupProgress = {
-      round: 0,
-      userTeamIdx: selectState.userTeamIdx,
-      matches: opponents.map((oppIdx) => ({
-        teamA: selectState.userTeamIdx,
-        teamB: oppIdx,
-      })),
-      pitches,
-      difficulties: ['normal', 'normal', 'hard', 'hard', 'hard', 'legend', 'legend', 'legend'],
-    };
+    cupProgress = null;
     audio.confirm();
-    screen = 'bracket';
+    worldCupModal.open();
   } else {
     cupProgress = null;
     const diffId = (DIFFICULTIES[selectState.difficultyIdx] ?? DIFFICULTIES[1]).id;
@@ -714,7 +744,8 @@ function launchMatch(
   cpuIdx: number,
   pitchIdx: number,
   difficultyId: DifficultyId,
-  cupLabel?: string
+  cupLabel?: string,
+  allowDraw = false
 ): void {
   audio.confirm();
   const uTeam = TEAMS[selectState.userTeamIdx];
@@ -733,6 +764,7 @@ function launchMatch(
     selectState.division,
     selectState.mode === 'quick' ? selectState.cpuDivision : selectState.division
   );
+  engine.allowDraw = allowDraw;
   if (cupLabel) {
     engine.banner = {
       text: `🏆 ${cupLabel}`,
@@ -747,6 +779,17 @@ function launchMatch(
 
 function handlePostMatchContinue(): void {
   if (!engine) return;
+  if (selectState.mode === 'cup' && worldCupManager.state && !engine.p2Controlled) {
+    const res = worldCupManager.recordUserMatchResult(engine.score[0], engine.score[1]);
+    if (res.wonCup) {
+      audio.cupChampion();
+    } else {
+      audio.confirm();
+    }
+    screen = 'select';
+    worldCupModal.open();
+    return;
+  }
   const won = engine.score[0] > engine.score[1];
   if (cupProgress && won && cupProgress.round < CUP_FINAL_ROUND) {
     const cur = cupProgress.matches[cupProgress.round];
@@ -763,7 +806,8 @@ function handlePostMatchContinue(): void {
 
 function update(dt: number): void {
   appTime += dt;
-  if (shopModal.openState) return;
+  syncDribbleButtonIndicator();
+  if (shopModal.openState || worldCupModal.openState) return;
 
   const inp = input.poll();
 
@@ -974,7 +1018,10 @@ function update(dt: number): void {
       sendHostSnapshot(dt);
       fulltimeElapsed += dt;
       const won = engine.score[0] > engine.score[1];
-      const wonCup = Boolean(cupProgress && won && cupProgress.round === CUP_FINAL_ROUND);
+      const wonCup = Boolean(
+        (cupProgress && won && cupProgress.round === CUP_FINAL_ROUND) ||
+          (selectState.mode === 'cup' && worldCupManager.state?.stage === 'final' && won)
+      );
       const introDur = wonCup ? 3.2 : won ? 1.5 : 1.1;
 
       if (!rewardGrantedForMatch) {

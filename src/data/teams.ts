@@ -74,6 +74,8 @@ export interface TeamDef {
   code: string;
   name: string;
   flagColors: [string, string, string];
+  /** Copas del Mundo históricas ganadas (prioridad como cabeza de serie + Súper Tiro con mejora Nv.2 en CPU) */
+  worldCups?: number;
   superShot: SuperShotType;
   superShotName: string;
   stats: {
@@ -150,6 +152,7 @@ export const TEAMS: TeamDef[] = [
     id: 'brasil',
     code: 'BRA',
     name: 'BRASIL',
+    worldCups: 5,
     flagColors: ['#16a34a', '#facc15', '#2563eb'],
     superShot: 'shark',
     superShotName: 'TIRO TIBURÓN',
@@ -194,6 +197,7 @@ export const TEAMS: TeamDef[] = [
     id: 'alemania',
     code: 'ALE',
     name: 'ALEMANIA',
+    worldCups: 4,
     flagColors: ['#111827', '#dc2626', '#facc15'],
     superShot: 'bowling',
     superShotName: 'TIRO APLANADORA',
@@ -216,6 +220,7 @@ export const TEAMS: TeamDef[] = [
     id: 'argentina',
     code: 'ARG',
     name: 'ARGENTINA',
+    worldCups: 3,
     flagColors: ['#38bdf8', '#ffffff', '#38bdf8'],
     superShot: 'tornado',
     superShotName: 'TIRO TORNADO',
@@ -238,6 +243,7 @@ export const TEAMS: TeamDef[] = [
     id: 'espana',
     code: 'ESP',
     name: 'ESPAÑA',
+    worldCups: 1,
     flagColors: ['#dc2626', '#facc15', '#dc2626'],
     superShot: 'dragon',
     superShotName: 'TIRO DRAGÓN',
@@ -282,6 +288,7 @@ export const TEAMS: TeamDef[] = [
     id: 'italia',
     code: 'ITA',
     name: 'ITALIA',
+    worldCups: 4,
     flagColors: ['#16a34a', '#ffffff', '#dc2626'],
     superShot: 'freeze',
     superShotName: 'TIRO CONGELADOR',
@@ -304,6 +311,7 @@ export const TEAMS: TeamDef[] = [
     id: 'francia',
     code: 'FRA',
     name: 'FRANCIA',
+    worldCups: 2,
     flagColors: ['#1d4ed8', '#ffffff', '#dc2626'],
     superShot: 'rhino',
     superShotName: 'TIRO RINOCERONTE',
@@ -326,6 +334,7 @@ export const TEAMS: TeamDef[] = [
     id: 'inglaterra',
     code: 'ING',
     name: 'INGLATERRA',
+    worldCups: 1,
     flagColors: ['#ffffff', '#dc2626', '#ffffff'],
     superShot: 'phoenix',
     superShotName: 'TIRO FÉNIX',
@@ -436,6 +445,7 @@ export const TEAMS: TeamDef[] = [
     id: 'uruguay',
     code: 'URU',
     name: 'URUGUAY',
+    worldCups: 2,
     flagColors: ['#38bdf8', '#ffffff', '#facc15'],
     superShot: 'rhino',
     superShotName: 'TIRO RINOCERONTE',

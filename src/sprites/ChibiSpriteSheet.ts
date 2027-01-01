@@ -773,13 +773,11 @@ function renderPlayerSpriteInternal(
     : isPixelMode
       ? getPixelRun8Sheet(isFemale, p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
       : getRun8Sheet(isFemale, p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper);
-  const actionsSheet = baldSheet
-    ? null
-    : isPixelMode
-      ? getPixelActionsSheet(isFemale, p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
-      : isFemale
-        ? getFemaleActionsSheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
-        : getActionsSheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper);
+  const actionsSheet = isPixelMode
+    ? getPixelActionsSheet(isFemale, p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
+    : isFemale
+      ? getFemaleActionsSheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
+      : getActionsSheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper);
   const hurricane8Sheet = baldSheet
     ? getBaldHurricane8Sheet(isFemale, isPixelMode, p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
     : !isFemale
@@ -1049,7 +1047,8 @@ function renderPlayerSpriteInternal(
 
   // ¡Capa TRASERA del peinado (pelo largo, rastas, mullet) DETRÁS de la cara y hombros para que nunca tape el rostro!
   const usingBaldRun8 = Boolean(baldSheet && run8Sheet && activeSheet === run8Sheet);
-  if (baldSheet && p.cosmetics.hairStyle !== 'bald') {
+  const needsBaldHairOverlay = Boolean(baldSheet && activeSheet !== actionsSheet && p.cosmetics.hairStyle !== 'bald');
+  if (needsBaldHairOverlay) {
     drawIllustratedHairOverlay(ctx, p, isPixelMode, hairHex, 'back', usingBaldRun8, autoHead);
   }
 
@@ -1089,7 +1088,7 @@ function renderPlayerSpriteInternal(
   }
 
   // ¡PEINADO ILUSTRADO 2D HD / PIXEL-ART (capa frontal / flequillo) sobre la base calva!
-  if (baldSheet && p.cosmetics.hairStyle !== 'bald') {
+  if (needsBaldHairOverlay) {
     drawIllustratedHairOverlay(ctx, p, isPixelMode, hairHex, 'front', usingBaldRun8, autoHead);
   }
 

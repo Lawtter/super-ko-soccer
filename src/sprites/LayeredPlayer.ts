@@ -52,6 +52,10 @@ export interface RenderablePlayer {
   callPassTimer?: number;
   /** Flecha de apuntado manual para TIRO (B) o PASE (C) */
   aimArrow?: { dx: number; dy: number; superReady: boolean; chargePulse: number; mode?: 'shot' | 'pass' };
+  /** Temporizador > 0 de invisibilidad/invulnerabilidad breve al driblar con A */
+  invulnTimer?: number;
+  /** Progreso 0..1 de carga del agarrón (manteniendo B sin balón) */
+  grabChargeRatio?: number;
   cosmetics: PlayerCosmetics;
 }
 
@@ -144,6 +148,19 @@ export function drawLayeredPlayer(
   }
 
   // ¡PISO DE CUBO DE RUBIK 3x3 alrededor del jugador aturdido 3s (Mejora Nv.2 del Tiro Cubo de Rubik)!
+  // Anillo creciente al cargar el AGARRÓN manteniendo B sin balón
+  if ((p.grabChargeRatio ?? 0) > 0.05 && p.state !== 'ko') {
+    const gr = Math.min(1, p.grabChargeRatio ?? 0);
+    ctx.save();
+    ctx.strokeStyle = gr >= 0.85 ? '#facc15' : '#38bdf8';
+    ctx.lineWidth = 1.6 + gr * 1.4;
+    ctx.globalAlpha = 0.55 + gr * 0.4;
+    ctx.beginPath();
+    ctx.ellipse(sx, sy + 1, 10 + gr * 12, 5 + gr * 6, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   if ((p.rubikStunTimer ?? 0) > 0) {
     const rubikCols = [
       '#ef4444', '#facc15', '#3b82f6',
@@ -208,6 +225,9 @@ export function drawLayeredPlayer(
     p.cosmetics.skinStyle === 'hd_ego' ||
     p.cosmetics.skinStyle === 'hd_crimson' ||
     p.cosmetics.skinStyle === 'hd_legend';
+  if ((p.invulnTimer ?? 0) > 0) {
+    ctx.globalAlpha = 0.42 + Math.sin(p.animTime * 36) * 0.22;
+  }
   if (isHdSkin && drawChibiSprite(ctx, p)) {
     // ¡Dibujado con Sprite Sheet ilustrado Chibi-Anime 2D HD real!
   } else if (!isHdSkin && drawPixelArtSprite(ctx, p)) {
