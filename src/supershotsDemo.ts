@@ -1887,6 +1887,8 @@ function drawHdSuperBall(): void {
         spin: t * 14,
         superType: currentShot as SuperShotType,
         trail: ball.trail,
+        originX: 92,
+        originY: 132,
       },
       0,
       0

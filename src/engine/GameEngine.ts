@@ -1999,6 +1999,8 @@ export class GameEngine {
       }
 
       this.releaseBall(shooter, dirX * speed, dirY * speed, vz, superType);
+      this.ball.originX = shooter.x + dirX * 10;
+      this.ball.originY = shooter.y;
       this.ball.superBaseDirX = dirX;
       this.ball.superBaseDirY = dirY;
       this.ball.superTimer = 0;

@@ -67,6 +67,9 @@ export interface BallRenderState {
   superBonusLevel?: number;
   portalUsed?: boolean;
   trail: Array<{ x: number; y: number; z: number }>;
+  /** Punto exacto desde donde se disparó el Súper Tiro (para rayos continuos que crecen hacia adelante!) */
+  originX?: number;
+  originY?: number;
 }
 
 export function drawPitch(
@@ -1073,40 +1076,61 @@ function drawBallCore(
     return;
   }
 
-  // --- TIRO ONDA KAME (Estilo Kamehameha: esfera de plasma celeste + rayo láser continuo + corona de picos) ---
+  // --- TIRO ONDA KAME (Estilo Kamehameha: crece desde el punto exacto de disparo hacia adelante, NUNCA detrás del tirador!) ---
   if (ball.superType === 'kame') {
     const now = performance.now() / 1000;
     const cy = by - bz;
     const dir = (ball.vx ?? 1) >= 0 ? 1 : -1;
     const r = 13.5 + Math.sin(now * 32) * 1.4;
-    const beamLen = 155;
+    const originScreenX =
+      ball.originX !== undefined
+        ? Math.round(ball.originX - camX)
+        : ball.trail.length > 0
+          ? Math.round(ball.trail[0].x - camX)
+          : bx;
+    const rawSpan = (bx - originScreenX) * dir;
+    const beamLen = Math.max(0, rawSpan);
 
     ctx.save();
-    // 1. Halo exterior azul eléctrico del rayo continuo
-    const beamGrad = ctx.createLinearGradient(bx, cy - r * 1.15, bx, cy + r * 1.15);
-    beamGrad.addColorStop(0, 'rgba(56, 189, 248, 0)');
-    beamGrad.addColorStop(0.22, 'rgba(56, 189, 248, 0.82)');
-    beamGrad.addColorStop(0.5, 'rgba(240, 249, 255, 0.98)');
-    beamGrad.addColorStop(0.78, 'rgba(56, 189, 248, 0.82)');
-    beamGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
-    ctx.fillStyle = beamGrad;
-    ctx.fillRect(dir > 0 ? bx - beamLen : bx, cy - r * 1.15, beamLen, r * 2.3);
+    if (beamLen > 2) {
+      // 1. Halo exterior azul eléctrico del rayo creciendo desde el tirador hasta la esfera
+      const beamStartX = dir > 0 ? originScreenX : bx;
+      const beamGrad = ctx.createLinearGradient(bx, cy - r * 1.15, bx, cy + r * 1.15);
+      beamGrad.addColorStop(0, 'rgba(56, 189, 248, 0)');
+      beamGrad.addColorStop(0.22, 'rgba(56, 189, 248, 0.82)');
+      beamGrad.addColorStop(0.5, 'rgba(240, 249, 255, 0.98)');
+      beamGrad.addColorStop(0.78, 'rgba(56, 189, 248, 0.82)');
+      beamGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      ctx.fillStyle = beamGrad;
+      ctx.fillRect(beamStartX, cy - r * 1.15, beamLen, r * 2.3);
 
-    // 2. Núcleo blanco incandescente central del rayo
-    ctx.fillStyle = '#ffffff';
-    ctx.globalAlpha = 0.94;
-    ctx.fillRect(dir > 0 ? bx - beamLen : bx, cy - r * 0.45, beamLen, r * 0.9);
-    ctx.globalAlpha = 1;
+      // 2. Núcleo blanco incandescente central del rayo
+      ctx.fillStyle = '#ffffff';
+      ctx.globalAlpha = 0.94;
+      ctx.fillRect(beamStartX, cy - r * 0.45, beamLen, r * 0.9);
+      ctx.globalAlpha = 1;
 
-    // 3. Anillos de presión recorriendo el rayo
-    for (let i = 0; i < 3; i++) {
-      const p = (now * 5 + i / 3) % 1;
-      const rx = bx - dir * (16 + p * 110);
-      ctx.strokeStyle = `rgba(186, 230, 253, ${(1 - p) * 0.85})`;
-      ctx.lineWidth = 2;
+      // Destello de origen en las manos/pies del tirador
+      const srcGlow = ctx.createRadialGradient(originScreenX, cy, 1, originScreenX, cy, r * 1.25);
+      srcGlow.addColorStop(0, '#ffffff');
+      srcGlow.addColorStop(0.5, 'rgba(125, 211, 252, 0.85)');
+      srcGlow.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      ctx.fillStyle = srcGlow;
       ctx.beginPath();
-      ctx.ellipse(rx, cy, 4, r * (0.95 + p * 0.4), 0, 0, Math.PI * 2);
-      ctx.stroke();
+      ctx.arc(originScreenX, cy, r * 1.25, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 3. Anillos de presión recorriendo el rayo SOLO entre el tirador y la esfera
+      for (let i = 0; i < 3; i++) {
+        const p = (now * 5 + i / 3) % 1;
+        const distFromHead = Math.min(beamLen - 2, 12 + p * Math.max(12, beamLen - 14));
+        const rx = bx - dir * distFromHead;
+        ctx.strokeStyle = `rgba(186, 230, 253, ${(1 - p) * 0.85})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(rx, cy, 4, r * (0.95 + p * 0.35), 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
     }
 
     // 4. Cabeza esférica gigante de plasma + picos de energía hacia atrás (como en la referencia!)
@@ -1204,12 +1228,18 @@ function drawBallCore(
     return;
   }
 
-  // --- TIRO RAYO ESPIRAL (Estilo Makankosappo de Piccoro: haz dorado perforador + hélice espiral + rayos celestes) ---
+  // --- TIRO RAYO ESPIRAL (Estilo Makankosappo de Piccoro: crece desde el tirador hacia adelante!) ---
   if (ball.superType === 'spiralbeam') {
     const now = performance.now() / 1000;
     const cy = by - bz;
     const dir = (ball.vx ?? 1) >= 0 ? 1 : -1;
-    const beamLen = 135;
+    const originScreenX =
+      ball.originX !== undefined
+        ? Math.round(ball.originX - camX)
+        : ball.trail.length > 0
+          ? Math.round(ball.trail[0].x - camX)
+          : bx;
+    const beamLen = Math.max(8, Math.min(180, (bx - originScreenX) * dir));
 
     ctx.save();
     // 1. Estela púrpura-magenta de velocidad detrás del rayo (como en la referencia!)
@@ -1282,21 +1312,31 @@ function drawBallCore(
     const now = performance.now() / 1000;
     const dir = (ball.vx ?? 1) >= 0 ? 1 : -1;
     const groundY = by + 2;
+    const originScreenX =
+      ball.originX !== undefined
+        ? Math.round(ball.originX - camX)
+        : ball.trail.length > 0
+          ? Math.round(ball.trail[0].x - camX)
+          : bx;
+    const maxSpan = Math.max(0, (bx - originScreenX) * dir);
 
     ctx.save();
-    // 1. Estela rasante de fuego oscuro recorriendo el suelo
-    const trailLen = 118;
-    const gGrad = ctx.createLinearGradient(bx, groundY, bx - dir * trailLen, groundY);
-    gGrad.addColorStop(0, 'rgba(168, 85, 247, 0.92)');
-    gGrad.addColorStop(0.5, 'rgba(126, 34, 206, 0.65)');
-    gGrad.addColorStop(1, 'rgba(88, 28, 135, 0)');
-    ctx.fillStyle = gGrad;
-    ctx.beginPath();
-    ctx.ellipse(bx - dir * (trailLen * 0.45), groundY, trailLen * 0.55, 7, 0, 0, Math.PI * 2);
-    ctx.fill();
+    // 1. Estela rasante de fuego oscuro recorriendo el suelo (solo delante del punto de disparo!)
+    const trailLen = Math.min(118, maxSpan);
+    if (trailLen > 2) {
+      const gGrad = ctx.createLinearGradient(bx, groundY, bx - dir * trailLen, groundY);
+      gGrad.addColorStop(0, 'rgba(168, 85, 247, 0.92)');
+      gGrad.addColorStop(0.5, 'rgba(126, 34, 206, 0.65)');
+      gGrad.addColorStop(1, 'rgba(88, 28, 135, 0)');
+      ctx.fillStyle = gGrad;
+      ctx.beginPath();
+      ctx.ellipse(bx - dir * (trailLen * 0.45), groundY, trailLen * 0.55, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
-    // 2. Cadena de 6 PILARES/ESTALLIDOS MORADOS brotando verticalmente del piso en ráfaga!
+    // 2. Cadena de hasta 6 PILARES/ESTALLIDOS MORADOS brotando verticalmente del piso (nunca detrás del tirador!)
     for (let i = 5; i >= 0; i--) {
+      if (i * 19 > maxSpan) continue;
       const phase = ((now * 9 - i * 0.55) % 1 + 1) % 1;
       const px = bx - dir * (i * 19);
       const py = groundY;
