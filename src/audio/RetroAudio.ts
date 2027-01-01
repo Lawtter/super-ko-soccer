@@ -10,6 +10,7 @@ class RetroAudio {
   private bgmRunning = false;
   private noiseBuf: AudioBuffer | null = null;
   private beesNodes: { sources: AudioScheduledSourceNode[]; gain: GainNode } | null = null;
+  private stompTimer: number | null = null;
 
   private ensure(): AudioContext | null {
     if (this.muted) return null;
@@ -74,6 +75,66 @@ class RetroAudio {
       this.bgmTimer = null;
     }
     this.stopBeesSwarm();
+    this.stopStompLoop();
+  }
+
+  /** Inicia pisadas rítmicas continuas de Rinoceronte o T-Rex (más graves y fuertes!) hasta que termine el tiro */
+  public startStompLoop(kind: 'rhino' | 'trex'): void {
+    const ctx = this.ensure();
+    if (!ctx) return;
+    this.stopStompLoop();
+
+    const isTrex = kind === 'trex';
+    const intervalMs = isTrex ? 265 : 205;
+    let stepIdx = 0;
+
+    const triggerStomp = () => {
+      if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+      const c = this.ctx;
+      const t = c.currentTime;
+      const accent = stepIdx % 2 === 0 ? 1.0 : 0.86;
+      stepIdx++;
+
+      // 1) Golpe sub-sísmico en la tierra (T-Rex más profundo y fuerte por ser gigante!)
+      const sub = c.createOscillator();
+      const sg = c.createGain();
+      sub.type = 'sine';
+      sub.frequency.setValueAtTime(isTrex ? 96 : 118, t);
+      sub.frequency.exponentialRampToValueAtTime(isTrex ? 20 : 30, t + (isTrex ? 0.22 : 0.16));
+      sg.gain.setValueAtTime((isTrex ? 0.64 : 0.44) * accent, t);
+      sg.gain.exponentialRampToValueAtTime(0.001, t + (isTrex ? 0.25 : 0.18));
+      sub.connect(sg);
+      sg.connect(c.destination);
+      sub.start(t);
+      sub.stop(t + 0.27);
+
+      // 2) Crujido de tierra / impacto de pisada
+      if (this.noiseBuf) {
+        const src = c.createBufferSource();
+        src.buffer = this.noiseBuf;
+        const lp = c.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(isTrex ? 240 : 360, t);
+        const ng = c.createGain();
+        ng.gain.setValueAtTime((isTrex ? 0.42 : 0.26) * accent, t);
+        ng.gain.exponentialRampToValueAtTime(0.001, t + (isTrex ? 0.2 : 0.14));
+        src.connect(lp);
+        lp.connect(ng);
+        ng.connect(c.destination);
+        src.start(t);
+        src.stop(t + 0.22);
+      }
+    };
+
+    triggerStomp();
+    this.stompTimer = window.setInterval(triggerStomp, intervalMs);
+  }
+
+  public stopStompLoop(): void {
+    if (this.stompTimer !== null) {
+      window.clearInterval(this.stompTimer);
+      this.stompTimer = null;
+    }
   }
 
   /** Inicia el zumbido orgánico realista de un panal/enjambre de abejas hasta que termine el tiro! */
@@ -486,89 +547,83 @@ class RetroAudio {
     punch.start(now);
     punch.stop(now + 0.28);
 
-    // 1) T-REX -> ¡CHILLIDO ATERRADOR TIPO JURASSIC PARK + RUGIDO PROFUNDO + PISADA SÍSMICA!
+    // 1) T-REX -> ¡RUGIDO DE CAZA ATERRADOR + CHILLIDO JURÁSICO + PISADAS GIGANTES CONTINUAS!
     if (superType === 'trex') {
+      this.startStompLoop('trex');
       const dist = ctx.createWaveShaper();
-      dist.curve = this.makeDistortionCurve(75);
+      dist.curve = this.makeDistortionCurve(85);
 
-      // Capa A: Chillido agudo y desgarrador de T-Rex (1250 Hz -> 940 Hz -> 520 Hz con vibrato feroz)
+      // Gruñido inicial de acecho/caza (0.0s..0.22s) -> ¡estalla en chillido depredador aterrador!
+      const hunt = ctx.createOscillator();
       const shriek = ctx.createOscillator();
-      const shriek2 = ctx.createOscillator();
       const vib = ctx.createOscillator();
       const vibG = ctx.createGain();
+
+      hunt.type = 'sawtooth';
+      hunt.frequency.setValueAtTime(140, now);
+      hunt.frequency.exponentialRampToValueAtTime(240, now + 0.18);
+      hunt.frequency.exponentialRampToValueAtTime(72, now + 1.35);
+
       shriek.type = 'sawtooth';
-      shriek2.type = 'square';
-      shriek.frequency.setValueAtTime(720, now + 0.03);
-      shriek.frequency.exponentialRampToValueAtTime(1320, now + 0.14); // ¡Sube al chillido aterrador!
-      shriek.frequency.exponentialRampToValueAtTime(860, now + 0.58);
-      shriek.frequency.exponentialRampToValueAtTime(340, now + 1.25);
+      shriek.frequency.setValueAtTime(480, now + 0.12);
+      shriek.frequency.exponentialRampToValueAtTime(1480, now + 0.26); // ¡Chillido de caza desgarrador!
+      shriek.frequency.exponentialRampToValueAtTime(980, now + 0.72);
+      shriek.frequency.exponentialRampToValueAtTime(320, now + 1.35);
 
-      shriek2.frequency.setValueAtTime(1080, now + 0.03);
-      shriek2.frequency.exponentialRampToValueAtTime(1920, now + 0.15);
-      shriek2.frequency.exponentialRampToValueAtTime(620, now + 1.2);
-
-      vib.frequency.setValueAtTime(44, now);
-      vibG.gain.setValueAtTime(165, now);
+      vib.frequency.setValueAtTime(38, now);
+      vibG.gain.setValueAtTime(145, now);
       vib.connect(vibG);
       vibG.connect(shriek.frequency);
-      vibG.connect(shriek2.frequency);
 
       const formant = ctx.createBiquadFilter();
       formant.type = 'bandpass';
-      formant.frequency.setValueAtTime(1450, now + 0.03);
-      formant.frequency.exponentialRampToValueAtTime(720, now + 1.2);
-      formant.Q.value = 3.2;
+      formant.frequency.setValueAtTime(1350, now + 0.12);
+      formant.frequency.exponentialRampToValueAtTime(520, now + 1.32);
+      formant.Q.value = 2.6;
 
       const sg = ctx.createGain();
-      sg.gain.setValueAtTime(0.01, now + 0.03);
-      sg.gain.linearRampToValueAtTime(0.36, now + 0.12);
-      sg.gain.setValueAtTime(0.32, now + 0.65);
-      sg.gain.exponentialRampToValueAtTime(0.001, now + 1.32);
+      sg.gain.setValueAtTime(0.02, now + 0.12);
+      sg.gain.linearRampToValueAtTime(0.42, now + 0.24);
+      sg.gain.setValueAtTime(0.36, now + 0.75);
+      sg.gain.exponentialRampToValueAtTime(0.001, now + 1.42);
 
       shriek.connect(dist);
-      shriek2.connect(dist);
       dist.connect(formant);
       formant.connect(sg);
       sg.connect(ctx.destination);
-      shriek.start(now + 0.03);
-      shriek2.start(now + 0.03);
-      vib.start(now + 0.03);
-      shriek.stop(now + 1.35);
-      shriek2.stop(now + 1.35);
-      vib.stop(now + 1.35);
+      shriek.start(now + 0.12);
+      vib.start(now + 0.12);
+      shriek.stop(now + 1.44);
+      vib.stop(now + 1.44);
 
-      // Capa B: Rugido cavernoso en el pecho + aliento salvaje
-      const chest = ctx.createOscillator();
-      const cg = ctx.createGain();
-      chest.type = 'sawtooth';
-      chest.frequency.setValueAtTime(165, now + 0.06);
-      chest.frequency.exponentialRampToValueAtTime(58, now + 1.25);
-      cg.gain.setValueAtTime(0.26, now + 0.06);
-      cg.gain.exponentialRampToValueAtTime(0.001, now + 1.3);
-      const clp = ctx.createBiquadFilter();
-      clp.type = 'lowpass';
-      clp.frequency.value = 380;
-      chest.connect(clp);
-      clp.connect(cg);
-      cg.connect(ctx.destination);
-      chest.start(now + 0.06);
-      chest.stop(now + 1.32);
+      const hg = ctx.createGain();
+      hg.gain.setValueAtTime(0.36, now);
+      hg.gain.exponentialRampToValueAtTime(0.001, now + 1.38);
+      const hlp = ctx.createBiquadFilter();
+      hlp.type = 'lowpass';
+      hlp.frequency.value = 460;
+      hunt.connect(hlp);
+      hlp.connect(hg);
+      hg.connect(ctx.destination);
+      hunt.start(now);
+      hunt.stop(now + 1.4);
 
-      const breath = makeNoise(1.25);
+      // Aliento salvaje de depredador
+      const breath = makeNoise(1.3);
       const bbp = ctx.createBiquadFilter();
       bbp.type = 'bandpass';
-      bbp.frequency.setValueAtTime(1200, now + 0.05);
-      bbp.frequency.exponentialRampToValueAtTime(420, now + 1.2);
-      bbp.Q.value = 1.6;
+      bbp.frequency.setValueAtTime(1100, now + 0.12);
+      bbp.frequency.exponentialRampToValueAtTime(340, now + 1.3);
+      bbp.Q.value = 1.4;
       const bg = ctx.createGain();
-      bg.gain.setValueAtTime(0.02, now + 0.05);
-      bg.gain.linearRampToValueAtTime(0.28, now + 0.16);
-      bg.gain.exponentialRampToValueAtTime(0.001, now + 1.28);
+      bg.gain.setValueAtTime(0.02, now + 0.12);
+      bg.gain.linearRampToValueAtTime(0.32, now + 0.24);
+      bg.gain.exponentialRampToValueAtTime(0.001, now + 1.35);
       breath.connect(bbp);
       bbp.connect(bg);
       bg.connect(ctx.destination);
-      breath.start(now + 0.05);
-      breath.stop(now + 1.3);
+      breath.start(now + 0.12);
+      breath.stop(now + 1.38);
       return;
     }
 
@@ -726,23 +781,21 @@ class RetroAudio {
       return;
     }
 
-    // 5) RINOCERONTE -> Triple pisada pesada + bufido de embestida!
+    // 5) RINOCERONTE -> Bufido de embestida + pisadas pesadas continuas hasta el gol o detención!
     if (superType === 'rhino') {
-      [0.02, 0.22, 0.44].forEach((d, idx) => {
-        this.tone(110 + idx * 10, 32, 0.18, 'sine', 0.42, d);
-      });
+      this.startStompLoop('rhino');
       const snort = makeNoise(0.55);
       const bp = ctx.createBiquadFilter();
       bp.type = 'bandpass';
-      bp.frequency.setValueAtTime(520, now + 0.1);
+      bp.frequency.setValueAtTime(520, now + 0.08);
       bp.Q.value = 3.0;
       const sg = ctx.createGain();
-      sg.gain.setValueAtTime(0.32, now + 0.1);
+      sg.gain.setValueAtTime(0.34, now + 0.08);
       sg.gain.exponentialRampToValueAtTime(0.001, now + 0.62);
       snort.connect(bp);
       bp.connect(sg);
       sg.connect(ctx.destination);
-      snort.start(now + 0.1);
+      snort.start(now + 0.08);
       snort.stop(now + 0.65);
       return;
     }
