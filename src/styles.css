@@ -111,24 +111,119 @@ body {
   filter: brightness(1.1);
 }
 
-/* Durante el partido: ocultar Wi-Fi/Tienda y poner los botones compactos arriba a la izquierda para NO tapar C/A/B */
+/* Durante el partido: ocultar Wi-Fi/Tienda y dejar 1 SOLO BOTÓN GRANDE DE PAUSA/MENÚ arriba a la izquierda */
 body.in-match .top-utility {
   flex-direction: row;
-  top: max(5px, env(safe-area-inset-top));
-  left: max(8px, env(safe-area-inset-left));
+  top: max(8px, env(safe-area-inset-top));
+  left: max(10px, env(safe-area-inset-left));
   right: auto;
-  gap: 5px;
+  gap: 6px;
 }
 
-body.in-match .top-utility button {
-  min-width: 30px;
-  height: 30px;
+.top-utility button.btn-menu-pill {
+  width: auto;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 12px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  background: rgba(15, 23, 42, 0.88);
+  color: #fde047;
+  border: 2px solid rgba(250, 204, 21, 0.72);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+}
+
+body.in-match .top-utility button.btn-menu-pill {
+  height: 44px;
+  padding: 0 16px;
   font-size: 14px;
 }
 
 body.in-match .btn-shop-pill,
 body.in-match .btn-wifi-pill {
   display: none;
+}
+
+/* Modal de Pausa y Opciones con botones grandes táctiles */
+.game-menu-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: rgba(4, 8, 16, 0.78);
+  backdrop-filter: blur(6px);
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.game-menu-overlay.open {
+  display: flex;
+}
+
+.game-menu-card {
+  width: 100%;
+  max-width: 360px;
+  background: #0f172a;
+  border: 2px solid #fde047;
+  border-radius: 18px;
+  padding: 20px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.game-menu-title {
+  text-align: center;
+  font-size: 18px;
+  font-weight: 900;
+  color: #fde047;
+  letter-spacing: 0.04em;
+}
+
+.game-menu-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.gmenu-btn {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  border: 1.5px solid #334155;
+  background: #1e293b;
+  color: #f8fafc;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.gmenu-btn:hover {
+  filter: brightness(1.1);
+}
+
+.gmenu-btn.gmenu-primary {
+  background: linear-gradient(135deg, #22c55e, #16a34a);
+  border-color: #86efac;
+  color: #052e16;
+  font-size: 15px;
+  font-weight: 900;
+}
+
+.gmenu-btn.gmenu-danger {
+  background: linear-gradient(135deg, #ef4444, #b91c1c);
+  border-color: #fca5a5;
+  color: #ffffff;
 }
 
 /* En celulares horizontales anchos (iPhone), apilar cómodamente en el borde derecho en menús */

@@ -267,29 +267,11 @@ const selectState: SelectScreenState = {
   cursorRow: 0,
 };
 
-// Botones utilitarios flotantes
-const homeBtn = document.getElementById('btn-home') as HTMLButtonElement | null;
-homeBtn?.addEventListener('click', () => {
-  if (shopModal.openState) shopModal.close();
-  if (lanLobby.isOpen) lanLobby.close();
-  audio.blip();
-  if (screen === 'wifi-guest') {
-    lanClient.leaveRoom();
-    guestSnapshot = null;
-    screen = 'select';
-  } else if (screen === 'match') {
-    if (engine?.p2Controlled) lanClient.leaveRoom();
-    engine = null;
-    cupProgress = null;
-    screen = 'select';
-  } else {
-    screen = 'title';
-  }
-});
-
+// Botones utilitarios + Modal única de Pausa y Opciones con botones grandes!
 const wifiBtn = document.getElementById('btn-wifi') as HTMLButtonElement | null;
 wifiBtn?.addEventListener('click', () => {
   if (shopModal.openState) shopModal.close();
+  closeGameMenu();
   audio.unlock();
   audio.blip();
   lanLobby.open();
@@ -297,16 +279,88 @@ wifiBtn?.addEventListener('click', () => {
 
 const shopBtn = document.getElementById('btn-shop') as HTMLButtonElement | null;
 shopBtn?.addEventListener('click', () => {
+  closeGameMenu();
   if (screen === 'match' && engine && engine.phase === 'playing') {
     engine.phase = 'paused';
   }
   shopModal.open(selectState.userTeamIdx);
 });
 
-const muteBtn = document.getElementById('btn-mute') as HTMLButtonElement | null;
-muteBtn?.addEventListener('click', () => {
-  const muted = audio.toggleMute();
-  muteBtn.textContent = muted ? '🔇' : '🔊';
+const gameMenuOverlay = document.getElementById('game-menu-modal') as HTMLElement | null;
+const gameMenuTitle = document.getElementById('game-menu-title') as HTMLElement | null;
+const menuBtn = document.getElementById('btn-menu') as HTMLButtonElement | null;
+const menuResumeBtn = document.getElementById('menu-resume') as HTMLButtonElement | null;
+const menuMuteBtn = document.getElementById('menu-mute') as HTMLButtonElement | null;
+const menuFsBtn = document.getElementById('menu-fullscreen') as HTMLButtonElement | null;
+const menuTouchBtn = document.getElementById('menu-touch') as HTMLButtonElement | null;
+const menuHomeBtn = document.getElementById('menu-home') as HTMLButtonElement | null;
+let gameMenuOpen = false;
+let touchManuallyHidden = false;
+
+function refreshGameMenuLabels(): void {
+  if (gameMenuTitle) {
+    gameMenuTitle.textContent =
+      screen === 'match' || screen === 'wifi-guest' ? '⏸ PAUSA Y OPCIONES' : '⚙ OPCIONES';
+  }
+  if (menuResumeBtn) {
+    menuResumeBtn.textContent =
+      screen === 'match' || screen === 'wifi-guest' ? '▶ CONTINUAR PARTIDO' : '▶ VOLVER';
+  }
+  if (menuMuteBtn) {
+    menuMuteBtn.textContent = audio.muted ? '🔇 SONIDO: SILENCIADO' : '🔊 SONIDO: ACTIVO';
+  }
+  if (menuFsBtn) {
+    menuFsBtn.textContent = document.fullscreenElement
+      ? '⛶ SALIR DE PANTALLA COMPLETA'
+      : '⛶ PANTALLA COMPLETA';
+  }
+  if (menuTouchBtn) {
+    menuTouchBtn.textContent = touchManuallyHidden
+      ? '🎮 CONTROLES TÁCTILES: OCULTOS'
+      : '🎮 CONTROLES TÁCTILES: VISIBLES';
+  }
+}
+
+function openGameMenu(): void {
+  if (shopModal.openState) shopModal.close();
+  if (lanLobby.isOpen) lanLobby.close();
+  if (screen === 'match' && engine && engine.phase === 'playing') {
+    engine.phase = 'paused';
+  }
+  gameMenuOpen = true;
+  refreshGameMenuLabels();
+  gameMenuOverlay?.classList.add('open');
+  gameMenuOverlay?.setAttribute('aria-hidden', 'false');
+  audio.blip();
+}
+
+function closeGameMenu(): void {
+  if (!gameMenuOpen) return;
+  gameMenuOpen = false;
+  gameMenuOverlay?.classList.remove('open');
+  gameMenuOverlay?.setAttribute('aria-hidden', 'true');
+  if (screen === 'match' && engine && engine.phase === 'paused') {
+    engine.phase = 'playing';
+  }
+}
+
+menuBtn?.addEventListener('click', () => {
+  if (gameMenuOpen) closeGameMenu();
+  else openGameMenu();
+});
+
+gameMenuOverlay?.addEventListener('click', (e) => {
+  if (e.target === gameMenuOverlay) closeGameMenu();
+});
+
+menuResumeBtn?.addEventListener('click', () => {
+  audio.blip();
+  closeGameMenu();
+});
+
+menuMuteBtn?.addEventListener('click', () => {
+  audio.toggleMute();
+  refreshGameMenuLabels();
 });
 
 function enterFullscreen(): void {
@@ -320,30 +374,46 @@ function enterFullscreen(): void {
       .then(() => {
         const ori = window.screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> };
         ori?.lock?.('landscape').catch(() => {});
+        refreshGameMenuLabels();
       })
       .catch(() => {});
   }
 }
 
-const fsBtn = document.getElementById('btn-fullscreen') as HTMLButtonElement | null;
-fsBtn?.addEventListener('click', () => {
+menuFsBtn?.addEventListener('click', () => {
   if (document.fullscreenElement) {
-    document.exitFullscreen?.().catch(() => {});
+    document.exitFullscreen?.().then(() => refreshGameMenuLabels()).catch(() => {});
   } else {
     enterFullscreen();
   }
 });
 
-const pauseBtn = document.getElementById('btn-pause') as HTMLButtonElement | null;
-pauseBtn?.addEventListener('click', () => {
-  if (screen === 'match' && engine) {
-    if (engine.phase === 'playing') {
-      engine.phase = 'paused';
-      audio.blip();
-    } else if (engine.phase === 'paused') {
-      engine.phase = 'playing';
-      audio.blip();
-    }
+menuTouchBtn?.addEventListener('click', () => {
+  touchManuallyHidden = !touchManuallyHidden;
+  const tc = document.getElementById('touch-controls');
+  if (tc) {
+    tc.classList.toggle('visible', !touchManuallyHidden && (screen === 'match' || screen === 'wifi-guest'));
+  }
+  refreshGameMenuLabels();
+  audio.blip();
+});
+
+menuHomeBtn?.addEventListener('click', () => {
+  gameMenuOpen = false;
+  gameMenuOverlay?.classList.remove('open');
+  gameMenuOverlay?.setAttribute('aria-hidden', 'true');
+  audio.blip();
+  if (screen === 'wifi-guest') {
+    lanClient.leaveRoom();
+    guestSnapshot = null;
+    screen = 'select';
+  } else if (screen === 'match') {
+    if (engine?.p2Controlled) lanClient.leaveRoom();
+    engine = null;
+    cupProgress = null;
+    screen = 'select';
+  } else {
+    screen = 'title';
   }
 });
 
@@ -1067,7 +1137,7 @@ const touchControlsEl = document.getElementById('touch-controls');
 function syncTouchVisibility(): void {
   if (!touchControlsEl) return;
   const inMatch = screen === 'match' || screen === 'wifi-guest';
-  touchControlsEl.classList.toggle('menu-hidden', !inMatch);
+  touchControlsEl.classList.toggle('menu-hidden', !inMatch || touchManuallyHidden);
   document.body.classList.toggle('in-match', inMatch);
 }
 

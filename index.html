@@ -21,16 +21,11 @@
     <div class="stage-wrap">
       <canvas id="game-canvas" width="1278" height="720"></canvas>
 
-      <!-- Barra flotante discreta arriba a la derecha -->
+      <!-- Barra flotante limpia: en partido solo muestra 1 botón grande de MENÚ / PAUSA -->
       <div class="top-utility">
-        <button id="btn-home" type="button" title="Volver al Menú Principal">🏠</button>
         <button id="btn-wifi" class="btn-wifi-pill" type="button" title="Multijugador Wi-Fi 1 vs 1">📡 Wi-Fi</button>
-        <button id="btn-shop" class="btn-shop-pill" type="button" title="Abrir Avatar Maker y Tienda">🎨 Avatar /
-          Tienda</button>
-        <button id="btn-mute" type="button" title="Silenciar / Activar sonido">🔊</button>
-        <button id="btn-fullscreen" type="button" title="Pantalla Completa">⛶</button>
-        <button id="btn-pause" type="button" title="Pausar (Enter)">⏸</button>
-        <button id="btn-touch-toggle" type="button" title="Mostrar / Ocultar controles">🎮</button>
+        <button id="btn-shop" class="btn-shop-pill" type="button" title="Abrir Avatar Maker y Tienda">🎨 Avatar / Tienda</button>
+        <button id="btn-menu" class="btn-menu-pill" type="button" title="Menú y Pausa">⏸ MENÚ</button>
       </div>
 
       <!-- Controles móviles (Joystick clásico + 3 botones de cristal estilo arcade) -->
@@ -67,6 +62,20 @@
             </div>
           </div>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de Pausa y Opciones con botones grandes y cómodos -->
+  <div id="game-menu-modal" class="game-menu-overlay" aria-hidden="true">
+    <div class="game-menu-card">
+      <div class="game-menu-title" id="game-menu-title">⏸ PAUSA Y OPCIONES</div>
+      <div class="game-menu-actions">
+        <button id="menu-resume" class="gmenu-btn gmenu-primary" type="button">▶ CONTINUAR</button>
+        <button id="menu-mute" class="gmenu-btn" type="button">🔊 SONIDO: ACTIVO</button>
+        <button id="menu-fullscreen" class="gmenu-btn" type="button">⛶ PANTALLA COMPLETA</button>
+        <button id="menu-touch" class="gmenu-btn" type="button">🎮 CONTROLES TÁCTILES: SÍ</button>
+        <button id="menu-home" class="gmenu-btn gmenu-danger" type="button">🏠 SALIR AL MENÚ PRINCIPAL</button>
       </div>
     </div>
   </div>
