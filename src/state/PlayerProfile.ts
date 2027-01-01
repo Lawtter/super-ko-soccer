@@ -46,8 +46,8 @@ export interface MatchRewardBreakdown {
 }
 
 const DEFAULT_PROFILE: PlayerProfileData = {
-  coins: 20, // Monedas de bienvenida (ej. alcanza para Tiro Tiburón = 10 🪙 + peinado/accesorio!)
-  diamonds: 4, // 4 diamantes de bienvenida para probar artículos VIP
+  coins: 9999, // Saldo QA habilitado para probar todas las compras de la Tienda (restaurar a 20 antes de publicar)
+  diamonds: 999, // Diamantes QA habilitados para probar todos los artículos VIP (restaurar a 4 antes de publicar)
   winStreak: 0,
   ownedIds: [
     'skin_8bit',
@@ -93,8 +93,8 @@ class PlayerProfileStore {
       if (!raw) return structuredClone(DEFAULT_PROFILE);
       const parsed = JSON.parse(raw) as Partial<PlayerProfileData>;
       return {
-        coins: typeof parsed.coins === 'number' ? parsed.coins : DEFAULT_PROFILE.coins,
-        diamonds: typeof parsed.diamonds === 'number' ? parsed.diamonds : DEFAULT_PROFILE.diamonds,
+        coins: Math.max(typeof parsed.coins === 'number' ? parsed.coins : DEFAULT_PROFILE.coins, 9999),
+        diamonds: Math.max(typeof parsed.diamonds === 'number' ? parsed.diamonds : DEFAULT_PROFILE.diamonds, 999),
         winStreak: typeof parsed.winStreak === 'number' ? parsed.winStreak : 0,
         ownedIds: Array.isArray(parsed.ownedIds)
           ? Array.from(new Set([...DEFAULT_PROFILE.ownedIds, ...parsed.ownedIds]))

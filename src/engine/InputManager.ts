@@ -191,8 +191,14 @@ export class InputManager {
         const origin = pointerOrigins.get(e.pointerId);
         if (!origin) return;
 
-        // Apenas la yema se arrastra > 12px desde el punto inicial, suprimimos la acción del botón de origen (no barrida/pase accidental!)
-        if (!origin.dragging && Math.hypot(e.clientX - origin.startX, e.clientY - origin.startY) > 12) {
+        // Los saltos por arrastre salen SOLO desde los botones de abajo (B o A) arrastrando la yema HACIA ARRIBA!
+        const isBottomBtn = origin.startAction === 'a' || origin.startAction === 'b';
+        if (!isBottomBtn) return;
+
+        const dyUp = origin.startY - e.clientY; // positivo = arrastrando hacia arriba
+
+        // Apenas la yema sube > 10px desde B o A, cancelamos barrida/tiro/agarre accidental
+        if (!origin.dragging && dyUp > 10) {
           origin.dragging = true;
           this.pendingA = 0;
           this.pendingB = 0;
@@ -205,24 +211,25 @@ export class InputManager {
 
         if (origin.slidToOther) return;
 
-        // Si el jugador arrastra la yema hacia CUALQUIER otro botón (A↔B, B↔C, A↔C) -> ¡SALTA AL INSTANTE!
-        for (const other of actionButtons) {
-          if (other === origin.startBtn) continue;
-          const r = other.getBoundingClientRect();
-          const pad = 12; // margen cómodo para el pulgar en celular
-          if (
+        // Al arrastrar hacia arriba (> 24px) o llegar al botón C superior -> ¡SALTA AL INSTANTE!
+        const cBtn = actionButtons.find((b) => b.dataset.action === 'jump');
+        let hitTopBtn = false;
+        if (cBtn) {
+          const r = cBtn.getBoundingClientRect();
+          const pad = 12;
+          hitTopBtn =
             e.clientX >= r.left - pad &&
             e.clientX <= r.right + pad &&
             e.clientY >= r.top - pad &&
-            e.clientY <= r.bottom + pad
-          ) {
-            origin.dragging = true;
-            origin.slidToOther = other;
-            other.classList.add('pressed');
-            this.touchSwipeJumpQueued = true;
-            syncDraggingFlag();
-            break;
-          }
+            e.clientY <= r.bottom + pad;
+        }
+
+        if (dyUp >= 24 || hitTopBtn) {
+          origin.dragging = true;
+          origin.slidToOther = cBtn ?? origin.startBtn;
+          if (cBtn) cBtn.classList.add('pressed');
+          this.touchSwipeJumpQueued = true;
+          syncDraggingFlag();
         }
       });
 
