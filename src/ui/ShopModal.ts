@@ -2,6 +2,7 @@ import {
   AVATAR_HAIR_COLORS,
   AVATAR_SKIN_TONES,
   SHOP_CATALOG,
+  SUPER_SHOT_UPGRADES,
   type ShopCategory,
   type ShopItem,
 } from '../data/shopCatalog';
@@ -344,6 +345,17 @@ export class ShopModal {
             ? 'is-diamond'
             : 'is-buy';
 
+      const upgradeDef = item.superShot ? SUPER_SHOT_UPGRADES[item.superShot] : null;
+      const isUpgraded = item.superShot ? playerProfile.isSuperShotUpgraded(item.superShot) : false;
+      const upgradeHtml =
+        item.category === 'supershot' && upgradeDef
+          ? owned
+            ? isUpgraded
+              ? `<div class="item-upgrade-badge">★ MEJORADO: ${upgradeDef.effectTitle}</div>`
+              : `<div class="item-upgrade-btn" data-upgrade-shot="${upgradeDef.shot}" title="${upgradeDef.effectDesc}">⬆ Mejorar (${upgradeDef.currency === 'diamonds' ? '💎' : '🪙'} ${upgradeDef.price}) · ${upgradeDef.effectTitle}</div>`
+            : `<div class="item-upgrade-hint">⬆ Mejora Nv.2: ${upgradeDef.effectDesc}</div>`
+          : '';
+
       card.innerHTML = `
         <div class="item-top">
           <span class="item-badge">${item.badge}</span>
@@ -351,17 +363,40 @@ export class ShopModal {
         </div>
         <div class="item-name">${item.name}</div>
         <div class="item-desc">${item.desc}</div>
+        ${upgradeHtml}
         <div class="item-action ${actionCls}">${actionLabel}</div>
       `;
 
       card.addEventListener('mouseenter', () => {
         this.hoveredItem = item;
         this.previewNameEl.textContent = `${item.badge} ${item.name}`;
-        this.previewDescEl.textContent = item.desc;
+        this.previewDescEl.textContent = upgradeDef
+          ? `${item.desc} · Nv.2: ${upgradeDef.effectDesc}`
+          : item.desc;
       });
 
       card.addEventListener('click', (e) => {
         const targetEl = e.target as HTMLElement | null;
+        const upgradeBtn = targetEl?.closest('.item-upgrade-btn') as HTMLElement | null;
+        if (upgradeBtn && item.superShot && upgradeDef) {
+          e.stopPropagation();
+          this.selectedPreviewItem = item;
+          this.hoveredItem = item;
+          const upRes = playerProfile.buySuperShotUpgrade(item.superShot);
+          if (upRes === 'bought') {
+            this.feedbackEl.textContent = `★ ¡Mejora Nv.2 desbloqueada: ${upgradeDef.effectTitle}!`;
+            this.feedbackEl.className = 'shop-feedback ok';
+            audio.goal();
+          } else if (upRes === 'insufficient') {
+            const unit = upgradeDef.currency === 'diamonds' ? '💎' : '🪙';
+            this.feedbackEl.textContent = `Necesitas ${upgradeDef.price} ${unit} para mejorar ${item.name}.`;
+            this.feedbackEl.className = 'shop-feedback warn';
+            audio.tackle();
+          }
+          this.refresh();
+          return;
+        }
+
         const clickedActionBtn = Boolean(targetEl?.closest('.item-action'));
 
         // En Súper Tiros: el 1er toque en la tarjeta muestra la VISTA PREVIA ANIMADA del tiro antes de comprarlo!

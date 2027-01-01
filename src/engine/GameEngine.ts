@@ -75,6 +75,7 @@ export interface PlayerEntity extends RenderablePlayer {
   wallSlammed: boolean;
   frozenTimer: number;
   shockTimer: number;
+  rubikStunTimer: number;
   rockCooldown: number;
   hurricaneUsedInJump: boolean;
   hurricaneBoostAwarded: boolean;
@@ -432,6 +433,7 @@ export class GameEngine {
           wallSlammed: false,
           frozenTimer: 0,
           shockTimer: 0,
+          rubikStunTimer: 0,
           rockCooldown: 0,
           hurricaneUsedInJump: false,
           hurricaneBoostAwarded: false,
@@ -577,6 +579,7 @@ export class GameEngine {
       p.koTimer > 0 ||
       p.frozenTimer > 0 ||
       p.shockTimer > 0 ||
+      p.rubikStunTimer > 0 ||
       p.state === 'ko' ||
       p.state === 'hurt' ||
       p.state === 'recover' ||
@@ -1749,6 +1752,20 @@ export class GameEngine {
             : superType === 'shark'
               ? 240
               : 250;
+      const shotUpgraded =
+        shooter.teamIndex === 0 && playerProfile.isSuperShotUpgraded(superType);
+      if (shotUpgraded && superType === 'rocket') {
+        speed = Math.round(speed * 1.25);
+      }
+      if (shotUpgraded && superType === 'unicorn') {
+        // Mejora Unicornio: acelera a los aliados cercanos con la estela arcoíris!
+        for (const ally of this.players) {
+          if (ally.teamIndex === shooter.teamIndex && !ally.isKeeper && ally.koTimer <= 0) {
+            ally.vx += dirX * 45;
+            ally.vy += dirY * 25;
+          }
+        }
+      }
       let vz =
         superType === 'shark' || superType === 'rhino' || superType === 'trex'
           ? 0
@@ -2614,6 +2631,19 @@ export class GameEngine {
         continue;
       }
 
+      // Stun de 3 segundos con piso de Cubo de Rubik 3x3 alrededor del jugador (Mejora Nv.2 Tiro Rubik)!
+      if (p.rubikStunTimer > 0) {
+        p.rubikStunTimer = Math.max(0, p.rubikStunTimer - dt);
+        p.vx = 0;
+        p.vy = 0;
+        p.state = 'hurt';
+        if (p.rubikStunTimer <= 0) {
+          p.state = 'idle';
+          p.stateTimer = 0;
+        }
+        continue;
+      }
+
       // Electrocutado por rayo en charco -> inmovilizado 3 segundos temblando!
       if (p.shockTimer > 0) {
         p.shockTimer = Math.max(0, p.shockTimer - dt);
@@ -2672,32 +2702,32 @@ export class GameEngine {
         if (p.koTimer <= 0) {
           p.hp = p.isKeeper ? p.maxHp : p.maxHp * 0.7;
           p.flashTimer = 0.8;
-          // ¡Efectos post-KO de 2 segundos extra al levantarse (Cactus / Corazón / Cerveza / Enjambre)!
+          // ¡Efectos post-KO de 3 segundos extra al levantarse (Mejoras Nv.2: Cactus / Corazón / Cerveza)!
           if (p.cactusThornsPending) {
             p.cactusThornsPending = false;
             p.state = 'hurt';
-            p.stateTimer = 2.0;
+            p.stateTimer = 3.0;
             p.vx = 0;
             p.vy = 0;
-            this.spawnImpact(p.x, p.y, p.z, '#16a34a', '#fde047', 0.9, '🌵¡ESPINAS!');
+            this.spawnImpact(p.x, p.y, p.z, '#16a34a', '#fde047', 0.95, '🌵¡ESPINAS 3s!');
             audio.tackle();
           } else if (p.heartCharmedPending) {
-            // ¡Tiro Corazón (♀): al pararse queda 2 segundos enamorado!
+            // ¡Mejora Tiro Corazón (♀): al pararse queda 3 segundos enamorado!
             p.heartCharmedPending = false;
             p.state = 'hurt';
-            p.stateTimer = 2.0;
+            p.stateTimer = 3.0;
             p.vx = 0;
             p.vy = 0;
-            this.spawnImpact(p.x, p.y, p.z, '#ec4899', '#fde047', 0.95, '💖¡ENAMORADO!');
+            this.spawnImpact(p.x, p.y, p.z, '#ec4899', '#fde047', 1.0, '💖¡ENAMORADO 3s!');
             audio.blip();
           } else if (p.beerDizzyPending) {
-            // ¡Tiro Cerveza (♂): al pararse queda 2 segundos mareado/borracho!
+            // ¡Mejora Tiro Cerveza (♂): al pararse queda 3 segundos mareado/borracho!
             p.beerDizzyPending = false;
             p.state = 'hurt';
-            p.stateTimer = 2.0;
+            p.stateTimer = 3.0;
             p.vx = (Math.random() - 0.5) * 45;
             p.vy = (Math.random() - 0.5) * 35;
-            this.spawnImpact(p.x, p.y, p.z, '#f59e0b', '#fef08a', 0.95, '🍺¡MAREADO!');
+            this.spawnImpact(p.x, p.y, p.z, '#f59e0b', '#fef08a', 1.0, '🍺¡MAREADO 3s!');
             audio.blip();
           } else if (p.beesStungPending) {
             // ¡Tiro Enjambre: al pararse queda 2 segundos quitándose la abeja!
@@ -3634,13 +3664,19 @@ export class GameEngine {
         const isIceWall = this.ball.superType === 'freeze' || this.ball.superType === 'trex';
         const isDragon = this.ball.superType === 'dragon';
         const isBigHeart = this.ball.superType === 'heart' || this.ball.superType === 'beer';
+        const isUpgradedRhino =
+          this.ball.superType === 'rhino' &&
+          this.ball.lastTouchTeam === 0 &&
+          playerProfile.isSuperShotUpgraded('rhino');
         const reach =
           p.state === 'hurricane'
             ? 22
             : isIceWall
               ? 28
-              : isBigHeart
-                ? 23
+              : isUpgradedRhino
+                ? 26
+                : isBigHeart
+                  ? 23
                 : isDragon
                   ? 22
                   : isGiantBowling
@@ -3759,48 +3795,125 @@ export class GameEngine {
             continue;
           }
 
-          // Si es Súper Tiro de rival contra jugador de campo: ¡LOS LEVANTA (o CONGELA / PONE A BAILAR)! 3 jugadores lo detienen.
+          // Si es Súper Tiro de rival contra jugador de campo: ¡LOS LEVANTA (y aplica Mejora Nv.2 si está comprada en la Tienda)!
           if (this.ball.superType && p.teamIndex !== this.ball.lastTouchTeam) {
-            if (this.ball.superType === 'freeze') {
-              p.frozenTimer = 3.5;
+            const st = this.ball.superType;
+            const upgraded =
+              this.ball.lastTouchTeam === 0 && playerProfile.isSuperShotUpgraded(st);
+
+            if (st === 'freeze') {
+              p.frozenTimer = upgraded ? 3.0 : 1.6;
               p.hasBall = false;
               audio.ko();
-            } else if (this.ball.superType === 'disco') {
-              p.shockTimer = 2.2;
+            } else if (st === 'rubik' && upgraded) {
+              // ¡MEJORA TIRO RUBIK: 3 segundos en stun con piso de Cubo de Rubik 3×3 alrededor del jugador!
+              p.rubikStunTimer = 3.0;
               p.state = 'hurt';
-              p.stateTimer = 2.2;
+              p.stateTimer = 3.0;
+              p.vx = 0;
+              p.vy = 0;
+              p.hasBall = false;
+              this.spawnImpact(p.x, p.y, p.z + 10, '#3b82f6', '#facc15', 1.25, '🧩 ¡RUBIK 3s!', 0.05);
+              audio.ko();
+            } else if (st === 'bees' && upgraded) {
+              // ¡MEJORA TIRO ABEJAS: 3 segundos inmovilizados espantando el enjambre!
+              p.shockTimer = 3.0;
+              p.state = 'hurt';
+              p.stateTimer = 3.0;
+              p.vx = 0;
+              p.vy = 0;
+              p.hasBall = false;
+              this.spawnImpact(p.x, p.y, p.z + 10, '#facc15', '#18181b', 1.2, '🐝 ¡3s INMÓVIL!', 0.05);
+              audio.ko();
+            } else if (st === 'disco') {
+              const dur = upgraded ? 2.5 : 1.3;
+              p.shockTimer = dur;
+              p.state = 'hurt';
+              p.stateTimer = dur;
               p.vx = 0;
               p.vy = 0;
               p.hasBall = false;
               audio.blip();
+            } else if ((st === 'lightning' || st === 'octopus') && upgraded) {
+              const dur = st === 'octopus' ? 3.0 : 2.5;
+              p.shockTimer = dur;
+              p.state = 'hurt';
+              p.stateTimer = dur;
+              p.vx = 0;
+              p.vy = 0;
+              p.hasBall = false;
+              this.spawnImpact(
+                p.x,
+                p.y,
+                p.z + 10,
+                st === 'octopus' ? '#a855f7' : '#38bdf8',
+                '#fde047',
+                1.2,
+                st === 'octopus' ? '🐙 ¡TINTA 3s!' : '⚡ ¡DESCARGA!',
+                0.05
+              );
+              audio.ko();
             } else {
               p.vz =
-                this.ball.superType === 'rhino' || this.ball.superType === 'trex'
-                  ? 235
-                  : this.ball.superType === 'shark' || this.ball.superType === 'meteor'
-                    ? 215
-                    : 175;
+                st === 'ufo' && upgraded
+                  ? 265
+                  : st === 'tornado' && upgraded
+                    ? 250
+                    : st === 'rhino' || st === 'trex'
+                      ? 235
+                      : st === 'shark' || st === 'meteor'
+                        ? 215
+                        : 175;
+
+              // ¡MEJORA TIRO TIBURÓN: deja un charco de agua al impactar que frena rivales!
+              if (st === 'shark' && upgraded) {
+                if (this.activePuddles.length >= 6) this.activePuddles.shift();
+                this.activePuddles.push({ x: p.x, y: p.y, r: 26 });
+                this.spawnImpact(p.x, p.y, 4, '#38bdf8', '#e0f2fe', 1.15, '🦈 ¡CHARCO!', 0.04);
+              }
+
               // Si es Tiro Bomba TNT -> deja rastro de pólvora / piso quemado al estallar!
-              if (this.ball.superType === 'bomb') {
+              if (st === 'bomb') {
                 if (this.meteorCraters.length >= 4) this.meteorCraters.shift();
                 this.meteorCraters.push({ x: this.ball.x, y: this.ball.y, life: 5.5, maxLife: 5.5, kind: 'bomb' });
                 this.spawnImpact(this.ball.x, this.ball.y, 2, '#ef4444', '#fde047', 1.4, 'TNT!', 0.06);
               }
-              // Efectos post-KO de 2 segundos extra al levantarse (Cactus / Corazón / Cerveza / Enjambre)!
-              if (this.ball.superType === 'cactus') {
+
+              // ¡MEJORA Onda / Rugido / Cráter / Aliento de Fuego: hace tropezar a rivales cercanos!
+              if (upgraded && (st === 'bomb' || st === 'meteor' || st === 'dragon' || st === 'trex' || st === 'tornado')) {
+                for (const near of this.players) {
+                  if (near.id === p.id || near.teamIndex === this.ball.lastTouchTeam || near.isKeeper || this.isIncapacitated(near)) continue;
+                  if (Math.hypot(near.x - p.x, near.y - p.y) < 46) {
+                    near.state = 'hurt';
+                    near.stateTimer = 1.6;
+                    near.vx = (near.x - p.x) * 2.2;
+                    near.vy = (near.y - p.y) * 2.2;
+                  }
+                }
+              }
+
+              // Efectos post-KO (3s con Mejora Nv.2 comprada en Tienda!)
+              if (st === 'cactus' && upgraded) {
                 p.cactusThornsPending = true;
-              } else if (this.ball.superType === 'heart') {
+              } else if (st === 'heart' && upgraded) {
                 p.heartCharmedPending = true;
-              } else if (this.ball.superType === 'beer') {
+              } else if (st === 'beer' && upgraded) {
                 p.beerDizzyPending = true;
-              } else if (this.ball.superType === 'bees') {
+              } else if (st === 'bees') {
                 p.beesStungPending = true;
               }
+
               // Incluso si el Meteorito está subiendo vertical (vx=0, vy=0), los manda a volar lejos!
               const hasHoriz = Math.abs(this.ball.vx) + Math.abs(this.ball.vy) > 5;
               const hitDirX = hasHoriz ? this.ball.vx : (p.x - this.ball.x || this.ball.superBaseDirX);
               const hitDirY = hasHoriz ? this.ball.vy : (p.y - this.ball.y || this.ball.superBaseDirY);
               this.damagePlayer(p, 999, hitDirX, hitDirY, this.ball.lastTouchTeam);
+
+              // ¡MEJORA TIRO APLANADORA: +2s extra de KO en el suelo!
+              if (st === 'bowling' && upgraded && p.koTimer > 0) {
+                p.koTimer += 2.0;
+                p.koMaxDuration += 2.0;
+              }
             }
             this.ball.superHitsRemaining -= 1;
             if (this.ball.superHitsRemaining <= 0) {

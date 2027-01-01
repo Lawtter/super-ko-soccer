@@ -28,6 +28,172 @@ export interface ShopItem {
   superShot?: SuperShotType;
 }
 
+export interface SuperShotUpgradeDef {
+  shot: SuperShotType;
+  effectTitle: string;
+  effectDesc: string;
+  price: number;
+  currency: CurrencyType;
+}
+
+/** Mejoras Nivel 2 (efecto especial adicional) para los 22 Súper Tiros */
+export const SUPER_SHOT_UPGRADES: Record<SuperShotType, SuperShotUpgradeDef> = {
+  rubik: {
+    shot: 'rubik',
+    effectTitle: 'Piso de Rubik 3s',
+    effectDesc: 'Deja en stun 3s con un piso de Rubik 3×3 alrededor de los rivales',
+    price: 20,
+    currency: 'coins',
+  },
+  shark: {
+    shot: 'shark',
+    effectTitle: 'Charco Tiburón',
+    effectDesc: 'Deja un charco de agua al impactar que frena rivales',
+    price: 15,
+    currency: 'coins',
+  },
+  bees: {
+    shot: 'bees',
+    effectTitle: 'Enjambre Inmovilizador',
+    effectDesc: 'Deja 3s inmovilizados espantando abejas a los rivales golpeados',
+    price: 20,
+    currency: 'coins',
+  },
+  beer: {
+    shot: 'beer',
+    effectTitle: 'Resaca 3s',
+    effectDesc: 'Deja 3s mareados y tambaleantes tras levantarse del KO',
+    price: 3,
+    currency: 'diamonds',
+  },
+  heart: {
+    shot: 'heart',
+    effectTitle: 'Flechazo 3s',
+    effectDesc: 'Deja 3s enamorados y lentos tras levantarse del KO',
+    price: 3,
+    currency: 'diamonds',
+  },
+  meteor: {
+    shot: 'meteor',
+    effectTitle: 'Cráter Ardiente',
+    effectDesc: 'Al caer genera onda de cráter que empuja y daña defensas cercanos',
+    price: 25,
+    currency: 'coins',
+  },
+  lightning: {
+    shot: 'lightning',
+    effectTitle: 'Descarga 2.5s',
+    effectDesc: 'Deja 2.5s electrocutados e inmovilizados a los rivales que toque',
+    price: 20,
+    currency: 'coins',
+  },
+  bowling: {
+    shot: 'bowling',
+    effectTitle: 'Aplastamiento +2s',
+    effectDesc: 'Aplasta a los rivales sumando +2s extra de KO en el suelo',
+    price: 20,
+    currency: 'coins',
+  },
+  freeze: {
+    shot: 'freeze',
+    effectTitle: 'Hielo Extremo 3s',
+    effectDesc: 'Sube la congelación a 3s completos en bloque de hielo',
+    price: 3,
+    currency: 'diamonds',
+  },
+  dragon: {
+    shot: 'dragon',
+    effectTitle: 'Aliento de Fuego',
+    effectDesc: 'Quema con onda ardiente (1 raya) a rivales cercanos al impacto',
+    price: 3,
+    currency: 'diamonds',
+  },
+  bomb: {
+    shot: 'bomb',
+    effectTitle: 'Onda Expansiva',
+    effectDesc: 'Al ser detenido explota mandando a volar rivales cercanos',
+    price: 20,
+    currency: 'coins',
+  },
+  rocket: {
+    shot: 'rocket',
+    effectTitle: 'Turbo +25%',
+    effectDesc: 'Sube +25% la velocidad final del cohete rumbo al arco',
+    price: 20,
+    currency: 'coins',
+  },
+  tornado: {
+    shot: 'tornado',
+    effectTitle: 'Vórtice Succionador',
+    effectDesc: 'Atrae rivales cercanos al remolino y los eleva más alto',
+    price: 25,
+    currency: 'coins',
+  },
+  rhino: {
+    shot: 'rhino',
+    effectTitle: 'Embestida Tanque',
+    effectDesc: 'Amplía el ancho de embestida golpeando rivales a los lados',
+    price: 25,
+    currency: 'coins',
+  },
+  trex: {
+    shot: 'trex',
+    effectTitle: 'Rugido Sísmico',
+    effectDesc: 'Su rugido al impactar hace tropezar (rodilla al suelo) a rivales cerca',
+    price: 3,
+    currency: 'diamonds',
+  },
+  unicorn: {
+    shot: 'unicorn',
+    effectTitle: 'Estela Veloz',
+    effectDesc: 'Acelera un +25% a los aliados cercanos al paso del arcoíris',
+    price: 3,
+    currency: 'diamonds',
+  },
+  phoenix: {
+    shot: 'phoenix',
+    effectTitle: 'Calor Persistente',
+    effectDesc: 'Si el arquero ataja, retrasa +10s su recuperación de vida',
+    price: 4,
+    currency: 'diamonds',
+  },
+  octopus: {
+    shot: 'octopus',
+    effectTitle: 'Tinta Cegadora 3s',
+    effectDesc: 'Salpica tinta dejando 3s lentos y aturdidos a los golpeados',
+    price: 25,
+    currency: 'coins',
+  },
+  ufo: {
+    shot: 'ufo',
+    effectTitle: 'Rayo Tractor 2s',
+    effectDesc: 'Mantiene a los rivales flotando 2s en el aire tras el impacto',
+    price: 3,
+    currency: 'diamonds',
+  },
+  disco: {
+    shot: 'disco',
+    effectTitle: 'Fiebre Disco 2.5s',
+    effectDesc: 'Deja bailando inmovilizados 2.5s a los rivales cercanos',
+    price: 25,
+    currency: 'coins',
+  },
+  portal: {
+    shot: 'portal',
+    effectTitle: 'Rebote Portal',
+    effectDesc: 'Si el arquero ataja, el balón sale por un 2do portal al área',
+    price: 4,
+    currency: 'diamonds',
+  },
+  cactus: {
+    shot: 'cactus',
+    effectTitle: 'Espinas 3s',
+    effectDesc: 'Clava espinas que dejan 3s lentos y saltando tras el impacto',
+    price: 20,
+    currency: 'coins',
+  },
+};
+
 export const AVATAR_SKIN_TONES = [
   { id: 's1', name: 'Claro', color: '#f5cba7' },
   { id: 's2', name: 'Trigueño', color: '#e0ac69' },
@@ -417,16 +583,17 @@ export const SHOP_CATALOG: ShopItem[] = [
     },
   },
 
-  // --- SÚPER TIROS EQUIPABLES (Precios claros estilo Valery: 10-20 monedas y VIP con diamantes!) ---
+  // --- SÚPER TIROS EQUIPABLES (Cubo de Rubik gratis por defecto + los 21 demás desbloqueables, ¡todos con Mejora Nv. 2!) ---
   {
     id: 'shot_default',
     category: 'supershot',
-    name: 'Tiro de tu Selección',
-    desc: 'Usa el súper tiro natural de tu país',
+    name: 'Tiro Cubo de Rubik',
+    desc: 'Tiro por defecto · Cubo 3×3 girando con saltos de 90°',
     price: 0,
     currency: 'coins',
     rarity: 'comun',
-    badge: '⚡',
+    badge: '🧩',
+    superShot: 'rubik',
   },
   {
     id: 'shot_shark',
@@ -499,24 +666,13 @@ export const SHOP_CATALOG: ShopItem[] = [
     id: 'shot_beer',
     category: 'supershot',
     name: 'Tiro Cerveza',
-    desc: 'Solo equipo masculino ♂ · Deja mareado 2s a los rivales',
+    desc: 'Solo equipo masculino ♂ · Disparo espumoso potente',
     price: 3,
     currency: 'diamonds',
     rarity: 'legendario',
     badge: '🍺',
     genderOnly: 'male',
     superShot: 'beer',
-  },
-  {
-    id: 'shot_rubik',
-    category: 'supershot',
-    name: 'Tiro Cubo de Rubik',
-    desc: 'Cubo 3×3 girando con saltos de 90°',
-    price: 15,
-    currency: 'coins',
-    rarity: 'epico',
-    badge: '🧩',
-    superShot: 'rubik',
   },
   {
     id: 'shot_rocket',

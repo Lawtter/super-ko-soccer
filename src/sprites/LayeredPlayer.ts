@@ -42,6 +42,8 @@ export interface RenderablePlayer {
   koMaxDuration: number;
   frozenTimer?: number;
   shockTimer?: number;
+  /** Stun de 3 segundos con piso de Cubo de Rubik 3x3 alrededor del jugador (Mejora Nv.2 del Tiro Rubik) */
+  rubikStunTimer?: number;
   keeperMarked?: boolean;
   hurricaneReady?: boolean;
   /** Nivel de carga de Batidora acumulada (0..3) para mostrar aura de poder alrededor del jugador */
@@ -129,6 +131,32 @@ export function drawLayeredPlayer(
     ctx.lineTo(len - 7, 4.5);
     ctx.closePath();
     ctx.fill();
+    ctx.restore();
+  }
+
+  // ¡PISO DE CUBO DE RUBIK 3x3 alrededor del jugador aturdido 3s (Mejora Nv.2 del Tiro Cubo de Rubik)!
+  if ((p.rubikStunTimer ?? 0) > 0) {
+    const rubikCols = [
+      '#ef4444', '#facc15', '#3b82f6',
+      '#22c55e', '#f8fafc', '#f97316',
+      '#3b82f6', '#ef4444', '#facc15',
+    ];
+    const pulse = 0.78 + Math.sin(p.animTime * 12) * 0.22;
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.globalAlpha = pulse;
+    ctx.scale(1, 0.48); // perspectiva isométrica sobre el césped
+    const tile = 6.2;
+    const half = tile * 1.5;
+    // Borde exterior neón del tablero Rubik
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(-half - 1.4, -half - 1.4, tile * 3 + 2.8, tile * 3 + 2.8);
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 3; c++) {
+        ctx.fillStyle = rubikCols[r * 3 + c];
+        ctx.fillRect(-half + c * tile + 0.5, -half + r * tile + 0.5, tile - 1, tile - 1);
+      }
+    }
     ctx.restore();
   }
 

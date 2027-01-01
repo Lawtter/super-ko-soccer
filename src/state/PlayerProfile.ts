@@ -2,6 +2,7 @@ import {
   AVATAR_HAIR_COLORS,
   AVATAR_SKIN_TONES,
   SHOP_CATALOG,
+  SUPER_SHOT_UPGRADES,
   type ShopCategory,
   type ShopItem,
 } from '../data/shopCatalog';
@@ -15,6 +16,8 @@ export interface PlayerProfileData {
   winStreak: number; // Cada 5 victorias seguidas -> +3 diamantes!
   ownedIds: string[];
   ownedHairColors: string[];
+  /** Súper Tiros mejorados a Nivel 2 (efecto especial adicional activado) */
+  upgradedSuperShots: SuperShotType[];
   equipped: Record<ShopCategory, string>;
   avatar: {
     gender: GenderDivision;
@@ -58,6 +61,7 @@ const DEFAULT_PROFILE: PlayerProfileData = {
     'shot_default',
   ],
   ownedHairColors: ['hc_black', 'hc_brown', 'hc_blonde'],
+  upgradedSuperShots: [],
   equipped: {
     skin: 'skin_8bit',
     hair: 'hair_default',
@@ -102,6 +106,9 @@ class PlayerProfileStore {
         ownedHairColors: Array.isArray(parsed.ownedHairColors)
           ? Array.from(new Set([...DEFAULT_PROFILE.ownedHairColors, ...parsed.ownedHairColors]))
           : [...DEFAULT_PROFILE.ownedHairColors],
+        upgradedSuperShots: Array.isArray(parsed.upgradedSuperShots)
+          ? Array.from(new Set(parsed.upgradedSuperShots))
+          : [],
         equipped: { ...DEFAULT_PROFILE.equipped, ...(parsed.equipped ?? {}) },
         avatar: { ...DEFAULT_PROFILE.avatar, ...(parsed.avatar ?? {}) },
         stats: { ...DEFAULT_PROFILE.stats, ...(parsed.stats ?? {}) },
@@ -279,7 +286,27 @@ class PlayerProfileStore {
 
   public getEquippedSuperShotOverride(): SuperShotType | null {
     const shotItem = this.getEquippedItem('supershot');
-    return shotItem?.superShot ?? null;
+    return shotItem?.superShot ?? 'rubik';
+  }
+
+  public isSuperShotUpgraded(shot: SuperShotType): boolean {
+    return this.data.upgradedSuperShots.includes(shot);
+  }
+
+  public buySuperShotUpgrade(shot: SuperShotType): 'bought' | 'already' | 'insufficient' {
+    if (this.isSuperShotUpgraded(shot)) return 'already';
+    const def = SUPER_SHOT_UPGRADES[shot];
+    if (!def) return 'already';
+    if (def.currency === 'diamonds') {
+      if (this.data.diamonds < def.price) return 'insufficient';
+      this.data.diamonds -= def.price;
+    } else {
+      if (this.data.coins < def.price) return 'insufficient';
+      this.data.coins -= def.price;
+    }
+    this.data.upgradedSuperShots.push(shot);
+    this.save();
+    return 'bought';
   }
 
   /**
