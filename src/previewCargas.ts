@@ -50,6 +50,7 @@ function buildGrid(containerId: string, skinStyle: SkinStyle): void {
 buildGrid('grid-common', '8bit');
 buildGrid('grid-epic', 'hd');
 buildGrid('grid-epic2', 'hd_ego');
+buildGrid('grid-epic3', 'hd_crimson');
 
 const btnMale = document.getElementById('btn-male')!;
 const btnFemale = document.getElementById('btn-female')!;

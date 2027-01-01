@@ -420,6 +420,7 @@ export class ShopModal {
     ctx.imageSmoothingEnabled =
       cosmetics.skinStyle === 'hd' ||
       cosmetics.skinStyle === 'hd_ego' ||
+      cosmetics.skinStyle === 'hd_crimson' ||
       cosmetics.skinStyle === 'hd_legend';
     drawLayeredPlayer(
       ctx,

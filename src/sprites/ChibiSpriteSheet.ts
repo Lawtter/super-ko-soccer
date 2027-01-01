@@ -431,7 +431,7 @@ export function drawChibiSprite(ctx: CanvasRenderingContext2D, p: RenderablePlay
     : null;
   if (!mainSheet) return false;
 
-  // ¡KI ESTILO DRAGON BALL Z exclusivo para TU capitán cuando equipa Skin Épico 1 (hd), Épico 2 (hd_ego) o Legendario (hd_legend)!
+  // ¡KI ESTILO DRAGON BALL Z exclusivo para TU capitán cuando equipa Skin Épico 1 (hd), Épico 2 (hd_ego), Épico 3 (hd_crimson) o Legendario (hd_legend)!
   const showDbzKi =
     p.isUserTeam &&
     p.isCaptain &&
@@ -439,12 +439,16 @@ export function drawChibiSprite(ctx: CanvasRenderingContext2D, p: RenderablePlay
     p.state !== 'thrown' &&
     (p.cosmetics.skinStyle === 'hd' ||
       p.cosmetics.skinStyle === 'hd_ego' ||
+      p.cosmetics.skinStyle === 'hd_crimson' ||
       p.cosmetics.skinStyle === 'hd_legend');
   const isEgoKi = p.cosmetics.skinStyle === 'hd_ego';
+  const isCrimsonKi = p.cosmetics.skinStyle === 'hd_crimson';
   const isLegendKi = p.cosmetics.skinStyle === 'hd_legend';
   if (showDbzKi) {
     if (isEgoKi) {
       drawUltraEgoKiBack(ctx);
+    } else if (isCrimsonKi) {
+      drawCrimsonFuryKiBack(ctx);
     } else {
       drawDbzKiBack(ctx, isLegendKi);
     }
@@ -632,6 +636,44 @@ export function drawChibiSprite(ctx: CanvasRenderingContext2D, p: RenderablePlay
     ctx.rotate(rot);
     ctx.translate(0, drawH * 0.45);
   }
+
+  // ¡Aura pegada EXACTAMENTE a la silueta real del personaje (cabeza, brazos, piernas) para Épico 2 (Morado) y Épico 3 (Rojo y Negro)!
+  if (showDbzKi && (isEgoKi || isCrimsonKi)) {
+    const now = performance.now() / 1000;
+    const flick = Math.sin(now * 18) * 0.5;
+    ctx.save();
+    // Capa exterior de llama siguiendo el contorno del sprite
+    ctx.shadowColor = isEgoKi ? '#d946ef' : '#dc2626';
+    ctx.shadowBlur = 9 + flick * 2;
+    ctx.globalAlpha = 0.92;
+    ctx.drawImage(
+      activeSheet,
+      col * cellW,
+      row * cellH,
+      cellW,
+      cellH,
+      -drawW / 2 - 0.8,
+      -drawH + 1.2 + flick * 0.4,
+      drawW + 1.6,
+      drawH + 1.2
+    );
+    // Capa interior incandescente pegada al cuerpo (fucsia-blanco en Épico 2 / rojo-amarillo en Épico 3)
+    ctx.shadowColor = isEgoKi ? '#f5d0fe' : '#fb7185';
+    ctx.shadowBlur = 4.5;
+    ctx.drawImage(
+      activeSheet,
+      col * cellW,
+      row * cellH,
+      cellW,
+      cellH,
+      -drawW / 2,
+      -drawH + 2,
+      drawW,
+      drawH
+    );
+    ctx.restore();
+  }
+
   ctx.drawImage(
     activeSheet,
     col * cellW,
@@ -672,10 +714,12 @@ export function drawChibiSprite(ctx: CanvasRenderingContext2D, p: RenderablePlay
 
   ctx.restore();
 
-  // ¡EFECTOS DE KI AL FRENTE: Rayos SSJ2 (Épico 1 / Legendario) o Llamas Oscuras Ultra Ego (Épico 2)!
+  // ¡EFECTOS DE KI AL FRENTE: Rayos SSJ2 (Épico 1 / Legendario), Tribales Morados (Épico 2) o Furia Roja-Negra (Épico 3)!
   if (showDbzKi) {
     if (isEgoKi) {
       drawUltraEgoKiFront(ctx);
+    } else if (isCrimsonKi) {
+      drawCrimsonFuryKiFront(ctx);
     } else {
       drawDbzKiLightningFront(ctx, isLegendKi);
     }
@@ -684,122 +728,120 @@ export function drawChibiSprite(ctx: CanvasRenderingContext2D, p: RenderablePlay
   return true;
 }
 
-/** Aura Épico 2 (Ultra Ego Morado): resplandor magenta-violeta constante + llamas oscuras flotantes */
+/** Dibuja una llama tribal curva con puntas afiladas (estilo Ultra Ego, NO palos rectos!) */
+function drawTribalFlame(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  scale: number,
+  angle: number,
+  flipX: number,
+  alpha: number,
+  fillCol: string,
+  glowCol: string
+): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.scale(scale * flipX, scale);
+  ctx.globalAlpha = alpha;
+  ctx.shadowColor = glowCol;
+  ctx.shadowBlur = 5.5;
+  ctx.fillStyle = fillCol;
+
+  // Forma tribal orgánica con curva en C, púa lateral y cola enroscada afilada
+  ctx.beginPath();
+  ctx.moveTo(-1.2, 4.2);
+  ctx.bezierCurveTo(-4.8, 2.2, -5.2, -2.5, -1.6, -5.4);
+  ctx.quadraticCurveTo(-0.2, -6.5, 2.2, -7.2); // punta superior afilada
+  ctx.bezierCurveTo(0.4, -4.4, 0.8, -2.2, 3.2, -1.8); // púa tribal secundaria
+  ctx.bezierCurveTo(1.2, -0.4, 0.6, 1.5, 2.4, 3.2); // gancho inferior
+  ctx.bezierCurveTo(0.2, 2.6, -0.4, 3.5, -1.2, 4.2);
+  ctx.closePath();
+  ctx.fill();
+
+  // Contorno fino neón alrededor del tribal
+  ctx.strokeStyle = glowCol;
+  ctx.lineWidth = 0.7;
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** Aura Épico 2 (Ultra Ego Morado): llamas tribales morado-oscuras + silueta ajustada al personaje */
 function drawUltraEgoKiBack(ctx: CanvasRenderingContext2D): void {
   const now = performance.now() / 1000;
-  const pulse = 1 + Math.sin(now * 8.5) * 0.05;
   ctx.save();
 
-  // 1. Resplandor constante magenta-morado intenso envolviendo todo el cuerpo
-  ctx.save();
-  ctx.translate(0, -16);
-  ctx.scale(1.06, 1.42);
-  const bodyAura = ctx.createRadialGradient(0, 0, 2.5, 0, 0, 18.5 * pulse);
-  bodyAura.addColorStop(0, 'rgba(253, 244, 255, 0.82)');
-  bodyAura.addColorStop(0.38, 'rgba(232, 121, 249, 0.62)');
-  bodyAura.addColorStop(0.72, 'rgba(147, 51, 234, 0.36)');
-  bodyAura.addColorStop(1, 'rgba(88, 28, 135, 0)');
-  ctx.fillStyle = bodyAura;
-  ctx.beginPath();
-  ctx.arc(0, 0, 18.5 * pulse, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-
-  // 2. Silueta continua de llama magenta-fucsia suave (sin borde duro)
-  const flicker = Math.sin(now * 15) * 1.1;
-  const w = 14.5 * pulse;
-  const topY = -38 - flicker;
-  ctx.beginPath();
-  ctx.moveTo(0, 3);
-  ctx.bezierCurveTo(-w * 1.28, 0, -w * 1.18, -19, -w * 0.6, -31);
-  ctx.quadraticCurveTo(-w * 0.25, topY + 2, 0, topY - 2);
-  ctx.quadraticCurveTo(w * 0.25, topY + 2, w * 0.6, -31);
-  ctx.bezierCurveTo(w * 1.18, -19, w * 1.28, 0, 0, 3);
-  ctx.closePath();
-
-  const flameGrad = ctx.createLinearGradient(0, 3, 0, topY);
-  flameGrad.addColorStop(0, 'rgba(244, 114, 182, 0.58)');
-  flameGrad.addColorStop(0.45, 'rgba(217, 70, 239, 0.42)');
-  flameGrad.addColorStop(1, 'rgba(126, 34, 206, 0.16)');
-  ctx.fillStyle = flameGrad;
-  ctx.fill();
-
-  // 3. Llamas oscuras (morado-negro con halo magenta neón) subiendo y ondulando desde los costados!
-  const wispCount = 6;
-  for (let i = 0; i < wispCount; i++) {
-    const phase = (now * 1.35 + i / wispCount) % 1;
+  // 1. Llamaradas fucsia-magenta orgánicas brotando detrás de hombros y piernas (sin círculo redondo!)
+  for (let i = 0; i < 6; i++) {
+    const phase = (now * 1.9 + i / 6) % 1;
     const side = i % 2 === 0 ? -1 : 1;
-    const alpha = Math.sin(phase * Math.PI);
-    const sway = Math.sin(now * 9 + i * 2.1) * 2.6;
-    const baseX = side * (9.5 + (i % 3) * 3.2) + sway;
-    const baseY = -2 - phase * 33;
-    const tipX = baseX + side * (4.5 + phase * 4.5) + Math.cos(now * 11 + i) * 2.2;
-    const tipY = baseY - (7.5 + (1 - phase) * 3.5);
-    const thickness = (2.8 - phase * 1.2) * (0.85 + Math.sin(now * 14 + i) * 0.15);
-
-    ctx.save();
-    ctx.globalAlpha = Math.min(1, alpha * 1.15);
-    // Halo magenta brillante detrás de la llama oscura
-    ctx.strokeStyle = 'rgba(232, 121, 249, 0.85)';
-    ctx.lineWidth = thickness * 2.1;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(baseX, baseY);
-    ctx.quadraticCurveTo(baseX + side * 4 - sway * 0.5, (baseY + tipY) * 0.5, tipX, tipY);
-    ctx.stroke();
-
-    // Núcleo de llama morado súper oscuro (estilo Ultra Ego!)
-    ctx.strokeStyle = '#1e0538';
-    ctx.lineWidth = thickness * 1.15;
-    ctx.stroke();
-    ctx.restore();
+    const alpha = Math.sin(phase * Math.PI) * 0.75;
+    const lx = side * (6 + (i % 3) * 2.6) + Math.sin(now * 10 + i * 2) * 1.5;
+    const ly = -3 - phase * 27;
+    drawTribalFlame(
+      ctx,
+      lx,
+      ly,
+      0.85 + (1 - phase) * 0.45,
+      side * (0.25 + phase * 0.35),
+      side,
+      alpha,
+      'rgba(232, 121, 249, 0.82)',
+      '#f0abfc'
+    );
   }
 
-  // 4. Base luminosa magenta-morada constante en los pies
-  const footGrad = ctx.createRadialGradient(0, -1, 2, 0, -2, 17);
-  footGrad.addColorStop(0, 'rgba(250, 232, 255, 0.78)');
-  footGrad.addColorStop(0.55, 'rgba(217, 70, 239, 0.44)');
-  footGrad.addColorStop(1, 'rgba(126, 34, 206, 0)');
-  ctx.fillStyle = footGrad;
-  ctx.beginPath();
-  ctx.ellipse(0, -1, 17, 6.8, 0, 0, Math.PI * 2);
-  ctx.fill();
+  // 2. Tribales oscuros (morado-negro con halo fucsia brillante) ondulando por detrás del contorno
+  for (let i = 0; i < 5; i++) {
+    const phase = (now * 1.25 + i * 0.2) % 1;
+    const side = i % 2 === 0 ? -1 : 1;
+    const alpha = Math.sin(phase * Math.PI);
+    const tx = side * (9.5 + (i % 2) * 3.5) + Math.sin(now * 8 + i * 2.3) * 2.0;
+    const ty = -6 - phase * 31;
+    const rot = side * (0.35 + Math.sin(now * 6 + i) * 0.25);
+    drawTribalFlame(
+      ctx,
+      tx,
+      ty,
+      0.72 + (1 - phase) * 0.5,
+      rot,
+      side,
+      Math.min(1, alpha * 1.15),
+      '#1a0430',
+      '#e879f9'
+    );
+  }
 
   ctx.restore();
 }
 
-/** Efectos frontales de Épico 2 (Ultra Ego Morado): lengüetas oscuras flotantes + chispas/anillos magenta */
+/** Efectos frontales de Épico 2 (Ultra Ego Morado): tribales oscuros flotantes + anillito y chispas magenta */
 function drawUltraEgoKiFront(ctx: CanvasRenderingContext2D): void {
   const now = performance.now() / 1000;
   ctx.save();
 
-  // 1. 3 lengüetas de llama oscura con borde fucsia neón cruzando suavemente por delante de los bordes
+  // 1. 3 llamas tribales oscuras con brillo fucsia flotando cerca de los bordes del cuerpo
   for (let i = 0; i < 3; i++) {
-    const phase = (now * 1.6 + i * 0.33) % 1;
+    const phase = (now * 1.45 + i * 0.33) % 1;
     const side = i === 1 ? 1 : -1;
-    const alpha = Math.sin(phase * Math.PI) * 0.88;
-    const bx = side * (7.5 + i * 2.4) + Math.sin(now * 10 + i * 2) * 1.8;
-    const by = -4 - phase * 26;
-    const tx = bx + side * 3.8 + Math.cos(now * 12 + i) * 1.8;
-    const ty = by - 6.5;
-
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.strokeStyle = 'rgba(240, 171, 252, 0.85)';
-    ctx.lineWidth = 3.2 * (1 - phase * 0.35);
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(bx, by);
-    ctx.quadraticCurveTo(bx - side * 2.5, (by + ty) * 0.5, tx, ty);
-    ctx.stroke();
-
-    ctx.strokeStyle = '#1a0430';
-    ctx.lineWidth = 1.6 * (1 - phase * 0.35);
-    ctx.stroke();
-    ctx.restore();
+    const alpha = Math.sin(phase * Math.PI) * 0.92;
+    const bx = side * (8.5 + i * 2.1) + Math.sin(now * 9 + i * 2.2) * 1.8;
+    const by = -5 - phase * 26;
+    drawTribalFlame(
+      ctx,
+      bx,
+      by,
+      0.62 + (1 - phase) * 0.35,
+      side * (0.2 + phase * 0.4),
+      side,
+      alpha,
+      '#160329',
+      '#f0abfc'
+    );
   }
 
-  // 2. Anillito de energía fucsia-blanco brillante flotando a un costado (detalle exacto de la referencia!)
+  // 2. Anillito de energía fucsia-blanco brillante flotando a un costado
   const ringPhase = (now * 1.4) % 1;
   const ringAlpha = Math.sin(ringPhase * Math.PI) * 0.9;
   const ringX = 12.5 + Math.sin(now * 4) * 1.5;
@@ -826,6 +868,132 @@ function drawUltraEgoKiFront(ctx: CanvasRenderingContext2D): void {
     ctx.fillStyle = s % 2 === 0 ? `rgba(255, 255, 255, ${a})` : `rgba(240, 171, 252, ${a})`;
     ctx.beginPath();
     ctx.arc(sx, sy, 0.8 + (1 - p) * 0.65, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.restore();
+}
+
+/** Aura Épico 3 (Furia Roja y Negra): llamas dentadas negras exteriores + núcleo rojo incandescente */
+function drawCrimsonFuryKiBack(ctx: CanvasRenderingContext2D): void {
+  const now = performance.now() / 1000;
+  ctx.save();
+
+  // 1. Corona exterior de llamas negras dentadas y feroces rodeando al personaje
+  ctx.save();
+  ctx.fillStyle = 'rgba(8, 2, 6, 0.88)';
+  ctx.shadowColor = '#991b1b';
+  ctx.shadowBlur = 6;
+  ctx.beginPath();
+  const spikes = 18;
+  for (let i = 0; i <= spikes; i++) {
+    const t = i / spikes;
+    const ang = -Math.PI * 0.5 + t * Math.PI * 2;
+    const jag =
+      (i % 2 === 0 ? 1.24 : 0.92) +
+      Math.sin(now * 22 + i * 2.7) * 0.12 +
+      Math.cos(now * 15 - i * 1.9) * 0.08;
+    const rx = 14.5 * jag;
+    const ry = 20.5 * jag;
+    const px = Math.cos(ang) * rx;
+    const py = -17 + Math.sin(ang) * ry;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  // 2. Capa media de llamas rojo sangre intenso subiendo con furia
+  ctx.save();
+  const midGrad = ctx.createLinearGradient(0, 3, 0, -39);
+  midGrad.addColorStop(0, 'rgba(153, 27, 27, 0.92)');
+  midGrad.addColorStop(0.45, 'rgba(220, 38, 38, 0.85)');
+  midGrad.addColorStop(0.85, 'rgba(239, 68, 68, 0.58)');
+  midGrad.addColorStop(1, 'rgba(127, 29, 29, 0)');
+  ctx.fillStyle = midGrad;
+  ctx.beginPath();
+  for (let i = 0; i <= spikes; i++) {
+    const t = i / spikes;
+    const ang = -Math.PI * 0.5 + t * Math.PI * 2;
+    const jag = (i % 2 === 0 ? 1.08 : 0.84) + Math.sin(now * 26 + i * 3.1) * 0.1;
+    const px = Math.cos(ang) * 11.8 * jag;
+    const py = -17 + Math.sin(ang) * 17.8 * jag;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  // 3. Núcleo vertical incandescente rojo-rosado-amarillo (exacto al centro ardiente de tu imagen!)
+  const coreGrad = ctx.createLinearGradient(0, 1, 0, -36);
+  coreGrad.addColorStop(0, 'rgba(254, 240, 138, 0.78)');
+  coreGrad.addColorStop(0.4, 'rgba(253, 164, 175, 0.72)');
+  coreGrad.addColorStop(0.78, 'rgba(239, 68, 68, 0.52)');
+  coreGrad.addColorStop(1, 'rgba(220, 38, 38, 0)');
+  ctx.fillStyle = coreGrad;
+  ctx.beginPath();
+  ctx.ellipse(0, -17, 6.2 + Math.sin(now * 20) * 0.7, 17.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 4. Ráfagas verticales de fuego incandescente subiendo dentro del núcleo
+  for (let s = 0; s < 4; s++) {
+    const p = (now * 2.8 + s * 0.25) % 1;
+    const sx = (s - 1.5) * 3.2 + Math.sin(now * 14 + s) * 0.8;
+    const sy = 1 - p * 33;
+    const a = Math.sin(p * Math.PI) * 0.75;
+    ctx.strokeStyle = s % 2 === 0 ? `rgba(254, 240, 138, ${a})` : `rgba(252, 165, 165, ${a})`;
+    ctx.lineWidth = 1.4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(sx, sy - 6.5);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+/** Efectos frontales de Épico 3 (Furia Roja y Negra): pavesas negras-rojas y chispas ardientes */
+function drawCrimsonFuryKiFront(ctx: CanvasRenderingContext2D): void {
+  const now = performance.now() / 1000;
+  ctx.save();
+
+  // 1. 4 llamas tribales negras con borde rojo sangre subiendo por los costados
+  for (let i = 0; i < 4; i++) {
+    const phase = (now * 1.85 + i * 0.25) % 1;
+    const side = i % 2 === 0 ? -1 : 1;
+    const alpha = Math.sin(phase * Math.PI) * 0.9;
+    const fx = side * (9.5 + (i % 2) * 3) + Math.sin(now * 14 + i * 2) * 1.8;
+    const fy = -3 - phase * 30;
+    drawTribalFlame(
+      ctx,
+      fx,
+      fy,
+      0.55 + (1 - phase) * 0.35,
+      side * (0.15 + phase * 0.3),
+      side,
+      alpha,
+      '#090206',
+      '#ef4444'
+    );
+  }
+
+  // 2. Brasas ardientes rojas y doradas subiendo rápido
+  for (let s = 0; s < 6; s++) {
+    const p = (now * 2.5 + s * 0.17) % 1;
+    const sx = Math.sin(s * 2.3 + now * 2.4) * (11 + (s % 2) * 3.5);
+    const sy = -2 - p * 35;
+    const a = Math.sin(p * Math.PI) * 0.95;
+    ctx.fillStyle =
+      s % 3 === 0
+        ? `rgba(254, 240, 138, ${a})`
+        : s % 3 === 1
+          ? `rgba(239, 68, 68, ${a})`
+          : `rgba(15, 4, 8, ${a})`;
+    ctx.beginPath();
+    ctx.arc(sx, sy, 0.85 + (1 - p) * 0.75, 0, Math.PI * 2);
     ctx.fill();
   }
 

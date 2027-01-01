@@ -118,6 +118,7 @@ export function drawLayeredPlayer(
   const isHdSkin =
     p.cosmetics.skinStyle === 'hd' ||
     p.cosmetics.skinStyle === 'hd_ego' ||
+    p.cosmetics.skinStyle === 'hd_crimson' ||
     p.cosmetics.skinStyle === 'hd_legend';
   if (isHdSkin && drawChibiSprite(ctx, p)) {
     // ¡Dibujado con Sprite Sheet ilustrado Chibi-Anime 2D HD real!

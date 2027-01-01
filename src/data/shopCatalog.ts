@@ -83,6 +83,17 @@ export const SHOP_CATALOG: ShopItem[] = [
     skinStyle: 'hd_ego',
   },
   {
+    id: 'skin_hd_crimson',
+    category: 'skin',
+    name: 'Avatar 2D HD Épico 3 (Rojo y Negro)',
+    desc: '2D HD + Aura furia roja incandescente con llamas negras',
+    price: 45,
+    currency: 'coins',
+    rarity: 'epico',
+    badge: '🔥',
+    skinStyle: 'hd_crimson',
+  },
+  {
     id: 'skin_hd_legend',
     category: 'skin',
     name: 'Avatar 2D HD Legendario',
