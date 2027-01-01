@@ -1551,7 +1551,7 @@ function hdRect(
   ctx.stroke();
 }
 
-/** Cargas de Batidora (+1, +2, +3 MAX) mostradas SOLO en el piso bajo los pies (el Ki y rayos en el cuerpo son exclusivos del Skin Épico/Legendario!) */
+/** Cargas de Batidora (+1, +2, +3 MAX) en el piso: anillo + 1, 2 o 3 BOLAS ELECTRIFICADAS de distinto color (Amarillo, Azul Claro y Morado Oscuro)! */
 function drawPlayerOverdriveBack(
   ctx: CanvasRenderingContext2D,
   sx: number,
@@ -1560,26 +1560,27 @@ function drawPlayerOverdriveBack(
   level: number
 ): void {
   const now = performance.now() / 1000;
+  const tick = Math.floor(now * 20);
   const pulse = 0.8 + Math.sin(now * (level >= 3 ? 14 : 9)) * 0.2;
 
   ctx.save();
 
-  // 1. Área luminosa en el césped bajo los pies que cambia de color e intensidad por nivel (+1 Dorado, +2 Cian, +3 Carmesí-Dorado)
-  const ringRx = 12 + level * 2.4;
-  const ringRy = 4.8 + level * 1.0;
+  // 1. Área luminosa en el césped bajo los pies (1=Amarillo, 2=Azul Claro, 3=Morado Oscuro)
+  const ringRx = 12.5 + level * 2.2;
+  const ringRy = 5.0 + level * 0.9;
   const groundGrad = ctx.createRadialGradient(sx, sy, 2, sx, sy, ringRx + 4);
   if (level >= 3) {
-    groundGrad.addColorStop(0, 'rgba(244, 63, 94, 0.56)');
-    groundGrad.addColorStop(0.55, 'rgba(253, 224, 71, 0.36)');
-    groundGrad.addColorStop(1, 'rgba(244, 63, 94, 0)');
+    groundGrad.addColorStop(0, 'rgba(107, 33, 168, 0.62)');
+    groundGrad.addColorStop(0.55, 'rgba(168, 85, 247, 0.34)');
+    groundGrad.addColorStop(1, 'rgba(88, 28, 135, 0)');
   } else if (level === 2) {
     groundGrad.addColorStop(0, 'rgba(56, 189, 248, 0.52)');
-    groundGrad.addColorStop(0.6, 'rgba(14, 165, 233, 0.24)');
+    groundGrad.addColorStop(0.6, 'rgba(125, 211, 252, 0.24)');
     groundGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
   } else {
-    groundGrad.addColorStop(0, 'rgba(250, 204, 21, 0.46)');
-    groundGrad.addColorStop(0.6, 'rgba(249, 115, 22, 0.2)');
-    groundGrad.addColorStop(1, 'rgba(249, 115, 22, 0)');
+    groundGrad.addColorStop(0, 'rgba(253, 224, 71, 0.48)');
+    groundGrad.addColorStop(0.6, 'rgba(250, 204, 21, 0.2)');
+    groundGrad.addColorStop(1, 'rgba(250, 204, 21, 0)');
   }
   ctx.fillStyle = groundGrad;
   ctx.beginPath();
@@ -1589,39 +1590,83 @@ function drawPlayerOverdriveBack(
   // Borde animado del anillo del suelo
   ctx.strokeStyle =
     level >= 3
-      ? `rgba(244, 63, 94, ${pulse})`
+      ? `rgba(147, 51, 234, ${pulse})`
       : level === 2
         ? `rgba(56, 189, 248, ${pulse})`
         : `rgba(253, 224, 71, ${pulse})`;
-  ctx.lineWidth = level >= 3 ? 2.2 : 1.7;
+  ctx.lineWidth = level >= 3 ? 2.1 : 1.7;
   ctx.beginPath();
   ctx.ellipse(sx, sy, ringRx, ringRy, 0, 0, Math.PI * 2);
   ctx.stroke();
 
   if (level >= 2) {
-    ctx.strokeStyle = level >= 3 ? 'rgba(253, 224, 71, 0.92)' : 'rgba(251, 146, 60, 0.85)';
-    ctx.lineWidth = 1.25;
+    ctx.strokeStyle = level >= 3 ? 'rgba(192, 132, 252, 0.9)' : 'rgba(253, 224, 71, 0.85)';
+    ctx.lineWidth = 1.2;
     ctx.setLineDash([5, 4]);
     ctx.lineDashOffset = -now * 28;
     ctx.beginPath();
-    ctx.ellipse(sx, sy, ringRx + 2.6, ringRy + 1.1, 0, 0, Math.PI * 2);
+    ctx.ellipse(sx, sy, ringRx + 2.5, ringRy + 1.1, 0, 0, Math.PI * 2);
     ctx.stroke();
     ctx.setLineDash([]);
   }
 
-  // 2. Orbes de carga (1, 2 o 3 bolitas luminosas) orbitando a ras del piso alrededor de los pies!
+  // 2. BOLAS ELECTRIFICADAS orbitando a ras del piso — cada una de diferente color:
+  //    Carga 1: Amarillo (#facc15) | Carga 2: Azul Claro (#38bdf8) | Carga 3 MAX: Morado Oscuro (#581c87)
+  const orbPalette = [
+    { core: '#fef9c3', mid: '#facc15', glow: 'rgba(250, 204, 21, 0.72)', spark: '#fde047', rim: '#ca8a04' },
+    { core: '#e0f2fe', mid: '#38bdf8', glow: 'rgba(56, 189, 248, 0.76)', spark: '#7dd3fc', rim: '#0284c7' },
+    { core: '#e9d5ff', mid: '#581c87', glow: 'rgba(107, 33, 168, 0.85)', spark: '#c084fc', rim: '#3b0764' },
+  ];
+
   const orbCount = Math.min(3, level);
   for (let i = 0; i < orbCount; i++) {
-    const a = now * (3.2 + level * 0.6) + (i * Math.PI * 2) / orbCount;
-    const ox = sx + Math.cos(a) * (ringRx + 1.5);
-    const oy = sy + Math.sin(a) * (ringRy + 0.8);
-    ctx.fillStyle = level >= 3 ? '#fde047' : level === 2 ? '#7dd3fc' : '#fde047';
-    ctx.strokeStyle = level >= 3 ? '#f43f5e' : '#090d16';
-    ctx.lineWidth = 0.9;
+    const pal = orbPalette[i];
+    const a = now * (3.1 + level * 0.55) + (i * Math.PI * 2) / orbCount;
+    const ox = sx + Math.cos(a) * (ringRx + 1.8);
+    const oy = sy + Math.sin(a) * (ringRy + 1.0);
+    const orbR = 3.1;
+
+    // Halo eléctrico alrededor de la esfera
+    const oGlow = ctx.createRadialGradient(ox, oy, 0.5, ox, oy, orbR * 2.2);
+    oGlow.addColorStop(0, pal.glow);
+    oGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = oGlow;
     ctx.beginPath();
-    ctx.arc(ox, oy, 2.2, 0, Math.PI * 2);
+    ctx.arc(ox, oy, orbR * 2.2, 0, Math.PI * 2);
     ctx.fill();
-    ctx.stroke();
+
+    // Esfera de energía con degradado 3D
+    const sph = ctx.createRadialGradient(ox - 0.8, oy - 0.8, 0.4, ox, oy, orbR);
+    sph.addColorStop(0, pal.core);
+    sph.addColorStop(0.55, pal.mid);
+    sph.addColorStop(1, pal.rim);
+    ctx.fillStyle = sph;
+    ctx.beginPath();
+    ctx.arc(ox, oy, orbR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Chispitas eléctricas crepitando alrededor de cada bola!
+    for (let s = 0; s < 3; s++) {
+      const sa = (tick * 1.9 + i * 2.3 + s * 2.1) % (Math.PI * 2);
+      const x1 = ox + Math.cos(sa) * (orbR - 0.3);
+      const y1 = oy + Math.sin(sa) * (orbR - 0.3);
+      const xm = ox + Math.cos(sa + 0.35) * (orbR + 2.1);
+      const ym = oy + Math.sin(sa + 0.35) * (orbR + 2.1);
+      const x2 = ox + Math.cos(sa - 0.15) * (orbR + 3.4);
+      const y2 = oy + Math.sin(sa - 0.15) * (orbR + 3.4);
+
+      ctx.strokeStyle = pal.spark;
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(xm, ym);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 0.6;
+      ctx.stroke();
+    }
   }
 
   ctx.restore();
