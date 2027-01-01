@@ -224,7 +224,9 @@ export function drawHud(ctx: CanvasRenderingContext2D, engine: GameEngine): void
   ctx.lineTo(mapX + mapW / 2, mapY + mapH - 1);
   ctx.stroke();
 
+  // Primero dibujar jugadores normales y luego los CAPITANES encima con un ícono rombo/estrella distinto!
   for (const p of engine.players) {
+    if (p.isCaptain) continue;
     const mx =
       mapX +
       2 +
@@ -237,6 +239,42 @@ export function drawHud(ctx: CanvasRenderingContext2D, engine: GameEngine): void
         (mapH - 4);
     ctx.fillStyle = p.koTimer > 0 ? '#090d16' : p.teamIndex === 0 ? '#fde047' : '#fb7185';
     ctx.fillRect(Math.round(mx) - 1, Math.round(my) - 1, 2.2, 2.2);
+  }
+
+  // Capitanes de cada equipo: ícono rombo brillante (◆) más grande con borde oscuro para distinguirlos al instante!
+  for (const p of engine.players) {
+    if (!p.isCaptain) continue;
+    const mx =
+      mapX +
+      2 +
+      ((p.x - GAME_CONFIG.FIELD_LEFT) / (GAME_CONFIG.FIELD_RIGHT - GAME_CONFIG.FIELD_LEFT)) *
+        (mapW - 4);
+    const my =
+      mapY +
+      2 +
+      ((p.y - GAME_CONFIG.FIELD_TOP) / (GAME_CONFIG.FIELD_BOTTOM - GAME_CONFIG.FIELD_TOP)) *
+        (mapH - 4);
+    const r = 3.1;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(mx, my - r);
+    ctx.lineTo(mx + r, my);
+    ctx.lineTo(mx, my + r);
+    ctx.lineTo(mx - r, my);
+    ctx.closePath();
+    ctx.fillStyle =
+      p.koTimer > 0
+        ? '#090d16'
+        : p.teamIndex === 0
+          ? '#fef08a'
+          : engine.p2Controlled
+            ? '#38bdf8'
+            : '#f43f5e';
+    ctx.fill();
+    ctx.strokeStyle = p.koTimer > 0 ? '#ef4444' : '#090d16';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.restore();
   }
 
   const bx =
