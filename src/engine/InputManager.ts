@@ -11,6 +11,10 @@ export interface InputSnapshot {
   bAimY?: number;
   bAimActive?: boolean;
   bSwipeUpJustPressed?: boolean;
+  cReleased?: boolean;
+  cAimX?: number;
+  cAimY?: number;
+  cAimActive?: boolean;
   abJustPressed: boolean;
   jumpJustPressed: boolean;
   cTapJustPressed?: boolean;
@@ -34,6 +38,9 @@ export class InputManager {
   private touchBAimX = 0;
   private touchBAimY = 0;
   private touchBAimActive = false;
+  private touchCAimX = 0;
+  private touchCAimY = 0;
+  private touchCAimActive = false;
 
   private prevA = false;
   private prevB = false;
@@ -251,6 +258,25 @@ export class InputManager {
           return;
         }
 
+        // Botón C (PASE): arrastrar el dedo permite apuntar la dirección exacta del pase (y al soltar dispara el pase hacia allá)!
+        if (origin.startAction === 'jump') {
+          const vx = e.clientX - origin.startX;
+          const vy = e.clientY - origin.startY;
+          const dist = Math.hypot(vx, vy);
+          if (dist >= 10) {
+            this.touchCAimX = vx / dist;
+            this.touchCAimY = vy / dist;
+            this.touchCAimActive = true;
+            // Cancelar el toque simple/sostenido automático de C para que el pase salga exacto al soltar!
+            this.pendingC = 0;
+            this.pendingCTapMs = 0;
+            this.cHoldFired = true;
+          } else {
+            this.touchCAimActive = false;
+          }
+          return;
+        }
+
         // Botón A (BARRIDA): arrastrar la yema HACIA ARRIBA -> ¡SALTA AL INSTANTE (con o sin balón)!
         if (origin.startAction !== 'a') return;
 
@@ -301,6 +327,11 @@ export class InputManager {
           this.touchBAimActive = false;
           this.touchBAimX = 0;
           this.touchBAimY = 0;
+        }
+        if (origin?.startAction === 'jump') {
+          this.touchCAimActive = false;
+          this.touchCAimX = 0;
+          this.touchCAimY = 0;
         }
         if (origin?.dragging) {
           // Al soltar tras arrastrar, asegurar que no dispare pase bajo ni acción residual
@@ -526,6 +557,10 @@ export class InputManager {
       bAimY: this.touchBAimY,
       bAimActive: this.touchBAimActive,
       bSwipeUpJustPressed,
+      cReleased: rawCRelease,
+      cAimX: this.touchCAimX,
+      cAimY: this.touchCAimY,
+      cAimActive: this.touchCAimActive,
       abJustPressed,
       jumpJustPressed: cTapJustPressed || cHighJustPressed,
       cTapJustPressed,

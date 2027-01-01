@@ -965,6 +965,7 @@ function render(): void {
       const showAura = teamBonus > 0 && (p.isCaptain || p.hasBall) && !p.isKeeper;
       const isP2Cap = activeEngine.p2Controlled && p.teamIndex === 1 && p.isCaptain;
       const aimState = p.isCaptain && p.hasBall ? activeEngine.shotAimState[p.teamIndex] : null;
+      const passAimState = p.isCaptain && p.hasBall ? activeEngine.passAimState[p.teamIndex] : null;
       const aimArrow =
         aimState && aimState.active
           ? {
@@ -972,8 +973,17 @@ function render(): void {
               dy: aimState.dy,
               superReady: activeEngine.superCharge[p.teamIndex] >= 100,
               chargePulse: aimState.chargeTime,
+              mode: 'shot' as const,
             }
-          : undefined;
+          : passAimState && passAimState.active
+            ? {
+                dx: passAimState.dx,
+                dy: passAimState.dy,
+                superReady: passAimState.holdTime >= 0.3,
+                chargePulse: passAimState.holdTime,
+                mode: 'pass' as const,
+              }
+            : undefined;
       return {
         y: p.y,
         draw: () =>

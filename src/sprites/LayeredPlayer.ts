@@ -48,8 +48,8 @@ export interface RenderablePlayer {
   overdriveLevel?: number;
   /** Temporizador > 0 cuando el jugador está hablando / pidiendo el pase con C sostenido */
   callPassTimer?: number;
-  /** Flecha de apuntado manual + carga de Súper Tiro mientras se sostiene B con balón */
-  aimArrow?: { dx: number; dy: number; superReady: boolean; chargePulse: number };
+  /** Flecha de apuntado manual para TIRO (B) o PASE (C) */
+  aimArrow?: { dx: number; dy: number; superReady: boolean; chargePulse: number; mode?: 'shot' | 'pass' };
   cosmetics: PlayerCosmetics;
 }
 
@@ -83,13 +83,27 @@ export function drawLayeredPlayer(
     ctx.restore();
   }
 
-  // Flecha direccional luminosa de PATEO MANUAL + energía de carga de Súper Tiro al sostener B!
+  // Flecha direccional luminosa de PATEO MANUAL (B) o PASE MANUAL (C)!
   if (p.aimArrow && p.state !== 'ko') {
-    const { dx, dy, superReady, chargePulse } = p.aimArrow;
+    const { dx, dy, superReady, chargePulse, mode } = p.aimArrow;
+    const isPass = mode === 'pass';
     const ang = Math.atan2(dy, dx);
     const len = superReady ? 34 : 26 + Math.min(8, chargePulse * 4);
-    const colMain = superReady ? '#facc15' : '#38bdf8';
-    const colGlow = superReady ? 'rgba(250, 204, 21, 0.85)' : 'rgba(56, 189, 248, 0.78)';
+    const colMain = isPass
+      ? superReady
+        ? '#38bdf8'
+        : '#4ade80'
+      : superReady
+        ? '#facc15'
+        : '#38bdf8';
+    const colGlow = isPass
+      ? superReady
+        ? 'rgba(56, 189, 248, 0.85)'
+        : 'rgba(74, 222, 128, 0.82)'
+      : superReady
+        ? 'rgba(250, 204, 21, 0.85)'
+        : 'rgba(56, 189, 248, 0.78)';
+    const tipCol = isPass ? (superReady ? '#e0f2fe' : '#dcfce7') : superReady ? '#fef08a' : '#e0f2fe';
     ctx.save();
     ctx.translate(sx, sy);
     ctx.rotate(ang);
@@ -107,7 +121,7 @@ export function drawLayeredPlayer(
     ctx.lineTo(len - 5, 0);
     ctx.stroke();
     // Punta de flecha nítida
-    ctx.fillStyle = superReady ? '#fef08a' : '#e0f2fe';
+    ctx.fillStyle = tipCol;
     ctx.beginPath();
     ctx.moveTo(len, 0);
     ctx.lineTo(len - 7, -4.5);

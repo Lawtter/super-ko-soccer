@@ -187,6 +187,15 @@ export class GameEngine {
     { active: false, dx: -1, dy: 0, chargeTime: 0 },
   ];
 
+  /** Estado de apuntado manual del PASE arrastrando en C (por equipo 0 / 1) */
+  public passAimState: [
+    { active: boolean; dx: number; dy: number; holdTime: number },
+    { active: boolean; dx: number; dy: number; holdTime: number },
+  ] = [
+    { active: false, dx: 1, dy: 0, holdTime: 0 },
+    { active: false, dx: -1, dy: 0, holdTime: 0 },
+  ];
+
   constructor(
     userTeam: TeamDef,
     cpuTeam: TeamDef,
@@ -1239,11 +1248,31 @@ export class GameEngine {
       }
     }
 
-    // --- SI EL CAPITÁN TIENE EL BALÓN: C = PASE, B sostenido = APUNTAR MANUAL + CARGAR SÚPER TIRO (soltar B dispara!), A = BARRIDA ---
+    // --- SI EL CAPITÁN TIENE EL BALÓN: C = PASE (arrastrar apunta flecha manual!), B sostenido = APUNTAR MANUAL + CARGAR SÚPER TIRO, A = BARRIDA ---
     const aim = this.shotAimState[teamIndex];
+    const passAim = this.passAimState[teamIndex];
     if (cap.hasBall && cap.koTimer <= 0) {
       const capInPit = cap.z <= 2 && this.getSandPitAt(cap.x, cap.y) !== null;
       const attackDir = this.getAttackDir(teamIndex);
+
+      // ¡PASE MANUAL CON FLECHA: arrastrar la yema en C dirige la flecha y al soltar dispara el pase hacia esa dirección!
+      if (input.cHeld && input.cAimActive && cap.z <= 0.5) {
+        passAim.active = true;
+        passAim.holdTime += dt;
+        passAim.dx = input.cAimX ?? attackDir;
+        passAim.dy = input.cAimY ?? 0;
+        if (Math.abs(passAim.dx) > 0.15) {
+          cap.facing = passAim.dx > 0 ? 1 : -1;
+        }
+      } else if (passAim.active && (input.cReleased || !input.cHeld)) {
+        const pdx = passAim.dx;
+        const pdy = passAim.dy;
+        const isHighPass = passAim.holdTime >= 0.30 || capInPit;
+        passAim.active = false;
+        passAim.holdTime = 0;
+        this.passBall(cap, pdx, pdy, isHighPass);
+        return;
+      }
 
       if (input.bHeld && cap.z <= 0.5) {
         aim.active = true;
@@ -1307,9 +1336,15 @@ export class GameEngine {
         this.startSlideTackle(cap, dirX, dirY);
       }
       return;
-    } else if (aim.active) {
-      aim.active = false;
-      aim.chargeTime = 0;
+    } else {
+      if (aim.active) {
+        aim.active = false;
+        aim.chargeTime = 0;
+      }
+      if (passAim.active) {
+        passAim.active = false;
+        passAim.holdTime = 0;
+      }
     }
 
     // --- REMATE / PASE DE PRIMERA sin dejarla caer cuando viene un pase hacia ti! ---
