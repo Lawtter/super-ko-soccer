@@ -583,7 +583,11 @@ function update(dt: number): void {
     ball.trail.push({ x: ball.x, y: ball.y, z: ball.z });
     if (ball.trail.length > 16) ball.trail.shift();
 
-    if (currentShot === 'shark') {
+    if (currentShot === 'classic' || currentShot === 'fire') {
+      ball.x += 235 * dt;
+      ball.y = 132;
+      ball.z = 8;
+    } else if (currentShot === 'shark') {
       ball.x += 200 * dt;
       ball.y = 132 + Math.sin(shotTime * 11) * 10;
       ball.z = ball.x > 295 ? Math.min(26, (ball.x - 295) * 0.45) : 0;
@@ -1351,14 +1355,15 @@ function render(): void {
   const actors: SimActor[] = [shooter, keeper, ...defenders];
   actors.sort((a, b) => a.y - b.y);
   for (const a of actors) {
-    if (useHdStyle && a === shooter) {
-      drawHdPlayer(ctx, a, true);
-    } else if (useHdStyle) {
-      drawHdPlayer(ctx, a, false);
-    } else {
-      ctx.imageSmoothingEnabled = false;
-      drawLayeredPlayer(ctx, a, 0, 0);
-    }
+    const styledActor: RenderablePlayer = {
+      ...a,
+      cosmetics: {
+        ...a.cosmetics,
+        skinStyle: useHdStyle ? 'hd' : '8bit',
+      },
+    };
+    ctx.imageSmoothingEnabled = useHdStyle;
+    drawLayeredPlayer(ctx, styledActor, 0, 0);
     if (a.frozen) {
       ctx.fillStyle = 'rgba(103, 232, 249, 0.45)';
       ctx.strokeStyle = '#e0f2fe';
@@ -1459,16 +1464,26 @@ function drawSkinComparisonBadge(): void {
     koMaxDuration: 4,
     cosmetics: shooter.cosmetics,
   };
-  drawLayeredPlayer(ctx, sample, 0, 0);
+  const pixelSample: RenderablePlayer = {
+    ...sample,
+    cosmetics: { ...shooter.cosmetics, skinStyle: '8bit' },
+  };
+  ctx.imageSmoothingEnabled = false;
+  drawLayeredPlayer(ctx, pixelSample, 0, 0);
 
-  const hdSample: RenderablePlayer = { ...sample, x: 102 };
-  drawHdPlayer(ctx, hdSample, true);
+  const hdSample: RenderablePlayer = {
+    ...sample,
+    x: 102,
+    cosmetics: { ...shooter.cosmetics, skinStyle: 'hd' },
+  };
+  ctx.imageSmoothingEnabled = true;
+  drawLayeredPlayer(ctx, hdSample, 0, 0);
 }
 
 /**
  * Jugador en estilo 2D HD con curvas suaves, sombreado, reflejos y textura (Skin de Tienda!)
  */
-function drawHdPlayer(ctx: CanvasRenderingContext2D, p: RenderablePlayer, hasAura: boolean): void {
+export function drawHdPlayer(ctx: CanvasRenderingContext2D, p: RenderablePlayer, hasAura: boolean): void {
   const c: PlayerCosmetics = p.cosmetics;
   const sx = p.x;
   const sy = p.y;
@@ -1792,6 +1807,24 @@ function drawHdSuperBall(): void {
   const by = ball.y;
   const bz = ball.z;
   const drawY = by - bz;
+
+  if (currentShot === 'classic' || currentShot === 'fire') {
+    drawBall(
+      ctx,
+      {
+        x: ball.x,
+        y: ball.y,
+        z: ball.z,
+        vx: ball.vx || 235,
+        spin: t * 14,
+        superType: currentShot as SuperShotType,
+        trail: ball.trail,
+      },
+      0,
+      0
+    );
+    return;
+  }
 
   if (currentShot === 'shark') {
     const chompOpen = Math.floor(performance.now() / 85) % 2 === 0;
