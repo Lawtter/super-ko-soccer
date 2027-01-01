@@ -25,7 +25,6 @@ export class ShopModal {
   private overlay: HTMLDivElement;
   private coinsEl: HTMLSpanElement;
   private diamondsEl: HTMLSpanElement;
-  private streakEl: HTMLSpanElement;
   private tabsEl: HTMLDivElement;
   private gridEl: HTMLDivElement;
   private avatarControlsEl: HTMLDivElement;
@@ -60,7 +59,6 @@ export class ShopModal {
           </div>
           <div class="shop-header-right">
             <button type="button" class="av-chip" id="shop-test-unlock" title="Desbloquear todo gratis para pruebas">🧪 Todo</button>
-            <span class="streak-pill" title="Gana 5 partidos seguidos para recibir +3 diamantes">🔥 <span id="shop-streak">0</span>/5</span>
             <span class="coin-pill">🪙 <span id="shop-coins">0</span></span>
             <span class="diamond-pill">💎 <span id="shop-diamonds">0</span></span>
             <button type="button" class="shop-close" id="shop-close-btn">✕ Cerrar</button>
@@ -85,7 +83,6 @@ export class ShopModal {
 
     this.coinsEl = this.overlay.querySelector('#shop-coins')!;
     this.diamondsEl = this.overlay.querySelector('#shop-diamonds')!;
-    this.streakEl = this.overlay.querySelector('#shop-streak')!;
     this.tabsEl = this.overlay.querySelector('#shop-tabs')!;
     this.gridEl = this.overlay.querySelector('#shop-grid')!;
     this.avatarControlsEl = this.overlay.querySelector('#avatar-quick-controls')!;
@@ -310,7 +307,6 @@ export class ShopModal {
   private refresh(): void {
     this.coinsEl.textContent = String(playerProfile.data.coins);
     this.diamondsEl.textContent = String(playerProfile.data.diamonds);
-    this.streakEl.textContent = String(playerProfile.data.winStreak % 5);
     this.renderAvatarQuickControls();
 
     const curGender = playerProfile.data.avatar.gender;

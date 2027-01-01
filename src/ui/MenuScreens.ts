@@ -200,7 +200,7 @@ export function drawTitleScreen(ctx: CanvasRenderingContext2D, time: number): vo
   }
 
   // Monedas, Diamantes y Copas ganadas arriba izquierda — cápsula Liquid Glass
-  drawLiquidGlassRect(ctx, 6, 5, 168, 16, 8, {
+  drawLiquidGlassRect(ctx, 6, 5, 134, 16, 8, {
     tint: 'rgba(15, 23, 42, 0.52)',
     border: 'rgba(255, 255, 255, 0.28)',
   });
@@ -208,7 +208,7 @@ export function drawTitleScreen(ctx: CanvasRenderingContext2D, time: number): vo
   ctx.fillStyle = '#fef9c3';
   ctx.font = '700 8px "Segoe UI", system-ui, sans-serif';
   ctx.fillText(
-    `🪙 ${playerProfile.data.coins}   💎 ${playerProfile.data.diamonds}   🔥 ${playerProfile.data.winStreak % 5}/5   🏆 ${playerProfile.data.stats.cupsWon}`,
+    `🪙 ${playerProfile.data.coins}   💎 ${playerProfile.data.diamonds}   🏆 ${playerProfile.data.stats.cupsWon}`,
     12,
     15.5
   );
