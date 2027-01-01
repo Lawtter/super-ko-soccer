@@ -329,9 +329,9 @@ export function drawPixelArtSprite(ctx: CanvasRenderingContext2D, p: RenderableP
   let offsetY = 0;
   let scaleX = 1;
   let scaleY = 1;
-  // La hoja pixel masculina tiene un poco más de margen verde interno -> compensamos drawH para que mida EXACTO igual que HD y Femenino!
-  const drawH = isFemale ? 34 : 38.5;
-  const footAdjustY = isFemale ? 0 : 2.2;
+  // Altura calibrada matemáticamente por bounding-box real para que TODOS midan exactamente 31.0px de pies a cabeza!
+  const drawH = isFemale ? 34.7 : 40.3;
+  const footAdjustY = isFemale ? 0.4 : 3.2;
 
   if (p.state === 'ko' || p.state === 'thrown') {
     col = 2;
@@ -452,7 +452,7 @@ export function drawChibiSprite(ctx: CanvasRenderingContext2D, p: RenderablePlay
   let offsetY = 0;
   let scaleX = 1;
   let scaleY = 1;
-  let drawH = 34;
+  let drawH = 34.4;
 
   if (p.state === 'ko' || p.state === 'thrown') {
     col = 2;
@@ -574,7 +574,8 @@ export function drawChibiSprite(ctx: CanvasRenderingContext2D, p: RenderablePlay
         : Math.floor(p.animTime * 11) % 8;
     row = 0;
     const isJogging = (p.moveSpeed ?? 65) < 44;
-    drawH = 34;
+    // Calibración exacta por fillRatio real (0.955 hombre -> 32.5, 0.871 mujer -> 35.6 = ambos 31.0px reales!)
+    drawH = isFemale ? 35.6 : 32.5;
     offsetY = isJogging ? 0 : -0.5;
     rot = isJogging ? -0.04 : 0.03;
   } else if (p.state === 'run' || p.state === 'jump') {
