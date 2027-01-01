@@ -737,38 +737,38 @@ function drawTintedSilhouetteAura(
   const mw = auraMaskCanvas.width;
   const mh = auraMaskCanvas.height;
 
-  // 1. Extraer la silueta exacta del frame actual y teñirla de morado claro (o rojo ardiente)
+  // 1. Extraer la silueta exacta del frame actual y teñirla de morado intenso (o rojo ardiente)
   auraMaskCtx.clearRect(0, 0, mw, mh);
   auraMaskCtx.globalCompositeOperation = 'source-over';
   auraMaskCtx.drawImage(sheet, sx, sy, sw, sh, 0, 0, mw, mh);
   auraMaskCtx.globalCompositeOperation = 'source-in';
-  auraMaskCtx.fillStyle = tone === 'purple' ? '#e9d5ff' : '#fca5a5';
+  auraMaskCtx.fillStyle = tone === 'purple' ? '#9333ea' : '#fca5a5';
   auraMaskCtx.fillRect(0, 0, mw, mh);
   auraMaskCtx.globalCompositeOperation = 'source-over';
 
-  const outerGlow = tone === 'purple' ? '#c084fc' : '#ef4444';
-  const innerGlow = tone === 'purple' ? '#f5d0fe' : '#fef08a';
+  const outerGlow = tone === 'purple' ? '#7e22ce' : '#ef4444';
+  const innerGlow = tone === 'purple' ? '#d946ef' : '#fef08a';
 
   ctx.save();
-  // Capa exterior suave morado claro rodeando toda la figura (sin formar círculo!)
-  const outerScaleX = 1.24 * pulse;
-  const outerScaleY = 1.18 * pulse;
+  // Capa exterior amplia morado oscuro-intenso rodeando toda la figura (sin formar círculo!)
+  const outerScaleX = (tone === 'purple' ? 1.40 : 1.26) * pulse;
+  const outerScaleY = (tone === 'purple' ? 1.32 : 1.20) * pulse;
   const ow = drawW * outerScaleX;
   const oh = drawH * outerScaleY;
   const cy = -drawH * 0.48 + 2;
   ctx.shadowColor = outerGlow;
-  ctx.shadowBlur = 11;
-  ctx.globalAlpha = 0.72;
+  ctx.shadowBlur = tone === 'purple' ? 14 : 11;
+  ctx.globalAlpha = tone === 'purple' ? 0.80 : 0.72;
   ctx.drawImage(auraMaskCanvas, 0, 0, mw, mh, -ow / 2, cy - oh / 2, ow, oh);
 
   // Capa intermedia intensa pegada al contorno del cuerpo (cabeza, brazos y piernas)
-  const midScaleX = 1.13 * pulse;
-  const midScaleY = 1.09 * pulse;
+  const midScaleX = (tone === 'purple' ? 1.22 : 1.13) * pulse;
+  const midScaleY = (tone === 'purple' ? 1.16 : 1.09) * pulse;
   const midW = drawW * midScaleX;
   const midH = drawH * midScaleY;
   ctx.shadowColor = innerGlow;
-  ctx.shadowBlur = 5.5;
-  ctx.globalAlpha = 0.88;
+  ctx.shadowBlur = tone === 'purple' ? 7.5 : 5.5;
+  ctx.globalAlpha = tone === 'purple' ? 0.90 : 0.88;
   ctx.drawImage(auraMaskCanvas, 0, 0, mw, mh, -midW / 2, cy - midH / 2, midW, midH);
   ctx.restore();
 }
