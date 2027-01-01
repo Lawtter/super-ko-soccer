@@ -10,7 +10,7 @@
 - [ ] **Ciclo de 8 cuadros corriendo para Femenino (`♀`):** Generar ciclo fluido de 8 cuadros corriendo (Google Flow) usando la base femenina oficial.
 - [ ] **Cortes de cabello variados y animados en 2D HD:** Ilustrar peinados distintos (afro, mohawk, coleta, rastas, mullet, copete, trenzas, etc.) integrados y animados con el movimiento del jugador.
 - [ ] **Rostros, barbas y expresiones variadas en 2D HD:** Diferentes caras y expresiones (concentrado, celebrando, gritando, enamorado 💖, mareado 🍺, KO) para que cada jugador y avatar tenga personalidad única.
-- [ ] **Acabado / efecto pixelado HD pulido:** Definir filtro y estilo pixel-art HD nítido y uniforme en las generaciones de Nano Banana para que todos los sprites luzcan súper limpios y consistentes.
+- [x] **Acabado / efecto pixelado 16-bit pulido (♂ y ♀):** Integrados `player_pixel_male_sheet.jpg` y `player_pixel_female_sheet.jpg` (Nano Banana SNES/GBA) para el estilo Retro Pixelado!
 
 ## 🚀 Fase 3 (Empaquetado y Publicación)
 - [ ] Empaquetado nativo con **Capacitor** (`.apk` para Android + proyecto Xcode para iOS).

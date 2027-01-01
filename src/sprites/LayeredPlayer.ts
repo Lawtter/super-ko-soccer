@@ -1,5 +1,5 @@
 import type { PlayerCosmetics } from '../data/teams';
-import { drawChibiSprite } from './ChibiSpriteSheet';
+import { drawChibiSprite, drawPixelArtSprite } from './ChibiSpriteSheet';
 
 export type PlayerAnimState =
   | 'idle'
@@ -118,6 +118,8 @@ export function drawLayeredPlayer(
   const isHdSkin = p.cosmetics.skinStyle === 'hd' || p.cosmetics.skinStyle === 'hd_legend';
   if (isHdSkin && drawChibiSprite(ctx, p)) {
     // ¡Dibujado con Sprite Sheet ilustrado Chibi-Anime 2D HD real!
+  } else if (!isHdSkin && drawPixelArtSprite(ctx, p)) {
+    // ¡Dibujado con Sprite Sheet Pixel-Art 16-bit SNES/GBA real (Masculino y Femenino)!
   } else if (p.state === 'ko' || p.state === 'thrown') {
     if (isHdSkin) {
       drawHdKoPose(ctx, p);

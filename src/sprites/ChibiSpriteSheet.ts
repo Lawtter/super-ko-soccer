@@ -39,6 +39,8 @@ const run8Raw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h:
 const actionsRaw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 3, rows: 2, chroma: 'green' };
 const femaleRaw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 3, rows: 2, chroma: 'green' };
 const femaleActionsRaw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 3, rows: 2, chroma: 'green' };
+const pixelMaleRaw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 3, rows: 2, chroma: 'green' };
+const pixelFemaleRaw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 3, rows: 2, chroma: 'green' };
 
 // Caché de hojas recoloreadas por equipo + rol (1 sola vez por selección -> 60 FPS!)
 const mainSheetCache = new Map<string, HTMLCanvasElement>();
@@ -46,6 +48,8 @@ const run8SheetCache = new Map<string, HTMLCanvasElement>();
 const actionsSheetCache = new Map<string, HTMLCanvasElement>();
 const femaleSheetCache = new Map<string, HTMLCanvasElement>();
 const femaleActionsSheetCache = new Map<string, HTMLCanvasElement>();
+const pixelMaleSheetCache = new Map<string, HTMLCanvasElement>();
+const pixelFemaleSheetCache = new Map<string, HTMLCanvasElement>();
 
 function ensureSheetLoaded(slot: RawSheetData, srcUrl: string, targetW: number): boolean {
   if (slot.loaded && slot.pixels) return true;
@@ -258,6 +262,118 @@ function getFemaleActionsSheet(jerseyHex: string, shortsHex: string, isKeeper: b
     cached = built;
   }
   return cached;
+}
+
+function getPixelSheet(
+  isFemale: boolean,
+  jerseyHex: string,
+  shortsHex: string,
+  isKeeper: boolean
+): HTMLCanvasElement | null {
+  const raw = isFemale ? pixelFemaleRaw : pixelMaleRaw;
+  const cache = isFemale ? pixelFemaleSheetCache : pixelMaleSheetCache;
+  const url = isFemale ? './assets/player_pixel_female_sheet.jpg' : './assets/player_pixel_male_sheet.jpg';
+  if (!ensureSheetLoaded(raw, url, 540)) return null;
+  const key = `${jerseyHex.toLowerCase()}|${shortsHex.toLowerCase()}|${isKeeper ? 'gk' : 'fp'}`;
+  let cached = cache.get(key);
+  if (!cached) {
+    const built = buildRecoloredCanvas(raw, jerseyHex, shortsHex, isKeeper);
+    if (!built) return null;
+    cache.set(key, built);
+    cached = built;
+  }
+  return cached;
+}
+
+/**
+ * Dibuja al jugador en modo RETRO PIXEL-ART 16-BIT (SNES/GBA) con las hojas generadas en Nano Banana
+ * para Masculino y Femenino, con píxeles nítidos (imageSmoothingEnabled = false) y recoloreo de las 16 selecciones!
+ */
+export function drawPixelArtSprite(ctx: CanvasRenderingContext2D, p: RenderablePlayer): boolean {
+  const isFemale = p.cosmetics.gender === 'female';
+  const sheet = getPixelSheet(isFemale, p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, p.isKeeper);
+  if (!sheet) return false;
+
+  const cellW = sheet.width / 3;
+  const cellH = sheet.height / 2;
+  let col = 0;
+  let row = 0;
+  let rot = 0;
+  let offsetY = 0;
+  let scaleX = 1;
+  let scaleY = 1;
+  const drawH = 34;
+
+  if (p.state === 'ko' || p.state === 'thrown') {
+    col = 2;
+    row = 1;
+    rot = p.z > 2 ? Math.sin(p.animTime * 12) * 0.22 - 0.1 : 0.12;
+    offsetY = p.z > 2 ? -2 : 4;
+  } else if (p.state === 'slide' || p.state === 'dive') {
+    col = 0;
+    row = 1;
+    offsetY = p.state === 'dive' ? -3 : 2;
+    if (p.state === 'dive') rot = -0.2;
+  } else if (p.state === 'hurt' || p.state === 'recover' || p.state === 'grabbed') {
+    col = 1;
+    row = 1;
+    offsetY = 2;
+  } else if (
+    p.state === 'kick' ||
+    p.state === 'volley' ||
+    p.state === 'bicycle' ||
+    p.state === 'header' ||
+    p.state === 'hurricane'
+  ) {
+    col = 2;
+    row = 0;
+    if (p.state === 'bicycle') rot = -0.85;
+    if (p.state === 'header') rot = 0.45;
+    if (p.state === 'hurricane') {
+      scaleX = Math.cos(p.animTime * 28) >= 0 ? 1 : -1;
+      offsetY = -2;
+    }
+  } else if (p.state === 'run' || p.state === 'jump' || p.state === 'shoulder') {
+    col = 1;
+    row = 0;
+    const strideBob = p.state === 'run' ? Math.abs(Math.sin((p.runPhase ?? p.animTime * 10) * 0.85)) * 2.2 : 0;
+    rot = p.state === 'jump' ? -0.06 : 0.05;
+    offsetY = -1.5 - strideBob;
+  } else {
+    col = 0;
+    row = 0;
+    if (p.state === 'celebrate') {
+      offsetY = -Math.abs(Math.sin(p.animTime * 11)) * 6;
+    } else {
+      const br = Math.sin(p.animTime * 5) * 0.02;
+      scaleY = 1 + br;
+      scaleX = 1 - br * 0.6;
+    }
+  }
+
+  const drawW = drawH * (cellW / cellH);
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.translate(0, offsetY);
+  ctx.scale(scaleX, scaleY);
+  if (rot !== 0) {
+    ctx.translate(0, -drawH * 0.45);
+    ctx.rotate(rot);
+    ctx.translate(0, drawH * 0.45);
+  }
+  ctx.drawImage(
+    sheet,
+    col * cellW,
+    row * cellH,
+    cellW,
+    cellH,
+    -drawW / 2,
+    -drawH + 2,
+    drawW,
+    drawH
+  );
+  ctx.restore();
+  return true;
 }
 
 /**
