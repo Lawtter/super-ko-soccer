@@ -2,6 +2,14 @@ class RetroAudio {
   private ctx: AudioContext | null = null;
   public muted = false;
 
+  // --- Motor de Música de Fondo (Ritmo Reguetón / Dembow 96 BPM) ---
+  private bgmTimer: number | null = null;
+  private bgmStep = 0;
+  private bgmMaster: GainNode | null = null;
+  private bgmDuckUntil = 0;
+  private bgmRunning = false;
+  private noiseBuf: AudioBuffer | null = null;
+
   private ensure(): AudioContext | null {
     if (this.muted) return null;
     if (!this.ctx) {
@@ -11,16 +19,256 @@ class RetroAudio {
     if (this.ctx && this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
     }
+    if (this.ctx && !this.bgmMaster) {
+      this.bgmMaster = this.ctx.createGain();
+      this.bgmMaster.gain.value = 0.24;
+      this.bgmMaster.connect(this.ctx.destination);
+    }
+    if (this.ctx && !this.noiseBuf) {
+      const len = Math.floor(this.ctx.sampleRate * 0.25);
+      const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      this.noiseBuf = buf;
+    }
     return this.ctx;
   }
 
   public unlock(): void {
     this.ensure();
+    if (!this.muted) {
+      this.startBgm();
+    }
   }
 
   public toggleMute(): boolean {
     this.muted = !this.muted;
+    if (this.muted) {
+      this.stopBgm();
+    } else {
+      this.ensure();
+      this.startBgm();
+    }
     return this.muted;
+  }
+
+  /** Inicia la música de fondo con ritmo urbano Reguetón / Dembow (96 BPM) */
+  public startBgm(): void {
+    if (this.muted || this.bgmRunning) return;
+    const ctx = this.ensure();
+    if (!ctx) return;
+    this.bgmRunning = true;
+    const stepMs = 156.25; // 96 BPM en semicorcheas (16 pasos por compás)
+    this.bgmTimer = window.setInterval(() => {
+      if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+      this.playReggaetonStep(this.bgmStep);
+      this.bgmStep = (this.bgmStep + 1) % 64; // ciclo de 4 compases (Am -> F -> C -> G)
+    }, stepMs);
+  }
+
+  public stopBgm(): void {
+    this.bgmRunning = false;
+    if (this.bgmTimer !== null) {
+      window.clearInterval(this.bgmTimer);
+      this.bgmTimer = null;
+    }
+  }
+
+  private playReggaetonStep(step: number): void {
+    const ctx = this.ctx;
+    const out = this.bgmMaster;
+    if (!ctx || !out) return;
+    const now = ctx.currentTime;
+    const inBar = step % 16;
+    const bar = Math.floor(step / 16); // 0=Am, 1=F, 2=C, 3=G
+
+    // Atenuar suavemente la música de fondo cuando suena la música épica de un Súper Tiro
+    const targetVol = now < this.bgmDuckUntil ? 0.07 : 0.24;
+    out.gain.setTargetAtTime(targetVol, now, 0.05);
+
+    // 1) BOMBO 808 REGUETÓN (pasos 0, 4, 8, 12 — pulso constante!)
+    if (inBar === 0 || inBar === 4 || inBar === 8 || inBar === 12) {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(135, now);
+      osc.frequency.exponentialRampToValueAtTime(46, now + 0.11);
+      g.gain.setValueAtTime(0.52, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+      osc.connect(g);
+      g.connect(out);
+      osc.start(now);
+      osc.stop(now + 0.16);
+    }
+
+    // 2) CAJA DEMBOW SINCOPADA ("tum-pa-tum-pa": pasos 3, 6, 11, 14!)
+    if (inBar === 3 || inBar === 6 || inBar === 11 || inBar === 14) {
+      // Cuerpo percusivo de madera/snare
+      const body = ctx.createOscillator();
+      const bg = ctx.createGain();
+      body.type = 'triangle';
+      body.frequency.setValueAtTime(inBar === 6 || inBar === 14 ? 235 : 205, now);
+      body.frequency.exponentialRampToValueAtTime(105, now + 0.07);
+      bg.gain.setValueAtTime(0.32, now);
+      bg.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+      body.connect(bg);
+      bg.connect(out);
+      body.start(now);
+      body.stop(now + 0.09);
+
+      // Chasquido brillante del snare Dembow
+      if (this.noiseBuf) {
+        const src = ctx.createBufferSource();
+        src.buffer = this.noiseBuf;
+        const hp = ctx.createBiquadFilter();
+        hp.type = 'bandpass';
+        hp.frequency.setValueAtTime(1900, now);
+        hp.Q.value = 1.1;
+        const ng = ctx.createGain();
+        ng.gain.setValueAtTime(0.24, now);
+        ng.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+        src.connect(hp);
+        hp.connect(ng);
+        ng.connect(out);
+        src.start(now);
+        src.stop(now + 0.08);
+      }
+    }
+
+    // 3) HI-HAT / SHAKER URBANO SUTIL
+    if (inBar % 2 === 0 && this.noiseBuf) {
+      const src = ctx.createBufferSource();
+      src.buffer = this.noiseBuf;
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.setValueAtTime(6500, now);
+      const hg = ctx.createGain();
+      hg.gain.setValueAtTime(inBar % 4 === 2 ? 0.08 : 0.04, now);
+      hg.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
+      src.connect(hp);
+      hp.connect(hg);
+      hg.connect(out);
+      src.start(now);
+      src.stop(now + 0.035);
+    }
+
+    // 4) BAJO SUB LATINO (Am -> F -> C -> G) siguiendo el groove Dembow
+    const bassRoots = [55.0, 43.65, 65.41, 49.0]; // A1, F1, C2, G1
+    if (inBar === 0 || inBar === 3 || inBar === 6 || inBar === 8 || inBar === 11) {
+      const root = bassRoots[bar];
+      const freq = inBar === 11 ? root * 1.5 : root; // quinta latina al final del compás
+      const osc = ctx.createOscillator();
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(260, now);
+      const g = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(freq, now);
+      g.gain.setValueAtTime(0.26, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+      osc.connect(lp);
+      lp.connect(g);
+      g.connect(out);
+      osc.start(now);
+      osc.stop(now + 0.23);
+    }
+
+    // 5) MELODÍA PLUCK TROPICAL / URBANA PEGADIZA
+    const melodies: number[][] = [
+      // Am
+      [440, 0, 523.25, 0, 659.25, 0, 523.25, 0, 440, 0, 0, 523.25, 587.33, 0, 523.25, 0],
+      // F
+      [349.23, 0, 440, 0, 523.25, 0, 440, 0, 349.23, 0, 0, 440, 523.25, 0, 440, 0],
+      // C
+      [523.25, 0, 659.25, 0, 783.99, 0, 659.25, 0, 523.25, 0, 0, 659.25, 783.99, 0, 659.25, 0],
+      // G
+      [392.0, 0, 493.88, 0, 587.33, 0, 493.88, 0, 392.0, 0, 493.88, 0, 659.25, 0, 587.33, 0],
+    ];
+    const note = melodies[bar][inBar];
+    if (note > 0) {
+      const osc = ctx.createOscillator();
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(1850, now);
+      lp.frequency.exponentialRampToValueAtTime(520, now + 0.14);
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(note, now);
+      g.gain.setValueAtTime(0.14, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+      osc.connect(lp);
+      lp.connect(g);
+      g.connect(out);
+      osc.start(now);
+      osc.stop(now + 0.17);
+    }
+  }
+
+  /** Música épica (riff de 1.6s) cuando se ejecuta cualquier Súper Tiro (atenúa la música de fondo!) */
+  public playSuperShotMusic(superType?: string): void {
+    const ctx = this.ensure();
+    if (!ctx) return;
+    this.bgmDuckUntil = ctx.currentTime + 1.85;
+
+    const isLegendary =
+      superType === 'meteor' ||
+      superType === 'phoenix' ||
+      superType === 'dragon' ||
+      superType === 'portal' ||
+      superType === 'ufo';
+    const isParty =
+      superType === 'disco' ||
+      superType === 'heart' ||
+      superType === 'beer' ||
+      superType === 'unicorn' ||
+      superType === 'rubik';
+
+    if (isLegendary) {
+      // Riff épico anime dramático (metales + arpegio ascendente + caída de bajo)
+      const seq = [
+        { f: 440, t: 0.0, d: 0.1 },
+        { f: 523.25, t: 0.1, d: 0.1 },
+        { f: 659.25, t: 0.2, d: 0.12 },
+        { f: 880, t: 0.34, d: 0.22 },
+        { f: 783.99, t: 0.58, d: 0.12 },
+        { f: 880, t: 0.72, d: 0.14 },
+        { f: 1046.5, t: 0.88, d: 0.45 },
+      ];
+      seq.forEach((n) => {
+        this.tone(n.f, n.f * 1.01, n.d, 'sawtooth', 0.11, n.t);
+        this.tone(n.f * 0.5, n.f * 0.5, n.d, 'triangle', 0.1, n.t);
+      });
+    } else if (isParty) {
+      // Riff latino-disco alegre y bailable
+      const seq = [
+        { f: 523.25, t: 0.0, d: 0.09 },
+        { f: 659.25, t: 0.1, d: 0.09 },
+        { f: 783.99, t: 0.2, d: 0.1 },
+        { f: 659.25, t: 0.32, d: 0.09 },
+        { f: 880, t: 0.42, d: 0.16 },
+        { f: 783.99, t: 0.62, d: 0.12 },
+        { f: 1046.5, t: 0.76, d: 0.38 },
+      ];
+      seq.forEach((n) => {
+        this.tone(n.f, n.f, n.d, 'square', 0.09, n.t);
+        this.tone(n.f * 0.5, n.f * 0.5, n.d, 'sine', 0.1, n.t);
+      });
+    } else {
+      // Riff arcade energético de poder (Tiburón, Clásico, Relámpago, Bomba, Cohete, etc.)
+      const seq = [
+        { f: 329.63, t: 0.0, d: 0.09 },
+        { f: 392.0, t: 0.09, d: 0.09 },
+        { f: 493.88, t: 0.18, d: 0.09 },
+        { f: 659.25, t: 0.28, d: 0.18 },
+        { f: 587.33, t: 0.48, d: 0.1 },
+        { f: 659.25, t: 0.6, d: 0.12 },
+        { f: 783.99, t: 0.74, d: 0.36 },
+      ];
+      seq.forEach((n) => {
+        this.tone(n.f, n.f, n.d, 'sawtooth', 0.1, n.t);
+        this.tone(n.f * 0.5, n.f * 0.5, n.d, 'square', 0.07, n.t);
+      });
+    }
   }
 
   private tone(

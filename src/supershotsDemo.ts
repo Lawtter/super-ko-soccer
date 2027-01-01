@@ -476,6 +476,7 @@ function resetSim(): void {
 
   audio.unlock();
   audio.superShot();
+  audio.playSuperShotMusic(spec.id);
 }
 
 function spawnBurst(x: number, y: number, z: number, color: string, count = 14): void {

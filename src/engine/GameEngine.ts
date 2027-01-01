@@ -1880,6 +1880,7 @@ export class GameEngine {
       } else {
         audio.superShot();
       }
+      audio.playSuperShotMusic(superType);
     } else {
       const speed = shooter.power + (isAerial ? 42 : 0);
       const vz = isAerial ? 88 : 68;
