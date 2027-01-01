@@ -2310,3 +2310,22 @@ body.in-match .btn-help-pill {
   border-color: rgba(248, 113, 113, 0.85);
   color: #fecaca;
 }
+
+
+/* --- TABLA DE MEJORES TERCEROS + LLAVE DE 4 COLUMNAS (OCTAVOS -> FINAL) --- */
+.wc-thirds-card {
+  margin-top: 10px;
+  border-color: rgba(251, 191, 36, 0.55);
+}
+.wc-table tr.third-row td:first-child {
+  color: #fbbf24;
+  font-weight: 800;
+}
+.wc-bracket.wc-bracket-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+@media (max-width: 760px) {
+  .wc-bracket.wc-bracket-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

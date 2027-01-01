@@ -1,6 +1,7 @@
 import { PITCHES } from '../data/pitches';
 import { TEAMS } from '../data/teams';
 import {
+  computeBestThirds,
   computeGroupStandings,
   worldCupManager,
   type KnockoutMatch,
@@ -46,8 +47,8 @@ export class WorldCupModal {
           </div>
         </div>
         <div class="wc-tabs" id="wc-tabs">
-          <button type="button" class="wc-tab active" data-tab="groups">📊 Fase de Grupos (A–D)</button>
-          <button type="button" class="wc-tab" data-tab="bracket">🏆 Llave Mata-Mata (Cruces)</button>
+          <button type="button" class="wc-tab active" data-tab="groups">📊 Grupos (A–F) + Mejores 3°</button>
+          <button type="button" class="wc-tab" data-tab="bracket">🏆 Llave Octavos → Final</button>
         </div>
         <div class="wc-body" id="wc-body"></div>
         <div class="wc-footer">
@@ -144,7 +145,7 @@ export class WorldCupModal {
         ? `🎲 SORTEO OFICIAL · COPA DEL MUNDO ${divTag}`
         : `🏆 COPA DEL MUNDO ${divTag} · GRUPOS (FECHA ${st.groupRound + 1}/3)`;
       this.subEl.textContent = cur
-        ? `Tu próximo partido: ${userTeam.name} vs ${TEAMS[cur.opponentIdx].name} · Cancha: ${PITCHES[cur.pitchIdx].emoji} ${PITCHES[cur.pitchIdx].name} · Empates permitidos (pasan los 2 primeros)`
+        ? `Tu próximo partido: ${userTeam.name} vs ${TEAMS[cur.opponentIdx].name} · Cancha: ${PITCHES[cur.pitchIdx].emoji} ${PITCHES[cur.pitchIdx].name} · Pasan los 2 primeros + 4 mejores 3°`
         : 'Fase de Grupos';
       this.playBtn.textContent = cur
         ? `⚽ JUGAR FECHA ${st.groupRound + 1}: ${userTeam.code} vs ${TEAMS[cur.opponentIdx].code}`
@@ -162,7 +163,13 @@ export class WorldCupModal {
       else this.renderGroupsGrid(st);
     } else {
       const stageName =
-        st.stage === 'qf' ? 'CUARTOS DE FINAL' : st.stage === 'sf' ? 'SEMIFINALES' : 'GRAN FINAL MUNDIAL';
+        st.stage === 'r16'
+          ? 'OCTAVOS DE FINAL'
+          : st.stage === 'qf'
+            ? 'CUARTOS DE FINAL'
+            : st.stage === 'sf'
+              ? 'SEMIFINALES'
+              : 'GRAN FINAL MUNDIAL';
       this.titleEl.textContent = `🏆 MATA-MATA ${divTag} · ${stageName}`;
       this.subEl.textContent = cur
         ? `Eliminación directa (Gol de Oro si empatan) · ${userTeam.name} vs ${TEAMS[cur.opponentIdx].name} · ${PITCHES[cur.pitchIdx].emoji} ${PITCHES[cur.pitchIdx].name}`
@@ -176,6 +183,7 @@ export class WorldCupModal {
   }
 
   private renderGroupsGrid(st: WorldCupState): void {
+    const thirds = computeBestThirds(st.groups);
     const html = `
       <div class="wc-groups-grid">
         ${st.groups
@@ -187,7 +195,7 @@ export class WorldCupModal {
                 <div class="wc-group-hdr">GRUPO ${grp.name}${isUserGroup ? ' · TU GRUPO' : ''}</div>
                 <table class="wc-table">
                   <thead>
-                    <tr><th>#</th><th>Selección</th><th>PJ</th><th>G-E-P</th><th>DG</th><th>PTS</th></tr>
+                    <tr><th>#</th><th>Selección</th><th>PJ</th><th>G-E-P</th><th>GF:GC</th><th>DG</th><th>PTS</th></tr>
                   </thead>
                   <tbody>
                     ${rows
@@ -197,11 +205,12 @@ export class WorldCupModal {
                         const stars = (t.worldCups ?? 0) > 0 ? ` ★${t.worldCups}` : '';
                         const dg = r.gf - r.gc;
                         return `
-                          <tr class="${isMe ? 'me' : ''}${idx < 2 ? ' qual' : ''}">
+                          <tr class="${isMe ? 'me' : ''}${idx < 2 ? ' qual' : idx === 2 ? ' third-row' : ''}">
                             <td>${idx + 1}</td>
                             <td>${t.name}${stars}</td>
                             <td>${r.pj}</td>
                             <td>${r.pg}-${r.pe}-${r.pp}</td>
+                            <td>${r.gf}:${r.gc}</td>
                             <td>${dg >= 0 ? '+' + dg : dg}</td>
                             <td><strong>${r.pts}</strong></td>
                           </tr>
@@ -214,6 +223,34 @@ export class WorldCupModal {
             `;
           })
           .join('')}
+      </div>
+      <div class="wc-group-card wc-thirds-card">
+        <div class="wc-group-hdr">🥉 TABLA DE MEJORES TERCEROS (CLASIFICAN LOS 4 MEJORES A OCTAVOS · PTS → DG → GF → GC)</div>
+        <table class="wc-table">
+          <thead>
+            <tr><th>#</th><th>Grp</th><th>Selección</th><th>PJ</th><th>GF:GC</th><th>DG</th><th>PTS</th></tr>
+          </thead>
+          <tbody>
+            ${thirds
+              .map((r, idx) => {
+                const t = TEAMS[r.teamIdx];
+                const isMe = r.teamIdx === st.userTeamIdx;
+                const dg = r.gf - r.gc;
+                return `
+                  <tr class="${isMe ? 'me' : ''}${idx < 4 ? ' qual' : ''}">
+                    <td>${idx + 1}${idx < 4 ? ' ✓' : ''}</td>
+                    <td>${r.groupName ?? '-'}</td>
+                    <td>${t.name}</td>
+                    <td>${r.pj}</td>
+                    <td>${r.gf}:${r.gc}</td>
+                    <td>${dg >= 0 ? '+' + dg : dg}</td>
+                    <td><strong>${r.pts}</strong></td>
+                  </tr>
+                `;
+              })
+              .join('')}
+          </tbody>
+        </table>
       </div>
     `;
     this.bodyEl.innerHTML = html;
@@ -241,22 +278,33 @@ export class WorldCupModal {
     };
 
     this.bodyEl.innerHTML = `
-      <div class="wc-bracket">
+      <div class="wc-bracket wc-bracket-4">
         <div class="wc-col">
-          <div class="wc-col-title">CUARTOS DE FINAL</div>
-          ${renderCard(st.knockout[0], 'QF 1 · Cruce A–B', '1° Grupo A', '2° Grupo B')}
-          ${renderCard(st.knockout[1], 'QF 2 · Cruce C–D', '1° Grupo C', '2° Grupo D')}
-          ${renderCard(st.knockout[2], 'QF 3 · Cruce B–A', '1° Grupo B', '2° Grupo A')}
-          ${renderCard(st.knockout[3], 'QF 4 · Cruce D–C', '1° Grupo D', '2° Grupo C')}
+          <div class="wc-col-title">OCTAVOS DE FINAL</div>
+          ${renderCard(st.knockout[0], 'O1 · 1A vs 3°', '1° Grupo A', 'Mejor 3° (#4)')}
+          ${renderCard(st.knockout[1], 'O2 · 2B vs 2F', '2° Grupo B', '2° Grupo F')}
+          ${renderCard(st.knockout[2], 'O3 · 1C vs 3°', '1° Grupo C', 'Mejor 3° (#3)')}
+          ${renderCard(st.knockout[3], 'O4 · 1E vs 2D', '1° Grupo E', '2° Grupo D')}
+          ${renderCard(st.knockout[4], 'O5 · 1B vs 3°', '1° Grupo B', 'Mejor 3° (#2)')}
+          ${renderCard(st.knockout[5], 'O6 · 2A vs 2C', '2° Grupo A', '2° Grupo C')}
+          ${renderCard(st.knockout[6], 'O7 · 1D vs 3°', '1° Grupo D', 'Mejor 3° (#1)')}
+          ${renderCard(st.knockout[7], 'O8 · 1F vs 2E', '1° Grupo F', '2° Grupo E')}
+        </div>
+        <div class="wc-col">
+          <div class="wc-col-title">CUARTOS</div>
+          ${renderCard(st.knockout[8], 'QF 1', 'Ganador O1', 'Ganador O2')}
+          ${renderCard(st.knockout[9], 'QF 2', 'Ganador O3', 'Ganador O4')}
+          ${renderCard(st.knockout[10], 'QF 3', 'Ganador O5', 'Ganador O6')}
+          ${renderCard(st.knockout[11], 'QF 4', 'Ganador O7', 'Ganador O8')}
         </div>
         <div class="wc-col">
           <div class="wc-col-title">SEMIFINALES</div>
-          ${renderCard(st.knockout[4], 'SEMIFINAL 1', 'Ganador QF 1', 'Ganador QF 2')}
-          ${renderCard(st.knockout[5], 'SEMIFINAL 2', 'Ganador QF 3', 'Ganador QF 4')}
+          ${renderCard(st.knockout[12], 'SEMIFINAL 1', 'Ganador QF 1', 'Ganador QF 2')}
+          ${renderCard(st.knockout[13], 'SEMIFINAL 2', 'Ganador QF 3', 'Ganador QF 4')}
         </div>
         <div class="wc-col">
-          <div class="wc-col-title">🏆 GRAN FINAL</div>
-          ${renderCard(st.knockout[6], 'FINAL MUNDIAL', 'Ganador SF 1', 'Ganador SF 2')}
+          <div class="wc-col-title">🏆 FINAL</div>
+          ${renderCard(st.knockout[14], 'GRAN FINAL', 'Ganador SF 1', 'Ganador SF 2')}
         </div>
       </div>
     `;
