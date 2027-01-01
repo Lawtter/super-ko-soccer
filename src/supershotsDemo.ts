@@ -13,6 +13,7 @@ import { audio } from './audio/RetroAudio';
 
 type DemoShotId =
   | 'classic'
+  | 'fire'
   | 'shark'
   | 'meteor'
   | 'lightning'
@@ -52,10 +53,18 @@ const SHOTS: ShotSpec[] = [
   {
     id: 'classic',
     emoji: '⚽',
-    name: 'SÚPER TIRO CLÁSICO (BASE)',
+    name: 'SÚPER TIRO CLÁSICO (BASE ♀)',
     short: 'Balón gigante cambiante de color con ondas expansivas',
-    detail: 'Tiro por defecto de todo equipo (sin mejora Nv.2): el balón crece ~1.7x, cambia de color con halo neón y lanza ondas expansivas hacia el arco.',
+    detail: 'Tiro base femenino (sin mejora Nv.2): el balón crece ~1.7x, cambia de color con halo neón y lanza ondas expansivas hacia el arco.',
     color: '#38bdf8',
+  },
+  {
+    id: 'fire',
+    emoji: '🔥',
+    name: 'TIRO FUEGO (BASE ♂)',
+    short: 'Balón ardiendo con gran estela de fuego como en la portada',
+    detail: 'Tiro básico masculino (sin mejora Nv.2): el balón se enciende en llamas doradas y naranjas dejando una potente estela de fuego y chispas rumbo al arco.',
+    color: '#f97316',
   },
   {
     id: 'shark',

@@ -537,7 +537,11 @@ function drawTeamCard(
     (rawCustomShot === 'beer' && division !== 'male')
       ? null
       : rawCustomShot;
-  const shotLabel = customShot ? SUPER_SHOT_NAMES[customShot] : team.superShotName;
+  const shotLabel = customShot
+    ? SUPER_SHOT_NAMES[customShot]
+    : team.superShot === 'classic' && division === 'male'
+      ? SUPER_SHOT_NAMES.fire
+      : team.superShotName;
 
   // Etiqueta del Súper Tiro en cápsula Liquid Glass sutil
   drawLiquidGlassRect(ctx, x + 8, y + 86, w - 74, 20, 10, {

@@ -6,19 +6,34 @@ import {
   type ShopCategory,
   type ShopItem,
 } from '../data/shopCatalog';
-import { buildPlayerCosmetics, TEAMS, type PlayerCosmetics, type SuperShotType } from '../data/teams';
+import {
+  LINEUP_SLOTS,
+  RECRUIT_PLAYERS,
+  RECRUIT_TRAITS,
+  type RecruitPlayerDef,
+} from '../data/recruitPlayers';
+import {
+  buildPlayerCosmetics,
+  SUPER_SHOT_NAMES,
+  TEAMS,
+  type PlayerCosmetics,
+  type SuperShotType,
+} from '../data/teams';
 import { drawLayeredPlayer } from '../sprites/LayeredPlayer';
 import { drawBall } from '../sprites/PitchRenderer';
 import { playerProfile } from '../state/PlayerProfile';
 import { audio } from '../audio/RetroAudio';
 
-const CATEGORY_TABS: Array<{ id: ShopCategory; label: string }> = [
+type ShopTabId = ShopCategory | 'players';
+
+const CATEGORY_TABS: Array<{ id: ShopTabId; label: string }> = [
   { id: 'skin', label: '✨ Tamaño/HD' },
   { id: 'hair', label: '💇 Peinados' },
   { id: 'beard', label: '🧔 Barbas' },
   { id: 'accessory', label: '🎩 Accesorios' },
   { id: 'kit', label: '👕 Uniformes' },
   { id: 'supershot', label: '⚡ Súper Tiros' },
+  { id: 'players', label: '⭐ Jugadores' },
 ];
 
 export class ShopModal {
@@ -34,9 +49,10 @@ export class ShopModal {
   private previewDescEl: HTMLDivElement;
   private feedbackEl: HTMLDivElement;
 
-  private activeCategory: ShopCategory = 'skin';
+  private activeCategory: ShopTabId = 'skin';
   private hoveredItem: ShopItem | null = null;
   private selectedPreviewItem: ShopItem | null = null;
+  private selectedRecruit: RecruitPlayerDef | null = null;
   private shotPreviewTimer = 0;
   private currentTeamIdx = 0;
   private isOpen = false;
@@ -128,9 +144,10 @@ export class ShopModal {
     return this.isOpen;
   }
 
-  public open(teamIdx: number, onClose?: () => void): void {
+  public open(teamIdx: number, onClose?: () => void, initialTab?: ShopTabId): void {
     this.currentTeamIdx = teamIdx;
     this.onCloseCb = onClose ?? null;
+    if (initialTab) this.activeCategory = initialTab;
     this.hoveredItem = null;
     this.feedbackEl.textContent = '';
     this.isOpen = true;
@@ -310,11 +327,109 @@ export class ShopModal {
     this.renderAvatarQuickControls();
 
     const curGender = playerProfile.data.avatar.gender;
+    this.gridEl.innerHTML = '';
+
+    // --- PESTAÑA FICHAJES: COMPRA DE JUGADORES ESTRELLA Y ASIGNACIÓN DE POSICIÓN ---
+    if (this.activeCategory === 'players') {
+      const recruits = RECRUIT_PLAYERS.filter((r) => r.gender === curGender);
+      if (!this.selectedRecruit || this.selectedRecruit.gender !== curGender) {
+        this.selectedRecruit = recruits[0] ?? null;
+      }
+      recruits.forEach((rec) => {
+        const owned = playerProfile.isRecruitOwned(rec.id);
+        const assignedSlot = playerProfile.getRecruitAssignedSlot(curGender, rec.id);
+        const trait = RECRUIT_TRAITS[rec.trait];
+        const isDiamond = rec.currency === 'diamonds';
+        const isSelected = this.selectedRecruit?.id === rec.id;
+
+        const card = document.createElement('div');
+        card.className = `shop-item recruit-card rarity-${rec.rarity}${assignedSlot >= 0 ? ' equipped' : ''}${isSelected ? ' previewing' : ''}`;
+
+        const recSlotDef = LINEUP_SLOTS[rec.recommendedSlot];
+        const slotButtonsHtml = owned
+          ? `<div class="recruit-slot-row">
+              ${LINEUP_SLOTS.map(
+                (sl) =>
+                  `<button type="button" class="recruit-slot-btn${assignedSlot === sl.index ? ' active' : ''}" data-slot="${sl.index}" title="${sl.label}">${sl.code}</button>`
+              ).join('')}
+              <button type="button" class="recruit-slot-btn bench${assignedSlot < 0 ? ' active' : ''}" data-slot="-1" title="Dejar en banca">Banca</button>
+            </div>`
+          : `<button type="button" class="item-action ${isDiamond ? 'is-diamond' : 'is-buy'}" data-buy-recruit="1">${isDiamond ? `💎 ${rec.price}` : `⚽ ${rec.price}`}</button>`;
+
+        card.innerHTML = `
+          <div class="item-top">
+            <span class="item-badge">${trait.emoji}</span>
+            <span class="item-rarity">${rec.rarity.toUpperCase()}</span>
+          </div>
+          <div class="item-name">${rec.name} "${rec.nickname}"</div>
+          <div class="item-desc"><strong>${trait.label}:</strong> ${trait.desc}</div>
+          <div class="item-upgrade-hint">⚡ Súper Tiro: <strong>${SUPER_SHOT_NAMES[rec.superShot]}</strong> · Ideal: ${recSlotDef.emoji} ${recSlotDef.code}</div>
+          ${slotButtonsHtml}
+        `;
+
+        card.addEventListener('mouseenter', () => {
+          this.selectedRecruit = rec;
+          this.previewNameEl.textContent = `${trait.emoji} ${rec.name} "${rec.nickname}"`;
+          this.previewDescEl.textContent = `${trait.label} · ${SUPER_SHOT_NAMES[rec.superShot]}`;
+        });
+
+        card.addEventListener('click', (e) => {
+          const target = e.target as HTMLElement | null;
+          this.selectedRecruit = rec;
+          this.shotPreviewTimer = 0;
+          this.previewNameEl.textContent = `${trait.emoji} ${rec.name} "${rec.nickname}"`;
+          this.previewDescEl.textContent = `${trait.label} · ${SUPER_SHOT_NAMES[rec.superShot]}`;
+
+          const buyBtn = target?.closest('[data-buy-recruit]') as HTMLElement | null;
+          if (buyBtn && !owned) {
+            const res = playerProfile.buyRecruit(rec);
+            if (res === 'bought') {
+              const slotNow = playerProfile.getRecruitAssignedSlot(curGender, rec.id);
+              const posMsg = slotNow >= 0 ? ` asignado a ${LINEUP_SLOTS[slotNow].code}` : '';
+              this.feedbackEl.textContent = `⭐ ¡Fichaste a ${rec.name} "${rec.nickname}"${posMsg}!`;
+              this.feedbackEl.className = 'shop-feedback ok';
+              audio.goal();
+            } else {
+              this.feedbackEl.textContent = isDiamond
+                ? `Te faltan ${rec.price - playerProfile.data.diamonds} 💎 para fichar a ${rec.name}.`
+                : `Te faltan ${rec.price - playerProfile.data.coins} ⚽ para fichar a ${rec.name}.`;
+              this.feedbackEl.className = 'shop-feedback warn';
+              audio.tackle();
+            }
+            this.refresh();
+            return;
+          }
+
+          const slotBtn = target?.closest('.recruit-slot-btn') as HTMLElement | null;
+          if (slotBtn && owned) {
+            const slotIdx = Number(slotBtn.dataset.slot);
+            if (slotIdx < 0) {
+              const prev = playerProfile.getRecruitAssignedSlot(curGender, rec.id);
+              if (prev >= 0) playerProfile.assignRecruitToSlot(curGender, prev, null);
+              this.feedbackEl.textContent = `${rec.name} pasó a la banca.`;
+            } else {
+              playerProfile.assignRecruitToSlot(curGender, slotIdx, rec.id);
+              this.feedbackEl.textContent = `✓ ${rec.name} titular en ${LINEUP_SLOTS[slotIdx].emoji} ${LINEUP_SLOTS[slotIdx].label} (${LINEUP_SLOTS[slotIdx].code})`;
+            }
+            this.feedbackEl.className = 'shop-feedback ok';
+            audio.confirm();
+            this.refresh();
+            return;
+          }
+
+          audio.blip();
+          this.refresh();
+        });
+
+        this.gridEl.appendChild(card);
+      });
+      return;
+    }
+
     const items = SHOP_CATALOG.filter(
       (i) => i.category === this.activeCategory && (!i.genderOnly || i.genderOnly === curGender)
     );
 
-    this.gridEl.innerHTML = '';
     items.forEach((item) => {
       const owned = playerProfile.isOwned(item.id);
       const equipped = playerProfile.isEquipped(item);
@@ -444,6 +559,11 @@ export class ShopModal {
 
   private getPreviewCosmetics(): PlayerCosmetics {
     const team = TEAMS[this.currentTeamIdx] ?? TEAMS[0];
+    if (this.activeCategory === 'players' && this.selectedRecruit) {
+      const isGk = this.selectedRecruit.recommendedSlot === 0;
+      const base = buildPlayerCosmetics(team, this.selectedRecruit.recommendedSlot, isGk, false, this.selectedRecruit.gender);
+      return playerProfile.applyRecruitCosmetics(base, this.selectedRecruit, isGk);
+    }
     const base = buildPlayerCosmetics(team, 5, false, true, playerProfile.data.avatar.gender);
     const applied = playerProfile.applyToCaptainCosmetics(base);
 

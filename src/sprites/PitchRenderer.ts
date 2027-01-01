@@ -938,6 +938,108 @@ function drawBallCore(
     return;
   }
 
+  // --- TIRO FUEGO (POR DEFECTO MASCULINO): balón envuelto en llamas con gran estela de fuego como en la portada ---
+  if (ball.superType === 'fire') {
+    const now = performance.now() / 1000;
+    const cy = by - bz;
+    const dir = (ball.vx ?? 1) >= 0 ? 1 : -1;
+    const r = 7.2 + Math.sin(now * 20) * 0.5;
+
+    ctx.save();
+    // 1. Gran estela de llamas cometa detrás del balón (3 capas: rojo -> naranja -> amarillo vivo)
+    const tailLen = 36 + Math.sin(now * 24) * 5;
+    const flameLayers: Array<{ len: number; spread: number; color: string; alpha: number }> = [
+      { len: tailLen, spread: r * 1.45, color: '#dc2626', alpha: 0.78 },
+      { len: tailLen * 0.78, spread: r * 1.15, color: '#f97316', alpha: 0.88 },
+      { len: tailLen * 0.52, spread: r * 0.78, color: '#fde047', alpha: 0.94 },
+    ];
+    for (let li = 0; li < flameLayers.length; li++) {
+      const fl = flameLayers[li];
+      const wob1 = Math.sin(now * 28 + li * 1.7) * 3.2;
+      const wob2 = Math.cos(now * 33 + li * 2.3) * 2.6;
+      ctx.fillStyle = fl.color;
+      ctx.globalAlpha = fl.alpha;
+      ctx.beginPath();
+      ctx.moveTo(bx + dir * (r * 0.6), cy);
+      ctx.quadraticCurveTo(
+        bx - dir * (fl.len * 0.35),
+        cy - fl.spread + wob1,
+        bx - dir * fl.len,
+        cy - fl.spread * 0.15 + wob2
+      );
+      ctx.lineTo(bx - dir * (fl.len * 0.72), cy + wob1 * 0.4);
+      ctx.lineTo(bx - dir * (fl.len * 0.94), cy + fl.spread * 0.25 - wob2);
+      ctx.quadraticCurveTo(
+        bx - dir * (fl.len * 0.35),
+        cy + fl.spread - wob1,
+        bx + dir * (r * 0.6),
+        cy
+      );
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // 2. Chispas / brasas ardientes volando por la estela
+    for (let s = 0; s < 8; s++) {
+      const p = (now * 4.5 + s * 0.19) % 1;
+      const sx = bx - dir * (r + p * (tailLen + 6));
+      const sy = cy + Math.sin(s * 3.7 + now * 16) * (r * 1.15) - p * 4;
+      const sr = (1 - p) * 2.1 + 0.5;
+      ctx.fillStyle = s % 2 === 0 ? '#fef08a' : '#fb923c';
+      ctx.globalAlpha = (1 - p) * 0.95;
+      ctx.beginPath();
+      ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // 3. Corona de fuego brillante rodeando el balón
+    const aura = ctx.createRadialGradient(bx, cy, r * 0.4, bx, cy, r + 9);
+    aura.addColorStop(0, 'rgba(254, 240, 138, 0.9)');
+    aura.addColorStop(0.5, 'rgba(249, 115, 22, 0.55)');
+    aura.addColorStop(1, 'rgba(220, 38, 38, 0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(bx, cy, r + 9, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 4. Balón clásico girando con brillo incandescente de fuego
+    ctx.translate(bx, cy);
+    ctx.rotate(ball.spin * 1.5);
+    const ballGrad = ctx.createRadialGradient(-2, -2, 1, 0, 0, r);
+    ballGrad.addColorStop(0, '#fffbeb');
+    ballGrad.addColorStop(0.7, '#fed7aa');
+    ballGrad.addColorStop(1, '#f97316');
+    ctx.fillStyle = ballGrad;
+    ctx.strokeStyle = '#7c2d12';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Pentágonos clásicos del balón
+    ctx.fillStyle = '#1c1917';
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.34, 0, Math.PI * 2);
+    ctx.fill();
+    for (let k = 0; k < 5; k++) {
+      const a = (k / 5) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * r * 0.72, Math.sin(a) * r * 0.72, r * 0.22, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Reflejo blanco ardiente
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.beginPath();
+    ctx.arc(-r * 0.3, -r * 0.3, r * 0.24, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    return;
+  }
+
   // --- TIRO CUBO DE RUBIK ---
   if (ball.superType === 'rubik') {
     const colors = ['#ef4444', '#3b82f6', '#facc15', '#22c55e', '#f97316', '#ffffff'];

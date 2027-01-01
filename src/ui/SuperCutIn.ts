@@ -13,6 +13,7 @@ export interface SuperCutInState {
 }
 
 const SHOT_SHOUTS: Record<string, string> = {
+  'TIRO FUEGO': '¡BALÓN DE FUEGO!',
   'TIRO TIBURÓN': '¡MUERDE, TIBURÓN!',
   'TIRO METEORITO': '¡CAEN DEL CIELO!',
   'TIRO RELÁMPAGO': '¡DESCARGA TOTAL!',

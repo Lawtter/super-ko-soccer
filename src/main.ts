@@ -19,6 +19,7 @@ import {
 import { drawLayeredPlayer } from './sprites/LayeredPlayer';
 import { drawHud } from './ui/HudRenderer';
 import { ShopModal } from './ui/ShopModal';
+import { HalftimeModal } from './ui/HalftimeModal';
 import { LanClient, type LanRoomState, type NetMatchSnapshot } from './net/LanClient';
 import { LanLobbyModal } from './ui/LanLobbyModal';
 import { type InputSnapshot } from './engine/InputManager';
@@ -288,6 +289,29 @@ shopBtn?.addEventListener('click', () => {
     engine.phase = 'paused';
   }
   shopModal.open(selectState.userTeamIdx);
+});
+
+const halftimeModal = new HalftimeModal({
+  onStartSecondHalf: (tacticId) => {
+    const idx = TACTICS.findIndex((t) => t.id === tacticId);
+    if (idx >= 0) selectState.tacticIdx = idx;
+    if (engine && engine.phase === 'halftime') {
+      engine.setTactic(tacticId);
+      engine.applyUserLineupChanges();
+      engine.startSecondHalf();
+      sendHostSnapshot(0.016, true);
+    }
+  },
+  onOpenShop: () => {
+    playerProfile.setAvatarGender(selectState.division);
+    shopModal.open(
+      selectState.userTeamIdx,
+      () => {
+        if (halftimeModal.openState) halftimeModal.refresh();
+      },
+      'players'
+    );
+  },
 });
 
 const gameMenuOverlay = document.getElementById('game-menu-modal') as HTMLElement | null;
@@ -924,17 +948,24 @@ function update(dt: number): void {
 
     if (engine.phase === 'halftime') {
       sendHostSnapshot(dt);
-      const dir = inp.rightJustPressed ? 1 : inp.leftJustPressed ? -1 : 0;
-      if (dir !== 0) {
-        selectState.tacticIdx = (selectState.tacticIdx + dir + TACTICS.length) % TACTICS.length;
-        engine.setTactic(TACTICS[selectState.tacticIdx].id);
-        audio.blip();
+      if (!halftimeModal.openState && !shopModal.openState) {
+        halftimeModal.open(
+          engine.teams[0].name,
+          engine.teams[1].name,
+          engine.score,
+          selectState.division,
+          TACTICS[selectState.tacticIdx]?.id ?? 'balanced'
+        );
       }
-      if (inp.startJustPressed || inp.aJustPressed || inp.bJustPressed) {
+      if (inp.startJustPressed && halftimeModal.openState && !shopModal.openState) {
+        halftimeModal.close();
+        engine.applyUserLineupChanges();
         engine.startSecondHalf();
         sendHostSnapshot(dt, true);
       }
       return;
+    } else if (halftimeModal.openState) {
+      halftimeModal.close();
     }
 
     if (engine.phase === 'fulltime') {

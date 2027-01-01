@@ -6,6 +6,7 @@ import {
   type ShopCategory,
   type ShopItem,
 } from '../data/shopCatalog';
+import { getRecruitById, RECRUIT_PLAYERS, type RecruitPlayerDef } from '../data/recruitPlayers';
 import type { GenderDivision, PlayerCosmetics, SuperShotType } from '../data/teams';
 
 const STORAGE_KEY = 'super_ko_soccer_profile_v2';
@@ -18,6 +19,10 @@ export interface PlayerProfileData {
   ownedHairColors: string[];
   /** Súper Tiros mejorados a Nivel 2 (efecto especial adicional activado) */
   upgradedSuperShots: SuperShotType[];
+  /** Jugadores estrella fichados en la Tienda */
+  ownedRecruits: string[];
+  /** Alineación titular de 6 posiciones (0=GK, 1=DF1, 2=DF2, 3=MF1, 4=MF2, 5=CAP) por división */
+  lineup: Record<GenderDivision, Array<string | null>>;
   equipped: Record<ShopCategory, string>;
   avatar: {
     gender: GenderDivision;
@@ -62,6 +67,11 @@ const DEFAULT_PROFILE: PlayerProfileData = {
   ],
   ownedHairColors: ['hc_black', 'hc_brown', 'hc_blonde'],
   upgradedSuperShots: [],
+  ownedRecruits: [],
+  lineup: {
+    male: [null, null, null, null, null, null],
+    female: [null, null, null, null, null, null],
+  },
   equipped: {
     skin: 'skin_8bit',
     hair: 'hair_default',
@@ -109,6 +119,19 @@ class PlayerProfileStore {
         upgradedSuperShots: Array.isArray(parsed.upgradedSuperShots)
           ? Array.from(new Set(parsed.upgradedSuperShots))
           : [],
+        ownedRecruits: Array.isArray(parsed.ownedRecruits)
+          ? Array.from(new Set(parsed.ownedRecruits))
+          : [],
+        lineup: {
+          male:
+            Array.isArray(parsed.lineup?.male) && parsed.lineup!.male.length === 6
+              ? [...parsed.lineup!.male]
+              : [null, null, null, null, null, null],
+          female:
+            Array.isArray(parsed.lineup?.female) && parsed.lineup!.female.length === 6
+              ? [...parsed.lineup!.female]
+              : [null, null, null, null, null, null],
+        },
         equipped: { ...DEFAULT_PROFILE.equipped, ...(parsed.equipped ?? {}) },
         avatar: { ...DEFAULT_PROFILE.avatar, ...(parsed.avatar ?? {}) },
         stats: { ...DEFAULT_PROFILE.stats, ...(parsed.stats ?? {}) },
@@ -140,7 +163,75 @@ class PlayerProfileStore {
     this.data.diamonds = Math.max(this.data.diamonds, 99);
     this.data.ownedIds = SHOP_CATALOG.map((i) => i.id);
     this.data.ownedHairColors = AVATAR_HAIR_COLORS.map((c) => c.id);
+    this.data.ownedRecruits = RECRUIT_PLAYERS.map((r) => r.id);
     this.save();
+  }
+
+  public isRecruitOwned(recruitId: string): boolean {
+    return this.data.ownedRecruits.includes(recruitId);
+  }
+
+  public buyRecruit(recruit: RecruitPlayerDef): 'owned' | 'bought' | 'insufficient' {
+    if (this.isRecruitOwned(recruit.id)) return 'owned';
+    if (recruit.currency === 'diamonds') {
+      if (this.data.diamonds < recruit.price) return 'insufficient';
+      this.data.diamonds -= recruit.price;
+    } else {
+      if (this.data.coins < recruit.price) return 'insufficient';
+      this.data.coins -= recruit.price;
+    }
+    this.data.ownedRecruits.push(recruit.id);
+    // Si su posición recomendada está libre, asignarlo automáticamente!
+    const line = this.data.lineup[recruit.gender];
+    if (line && !line[recruit.recommendedSlot]) {
+      line[recruit.recommendedSlot] = recruit.id;
+    }
+    this.save();
+    return 'bought';
+  }
+
+  public getLineup(gender: GenderDivision): Array<string | null> {
+    return this.data.lineup[gender] ?? [null, null, null, null, null, null];
+  }
+
+  public getRecruitAtSlot(gender: GenderDivision, slotIdx: number): RecruitPlayerDef | undefined {
+    const id = this.getLineup(gender)[slotIdx];
+    if (!id || !this.isRecruitOwned(id)) return undefined;
+    return getRecruitById(id);
+  }
+
+  public getRecruitAssignedSlot(gender: GenderDivision, recruitId: string): number {
+    return this.getLineup(gender).indexOf(recruitId);
+  }
+
+  public assignRecruitToSlot(gender: GenderDivision, slotIdx: number, recruitId: string | null): void {
+    if (slotIdx < 0 || slotIdx > 5) return;
+    const line = this.data.lineup[gender];
+    if (!line) return;
+    if (recruitId) {
+      if (!this.isRecruitOwned(recruitId)) return;
+      // Quitar de cualquier posición anterior para no duplicar al jugador en cancha
+      for (let i = 0; i < line.length; i++) {
+        if (line[i] === recruitId) line[i] = null;
+      }
+      line[slotIdx] = recruitId;
+    } else {
+      line[slotIdx] = null;
+    }
+    this.save();
+  }
+
+  /** Aplica el look de un jugador fichado sobre el uniforme base del equipo */
+  public applyRecruitCosmetics(base: PlayerCosmetics, recruit: RecruitPlayerDef, isKeeper: boolean): PlayerCosmetics {
+    const out = this.applyToTeammateCosmetics(base, isKeeper);
+    out.gender = recruit.gender;
+    out.skin = recruit.look.skin;
+    out.hairStyle = recruit.look.hairStyle;
+    out.hairColor = recruit.look.hairColor;
+    out.beard = recruit.gender === 'female' ? 'none' : recruit.look.beard;
+    out.accessory = recruit.look.accessory;
+    out.accessoryColor = recruit.look.accessoryColor;
+    return out;
   }
 
   public setAvatarGender(gender: GenderDivision): void {

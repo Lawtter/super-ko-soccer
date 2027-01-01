@@ -31,6 +31,7 @@ import type {
 } from '../sprites/PitchRenderer';
 import type { NetMatchSnapshot } from '../net/LanClient';
 import { playerProfile } from '../state/PlayerProfile';
+import type { RecruitTraitId } from '../data/recruitPlayers';
 import type { RenderablePlayer } from '../sprites/LayeredPlayer';
 import { audio } from '../audio/RetroAudio';
 import type { InputSnapshot } from './InputManager';
@@ -49,7 +50,11 @@ export type PlayerRole = 'gk' | 'def' | 'mid' | 'captain';
 export interface PlayerEntity extends RenderablePlayer {
   id: number;
   teamIndex: 0 | 1; // 0 = usuario (ataca derecha), 1 = CPU (ataca izquierda)
+  slotIndex: number; // 0=GK, 1=DF1, 2=DF2, 3=MF1, 4=MF2, 5=CAP
   role: PlayerRole;
+  recruitId?: string;
+  recruitTrait?: RecruitTraitId;
+  recruitSuperShot?: SuperShotType;
   homeX: number;
   homeY: number;
   vx: number;
@@ -383,17 +388,37 @@ export class GameEngine {
         const hx = teamIndex === 0 ? slot.x : GAME_CONFIG.WORLD_W - slot.x;
         const hy = slot.y;
         const teamDiv = this.teamDivisions[teamIndex];
+        const recruit = teamIndex === 0 ? playerProfile.getRecruitAtSlot(teamDiv, idx) : undefined;
         const baseCosmetics = buildPlayerCosmetics(team, idx, isKeeper, slot.isCaptain, teamDiv);
-        const cosmetics =
-          teamIndex === 0 && slot.isCaptain
+        const cosmetics = recruit
+          ? playerProfile.applyRecruitCosmetics(baseCosmetics, recruit, isKeeper)
+          : teamIndex === 0 && slot.isCaptain
             ? { ...playerProfile.applyToCaptainCosmetics(baseCosmetics), gender: teamDiv }
             : teamIndex === 0
               ? playerProfile.applyToTeammateCosmetics(baseCosmetics, isKeeper)
               : baseCosmetics;
+
+        let pMaxHp = isKeeper ? 90 : baseHp;
+        let pSpeed = slot.isCaptain ? baseSpeed + 8 : isKeeper ? baseSpeed + 10 : baseSpeed;
+        let pPower = slot.isCaptain ? basePower + 16 : basePower;
+        if (recruit) {
+          if (recruit.trait === 'speed') pSpeed = Math.round(pSpeed * 1.18);
+          else if (recruit.trait === 'power') pPower = Math.round(pPower * 1.22);
+          else if (recruit.trait === 'tank') pMaxHp += 28;
+          else if (recruit.trait === 'keeper') {
+            pMaxHp += 28;
+            pSpeed = Math.round(pSpeed * 1.12);
+          }
+        }
+
         const p: PlayerEntity = {
           id: id++,
           teamIndex,
+          slotIndex: idx,
           role: slot.role,
+          recruitId: recruit?.id,
+          recruitTrait: recruit?.trait,
+          recruitSuperShot: recruit?.superShot,
           homeX: hx,
           homeY: hy,
           x: hx,
@@ -412,10 +437,10 @@ export class GameEngine {
           isKeeper,
           hasBall: false,
           flashTimer: 0,
-          hp: isKeeper ? 90 : baseHp,
-          maxHp: isKeeper ? 90 : baseHp,
-          speed: slot.isCaptain ? baseSpeed + 8 : isKeeper ? baseSpeed + 10 : baseSpeed,
-          power: slot.isCaptain ? basePower + 16 : basePower,
+          hp: pMaxHp,
+          maxHp: pMaxHp,
+          speed: pSpeed,
+          power: pPower,
           stateTimer: 0,
           koTimer: 0,
           koMaxDuration: GAME_CONFIG.KO_DURATION,
@@ -592,6 +617,47 @@ export class GameEngine {
     this.tacticId = tactic;
   }
 
+  /** Aplica cambios de jugadores fichados realizados en el entretiempo sobre el equipo del usuario (teamIndex 0) */
+  public applyUserLineupChanges(): void {
+    const team = this.teams[0];
+    const teamDiv = this.teamDivisions[0];
+    const baseSpeed = (52 + team.stats.speed * 5) * this.pitch.speedScale;
+    const basePower = 148 + team.stats.power * 12;
+    const baseHp = 84 + team.stats.toughness * 8;
+
+    for (const p of this.players) {
+      if (p.teamIndex !== 0) continue;
+      const idx = p.slotIndex;
+      const recruit = playerProfile.getRecruitAtSlot(teamDiv, idx);
+      const baseCosmetics = buildPlayerCosmetics(team, idx, p.isKeeper, p.isCaptain, teamDiv);
+      p.cosmetics = recruit
+        ? playerProfile.applyRecruitCosmetics(baseCosmetics, recruit, p.isKeeper)
+        : p.isCaptain
+          ? { ...playerProfile.applyToCaptainCosmetics(baseCosmetics), gender: teamDiv }
+          : playerProfile.applyToTeammateCosmetics(baseCosmetics, p.isKeeper);
+
+      let pMaxHp = p.isKeeper ? 90 : baseHp;
+      let pSpeed = p.isCaptain ? baseSpeed + 8 : p.isKeeper ? baseSpeed + 10 : baseSpeed;
+      let pPower = p.isCaptain ? basePower + 16 : basePower;
+      if (recruit) {
+        if (recruit.trait === 'speed') pSpeed = Math.round(pSpeed * 1.18);
+        else if (recruit.trait === 'power') pPower = Math.round(pPower * 1.22);
+        else if (recruit.trait === 'tank') pMaxHp += 28;
+        else if (recruit.trait === 'keeper') {
+          pMaxHp += 28;
+          pSpeed = Math.round(pSpeed * 1.12);
+        }
+      }
+      p.recruitId = recruit?.id;
+      p.recruitTrait = recruit?.trait;
+      p.recruitSuperShot = recruit?.superShot;
+      p.maxHp = pMaxHp;
+      p.hp = pMaxHp;
+      p.speed = pSpeed;
+      p.power = pPower;
+    }
+  }
+
   public startSecondHalf(): void {
     this.half = 2;
     this.clockSec = GAME_CONFIG.HALF_DURATION_SEC;
@@ -625,7 +691,11 @@ export class GameEngine {
 
   private addSuperCharge(team: 0 | 1, amount: number): void {
     const prev = this.superCharge[team];
-    this.superCharge[team] = Math.min(GAME_CONFIG.SUPER_MAX, prev + amount);
+    const hasComboStar =
+      team === 0 &&
+      this.players.some((pl) => pl.teamIndex === 0 && pl.recruitTrait === 'combo' && pl.koTimer <= 0);
+    const boosted = hasComboStar ? amount * 1.3 : amount;
+    this.superCharge[team] = Math.min(GAME_CONFIG.SUPER_MAX, prev + boosted);
     if (amount >= 10) {
       this.superFlashTimer[team] = 0.35;
     }
@@ -1743,7 +1813,16 @@ export class GameEngine {
         (rawCustomShot === 'beer' && this.teamDivisions[shooter.teamIndex] !== 'male')
           ? null
           : rawCustomShot;
-      const superType: SuperShotType = customShot ?? this.teams[shooter.teamIndex].superShot;
+      // Si el tirador es un jugador fichado estrella, dispara su propio Súper Tiro especial!
+      // Si usa el tiro base ('classic') y es división masculina (♂), dispara el TIRO FUEGO de la portada!
+      const rawResolved: SuperShotType =
+        shooter.recruitSuperShot && (!shooter.isCaptain || !customShot)
+          ? shooter.recruitSuperShot
+          : customShot ?? this.teams[shooter.teamIndex].superShot;
+      const superType: SuperShotType =
+        rawResolved === 'classic' && this.teamDivisions[shooter.teamIndex] === 'male'
+          ? 'fire'
+          : rawResolved;
       let speed =
         superType === 'bowling'
           ? 155

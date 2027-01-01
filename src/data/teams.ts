@@ -1,5 +1,6 @@
 export type SuperShotType =
   | 'classic'
+  | 'fire'
   | 'shark'
   | 'meteor'
   | 'lightning'
@@ -97,6 +98,7 @@ export interface TeamDef {
 
 export const SUPER_SHOT_NAMES: Record<SuperShotType, string> = {
   classic: 'SÚPER TIRO',
+  fire: 'TIRO FUEGO',
   shark: 'TIRO TIBURÓN',
   meteor: 'TIRO METEORITO',
   lightning: 'TIRO RELÁMPAGO',
