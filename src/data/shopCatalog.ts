@@ -48,28 +48,28 @@ export const AVATAR_HAIR_COLORS = [
 ] as const;
 
 export const SHOP_CATALOG: ShopItem[] = [
-  // --- ESTILO DE AVATAR (2D HD incluido vs Pixel-Art 16-bit Retro y 2D HD Legendario en Tienda!) ---
+  // --- ESTILO DE AVATAR (Pixel-Art Común gratis vs 2D HD Épico y Legendario en Tienda!) ---
+  {
+    id: 'skin_8bit',
+    category: 'skin',
+    name: 'Avatar Pixel-Art Retro',
+    desc: 'Estilo retro pixelado clásico (♂ y ♀) incluido',
+    price: 0,
+    currency: 'coins',
+    rarity: 'comun',
+    badge: '🕹️',
+    skinStyle: '8bit',
+  },
   {
     id: 'skin_hd',
     category: 'skin',
     name: 'Avatar 2D HD Chibi-Anime',
-    desc: 'Estilo ilustrado 2D HD (♂ y ♀) incluido',
-    price: 0,
-    currency: 'coins',
-    rarity: 'comun',
-    badge: '✨',
-    skinStyle: 'hd',
-  },
-  {
-    id: 'skin_8bit',
-    category: 'skin',
-    name: 'Avatar Pixel-Art 16-bit',
-    desc: 'Estilo retro pixelado 16-bit (♂ y ♀) para todo tu equipo',
-    price: 20,
+    desc: 'Estilo ilustrado 2D HD fluido (♂ y ♀) para todo tu equipo',
+    price: 25,
     currency: 'coins',
     rarity: 'epico',
-    badge: '🕹️',
-    skinStyle: '8bit',
+    badge: '✨',
+    skinStyle: 'hd',
   },
   {
     id: 'skin_hd_legend',

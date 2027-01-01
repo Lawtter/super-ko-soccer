@@ -50,7 +50,7 @@ const DEFAULT_PROFILE: PlayerProfileData = {
   diamonds: 4, // 4 diamantes de bienvenida para probar artículos VIP
   winStreak: 0,
   ownedIds: [
-    'skin_hd',
+    'skin_8bit',
     'hair_default',
     'beard_none',
     'acc_default',
@@ -59,7 +59,7 @@ const DEFAULT_PROFILE: PlayerProfileData = {
   ],
   ownedHairColors: ['hc_black', 'hc_brown', 'hc_blonde'],
   equipped: {
-    skin: 'skin_hd',
+    skin: 'skin_8bit',
     hair: 'hair_default',
     beard: 'beard_none',
     accessory: 'acc_default',
