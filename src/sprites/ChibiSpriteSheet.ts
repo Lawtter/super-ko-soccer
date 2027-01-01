@@ -55,7 +55,12 @@ const femaleActionsSheetCache = new Map<string, HTMLCanvasElement>();
 const pixelMaleSheetCache = new Map<string, HTMLCanvasElement>();
 const pixelFemaleSheetCache = new Map<string, HTMLCanvasElement>();
 
-function ensureSheetLoaded(slot: RawSheetData, srcUrl: string, targetW: number): boolean {
+function ensureSheetLoaded(
+  slot: RawSheetData,
+  srcUrl: string,
+  targetW: number,
+  pixelated = false
+): boolean {
   if (slot.loaded && slot.pixels) return true;
   if (!slot.img && typeof Image !== 'undefined') {
     slot.img = new Image();
@@ -68,7 +73,7 @@ function ensureSheetLoaded(slot: RawSheetData, srcUrl: string, targetW: number):
       off.height = h;
       const octx = off.getContext('2d', { willReadFrequently: true });
       if (!octx) return;
-      octx.imageSmoothingEnabled = true;
+      octx.imageSmoothingEnabled = !pixelated;
       octx.drawImage(slot.img, 0, 0, w, h);
       slot.pixels = octx.getImageData(0, 0, w, h);
       slot.w = w;
@@ -247,9 +252,10 @@ function getCachedRecolor(
   shortsHex: string,
   skinHex: string,
   hairHex: string,
-  isKeeper: boolean
+  isKeeper: boolean,
+  pixelated = false
 ): HTMLCanvasElement | null {
-  if (!ensureSheetLoaded(slot, url, targetW)) return null;
+  if (!ensureSheetLoaded(slot, url, targetW, pixelated)) return null;
   const key = `${jerseyHex.toLowerCase()}|${shortsHex.toLowerCase()}|${skinHex.toLowerCase()}|${hairHex.toLowerCase()}|${isKeeper ? 'gk' : 'fp'}`;
   let cached = cache.get(key);
   if (!cached) {
@@ -307,7 +313,8 @@ function getPixelSheet(
   const raw = isFemale ? pixelFemaleRaw : pixelMaleRaw;
   const cache = isFemale ? pixelFemaleSheetCache : pixelMaleSheetCache;
   const url = isFemale ? './assets/player_pixel_female_sheet.png' : './assets/player_pixel_male_sheet.png';
-  return getCachedRecolor(raw, cache, url, 624, jerseyHex, shortsHex, skinHex, hairHex, isKeeper);
+  // Resolución retro 16-bit nítida (216px -> 72px por celda) sin suavizado para que se note bien el estilo pixelado frente al 2D HD!
+  return getCachedRecolor(raw, cache, url, 216, jerseyHex, shortsHex, skinHex, hairHex, isKeeper, true);
 }
 
 /**
