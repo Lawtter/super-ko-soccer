@@ -56,6 +56,10 @@ const maleBaldRun8Raw: RawSheetData = { img: null, loaded: false, pixels: null, 
 const femaleBaldRun8Raw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 8, rows: 1, chroma: 'green' };
 const pixelMaleBaldRun8Raw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 8, rows: 1, chroma: 'green' };
 const pixelFemaleBaldRun8Raw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 8, rows: 1, chroma: 'green' };
+const maleBaldHurricane8Raw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 8, rows: 1, chroma: 'green' };
+const femaleBaldHurricane8Raw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 8, rows: 1, chroma: 'green' };
+const pixelMaleBaldHurricane8Raw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 8, rows: 1, chroma: 'green' };
+const pixelFemaleBaldHurricane8Raw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 8, rows: 1, chroma: 'green' };
 const hairMaleRaw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 3, rows: 2, chroma: 'green' };
 const hairFemaleRaw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 3, rows: 2, chroma: 'green' };
 const pixelHairMaleRaw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 3, rows: 2, chroma: 'green' };
@@ -84,6 +88,10 @@ const maleBaldRun8Cache = new Map<string, HTMLCanvasElement>();
 const femaleBaldRun8Cache = new Map<string, HTMLCanvasElement>();
 const pixelMaleBaldRun8Cache = new Map<string, HTMLCanvasElement>();
 const pixelFemaleBaldRun8Cache = new Map<string, HTMLCanvasElement>();
+const maleBaldHurricane8Cache = new Map<string, HTMLCanvasElement>();
+const femaleBaldHurricane8Cache = new Map<string, HTMLCanvasElement>();
+const pixelMaleBaldHurricane8Cache = new Map<string, HTMLCanvasElement>();
+const pixelFemaleBaldHurricane8Cache = new Map<string, HTMLCanvasElement>();
 const hairMaleSheetCache = new Map<string, HTMLCanvasElement>();
 const hairFemaleSheetCache = new Map<string, HTMLCanvasElement>();
 const pixelHairMaleCache = new Map<string, HTMLCanvasElement>();
@@ -481,6 +489,46 @@ function getBaldRun8Sheet(
   );
 }
 
+function getBaldHurricane8Sheet(
+  isFemale: boolean,
+  isPixelMode: boolean,
+  jerseyHex: string,
+  shortsHex: string,
+  skinHex: string,
+  hairHex: string,
+  isKeeper: boolean
+): HTMLCanvasElement | null {
+  const raw = isFemale
+    ? isPixelMode
+      ? pixelFemaleBaldHurricane8Raw
+      : femaleBaldHurricane8Raw
+    : isPixelMode
+      ? pixelMaleBaldHurricane8Raw
+      : maleBaldHurricane8Raw;
+  const cache = isFemale
+    ? isPixelMode
+      ? pixelFemaleBaldHurricane8Cache
+      : femaleBaldHurricane8Cache
+    : isPixelMode
+      ? pixelMaleBaldHurricane8Cache
+      : maleBaldHurricane8Cache;
+  const url = isFemale
+    ? './assets/player_chibi_female_bald_hurricane8.png'
+    : './assets/player_chibi_male_bald_hurricane8.png';
+  return getCachedRecolor(
+    raw,
+    cache,
+    url,
+    isPixelMode ? 400 : 1120,
+    jerseyHex,
+    shortsHex,
+    skinHex,
+    hairHex,
+    isKeeper,
+    isPixelMode
+  );
+}
+
 /** Recolorea una hoja de peinados ilustrados 2D HD (chroma verde + teñido al color de pelo elegido en Tienda) */
 function getHairOverlaySheet(
   isFemale: boolean,
@@ -613,11 +661,13 @@ function renderPlayerSpriteInternal(
       : isFemale
         ? getFemaleActionsSheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
         : getActionsSheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper);
-  const hurricane8Sheet = !isFemale && !baldSheet
-    ? isPixelMode
-      ? getPixelHurricane8Sheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
-      : getHurricane8Sheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
-    : null;
+  const hurricane8Sheet = baldSheet
+    ? getBaldHurricane8Sheet(isFemale, isPixelMode, p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
+    : !isFemale
+      ? isPixelMode
+        ? getPixelHurricane8Sheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
+        : getHurricane8Sheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
+      : null;
   const femaleSheet = isFemale
     ? baldSheet
       ? baldSheet
@@ -694,12 +744,12 @@ function renderPlayerSpriteInternal(
   } else if (p.state === 'hurricane' && hurricane8Sheet) {
     // ¡BATIDORA 360° REAL DE 8 CUADROS EXTRAÍDA DE GOOGLE FLOW (giro completo frente -> perfil -> espalda -> frente)!
     activeSheet = hurricane8Sheet;
-    usedFemaleSheet = false;
+    usedFemaleSheet = isFemale;
     cellW = hurricane8Sheet.width / 8;
     cellH = hurricane8Sheet.height;
     col = Math.floor(p.animTime * 22) % 8;
     row = 0;
-    drawH = 34;
+    drawH = baldSheet ? 38.0 : 34;
     offsetY = -2;
   } else if (p.state === 'hurricane' && actionsSheet) {
     // ¡ANIMACIÓN GIRATORIA 360° DE BATIDORA CON ESTELA DE VIENTO!
@@ -1462,6 +1512,12 @@ function drawIllustratedHairOverlay(
   } else if (p.state === 'hurt' || p.state === 'recover' || p.state === 'grabbed') {
     hx = isFemale ? 0.8 : -2.4;
     hy = isFemale ? -18.6 : -18.0;
+  } else if (p.state === 'hurricane') {
+    // Durante la batidora 360° calva, mostrar peinado solo en cuadros frontales (0..5) para no tapar la espalda
+    const spinFrame = Math.floor(p.animTime * 22) % 8;
+    if (spinFrame >= 6) return;
+    hx = 0.6;
+    hy = -22.2;
   } else if (p.state === 'ko' || p.state === 'thrown') {
     hx = -3.8;
     hy = -17.4;
