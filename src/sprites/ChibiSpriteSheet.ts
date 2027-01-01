@@ -1397,37 +1397,35 @@ function drawIllustratedHairOverlay(
   // Si el peinado no usa capa trasera, saltamos el pase 'back'
   if (layer === 'back' && !cfg.splitBack) return;
 
-  // Posición exacta de la cabeza según pose en las hojas calvas 3x2
+  // Posición exacta de la cabeza según pose en las hojas calvas 3x2 (100% pegado al cráneo sin flotar al saltar/bajar!)
   let hx = 0.6;
   let hy = -23.4;
   let extraRot = 0;
   if (p.state === 'run' || p.state === 'jump') {
     hx = isFemale ? 1.8 : 1.6;
-    hy = isFemale ? -22.6 : -22.8;
-    extraRot = Math.sin(p.animTime * 14) * 0.04;
+    hy = isFemale ? -22.4 : -22.6;
   } else if (p.state === 'kick' || p.state === 'volley') {
     hx = isFemale ? 2.2 : -0.4;
-    hy = isFemale ? -22.2 : -22.4;
+    hy = isFemale ? -22.0 : -22.2;
   } else if (p.state === 'slide') {
     hx = isFemale ? -1.4 : -2.6;
-    hy = isFemale ? -19.2 : -18.2;
+    hy = isFemale ? -19.0 : -18.0;
     extraRot = -0.06;
   } else if (p.state === 'hurt' || p.state === 'recover' || p.state === 'grabbed') {
     hx = isFemale ? 0.8 : -2.4;
-    hy = isFemale ? -18.8 : -18.2;
+    hy = isFemale ? -18.6 : -18.0;
   } else if (p.state === 'ko' || p.state === 'thrown') {
     hx = -3.8;
-    hy = -17.6;
+    hy = -17.4;
     extraRot = -0.25;
   }
 
   const cw = hairSheet.width / 3;
   const ch = hairSheet.height / 2;
-  const bounce = p.state === 'run' ? Math.sin(p.animTime * 16) * 0.45 : 0;
 
   ctx.save();
   ctx.imageSmoothingEnabled = !isPixelMode;
-  ctx.translate(hx + cfg.ox, hy + cfg.oy + bounce);
+  ctx.translate(hx + cfg.ox, hy + cfg.oy);
   if (extraRot !== 0) ctx.rotate(extraRot);
 
   if (layer === 'front' && cfg.splitBack) {
