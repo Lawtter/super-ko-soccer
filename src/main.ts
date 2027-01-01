@@ -337,29 +337,81 @@ const worldCupModal = new WorldCupModal({
 
 const btnAEl = document.querySelector<HTMLButtonElement>('.btn-retro.btn-a');
 const btnACaptionEl = btnAEl?.parentElement?.querySelector<HTMLElement>('.btn-caption') ?? null;
+const btnBEl = document.querySelector<HTMLButtonElement>('.btn-retro.btn-b');
+const btnBCaptionEl = btnBEl?.parentElement?.querySelector<HTMLElement>('.btn-caption') ?? null;
+let grabMaxNotified = false;
 
 function syncDribbleButtonIndicator(): void {
-  if (!btnAEl || !btnACaptionEl) return;
   if (screen !== 'match' || !engine || engine.phase !== 'playing') {
-    btnAEl.classList.remove('dribble-ready', 'dribble-cd');
-    btnACaptionEl.textContent = 'BARRIDA';
+    if (btnAEl && btnACaptionEl) {
+      btnAEl.classList.remove('dribble-ready', 'dribble-cd');
+      btnACaptionEl.textContent = 'BARRIDA';
+    }
+    if (btnBEl && btnBCaptionEl) {
+      btnBEl.classList.remove('grab-charging', 'grab-max');
+      btnBEl.style.removeProperty('--grab-pct');
+      btnBCaptionEl.classList.remove('grab-max-caption');
+      btnBCaptionEl.textContent = 'TIRO / AGARRE';
+    }
+    grabMaxNotified = false;
     return;
   }
+
   const cap = engine.getUserCaptain();
-  if (cap?.hasBall) {
-    const cd = engine.dribbleDashCooldown[0];
-    if (cd <= 0.05) {
-      btnAEl.classList.add('dribble-ready');
-      btnAEl.classList.remove('dribble-cd');
-      btnACaptionEl.textContent = '⚡ DRIBLE';
+  const teamIdx = cap ? cap.teamIndex : 0;
+
+  if (btnAEl && btnACaptionEl) {
+    if (cap?.hasBall) {
+      const cd = engine.dribbleDashCooldown[teamIdx];
+      if (cd <= 0.05) {
+        btnAEl.classList.add('dribble-ready');
+        btnAEl.classList.remove('dribble-cd');
+        btnACaptionEl.textContent = '⚡ DRIBLE';
+      } else {
+        btnAEl.classList.remove('dribble-ready');
+        btnAEl.classList.add('dribble-cd');
+        btnACaptionEl.textContent = `⏳ ${Math.ceil(cd)}s`;
+      }
     } else {
-      btnAEl.classList.remove('dribble-ready');
-      btnAEl.classList.add('dribble-cd');
-      btnACaptionEl.textContent = `⏳ ${Math.ceil(cd)}s`;
+      btnAEl.classList.remove('dribble-ready', 'dribble-cd');
+      btnACaptionEl.textContent = 'BARRIDA';
     }
-  } else {
-    btnAEl.classList.remove('dribble-ready', 'dribble-cd');
-    btnACaptionEl.textContent = 'BARRIDA';
+  }
+
+  // Indicador de carga del agarre (Botón B) + aviso inconfundible al llegar al 100% (MAX)
+  if (btnBEl && btnBCaptionEl) {
+    const grab = engine.grabChargeState[teamIdx];
+    if (grab.active && grab.chargeTime > 0.05) {
+      const ratio = Math.min(1, grab.chargeTime / 0.95);
+      btnBEl.style.setProperty('--grab-pct', `${Math.round(ratio * 100)}%`);
+      if (ratio >= 0.98) {
+        btnBEl.classList.remove('grab-charging');
+        btnBEl.classList.add('grab-max');
+        btnBCaptionEl.classList.add('grab-max-caption');
+        btnBCaptionEl.textContent = '🔥 ¡SUELTA!';
+        if (!grabMaxNotified) {
+          grabMaxNotified = true;
+          audio.grabMaxReady();
+          try {
+            navigator.vibrate?.(35);
+          } catch {
+            // Navegador sin soporte de vibración
+          }
+        }
+      } else {
+        grabMaxNotified = false;
+        btnBEl.classList.add('grab-charging');
+        btnBEl.classList.remove('grab-max');
+        btnBCaptionEl.classList.remove('grab-max-caption');
+        btnBCaptionEl.textContent = `CARGA ${Math.round(ratio * 100)}%`;
+      }
+    } else {
+      grabMaxNotified = false;
+      btnBEl.classList.remove('grab-charging', 'grab-max');
+      btnBEl.style.removeProperty('--grab-pct');
+      btnBCaptionEl.classList.remove('grab-max-caption');
+      btnBCaptionEl.textContent = cap?.hasBall ? 'TIRO' : 'AGARRE';
+    }
   }
 }
 

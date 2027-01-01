@@ -1014,6 +1014,12 @@ class RetroAudio {
     this.tone(660, 880, 0.1, 'square', 0.1, 0.06);
   }
 
+  /** Destello sonoro nítido al llegar al 100% de carga del agarre (Botón B) */
+  public grabMaxReady(): void {
+    this.tone(880, 1046, 0.065, 'triangle', 0.14, 0);
+    this.tone(1318, 1568, 0.11, 'sine', 0.16, 0.055);
+  }
+
   public pass(): void {
     this.tone(240, 110, 0.08, 'triangle', 0.15);
   }
