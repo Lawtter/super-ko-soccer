@@ -43,6 +43,11 @@ const femaleRun8Raw: RawSheetData = { img: null, loaded: false, pixels: null, w:
 const femaleActionsRaw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 3, rows: 2, chroma: 'green' };
 const pixelMaleRaw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 3, rows: 2, chroma: 'green' };
 const pixelFemaleRaw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 3, rows: 2, chroma: 'green' };
+const pixelRun8MaleRaw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 8, rows: 1, chroma: 'magenta' };
+const pixelRun8FemaleRaw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 8, rows: 1, chroma: 'green' };
+const pixelActionsMaleRaw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 3, rows: 2, chroma: 'green' };
+const pixelActionsFemaleRaw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 3, rows: 2, chroma: 'green' };
+const pixelHurricane8MaleRaw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 8, rows: 1, chroma: 'green' };
 
 // Caché de hojas recoloreadas por equipo + rol (1 sola vez por selección -> 60 FPS!)
 const mainSheetCache = new Map<string, HTMLCanvasElement>();
@@ -54,6 +59,11 @@ const femaleRun8SheetCache = new Map<string, HTMLCanvasElement>();
 const femaleActionsSheetCache = new Map<string, HTMLCanvasElement>();
 const pixelMaleSheetCache = new Map<string, HTMLCanvasElement>();
 const pixelFemaleSheetCache = new Map<string, HTMLCanvasElement>();
+const pixelRun8MaleCache = new Map<string, HTMLCanvasElement>();
+const pixelRun8FemaleCache = new Map<string, HTMLCanvasElement>();
+const pixelActionsMaleCache = new Map<string, HTMLCanvasElement>();
+const pixelActionsFemaleCache = new Map<string, HTMLCanvasElement>();
+const pixelHurricane8MaleCache = new Map<string, HTMLCanvasElement>();
 
 function ensureSheetLoaded(
   slot: RawSheetData,
@@ -317,129 +327,109 @@ function getPixelSheet(
   return getCachedRecolor(raw, cache, url, 216, jerseyHex, shortsHex, skinHex, hairHex, isKeeper, true);
 }
 
+function getPixelRun8Sheet(
+  isFemale: boolean,
+  jerseyHex: string,
+  shortsHex: string,
+  skinHex: string,
+  hairHex: string,
+  isKeeper: boolean
+): HTMLCanvasElement | null {
+  const raw = isFemale ? pixelRun8FemaleRaw : pixelRun8MaleRaw;
+  const cache = isFemale ? pixelRun8FemaleCache : pixelRun8MaleCache;
+  const url = isFemale ? './assets/player_chibi_female_run8.png' : './assets/player_chibi_run8.png';
+  // 8 cuadros × 50px = 400px -> misma densidad de píxel retro que la hoja base (~45px de altura real de muñeco)!
+  return getCachedRecolor(raw, cache, url, 400, jerseyHex, shortsHex, skinHex, hairHex, isKeeper, true);
+}
+
+function getPixelActionsSheet(
+  isFemale: boolean,
+  jerseyHex: string,
+  shortsHex: string,
+  skinHex: string,
+  hairHex: string,
+  isKeeper: boolean
+): HTMLCanvasElement | null {
+  const raw = isFemale ? pixelActionsFemaleRaw : pixelActionsMaleRaw;
+  const cache = isFemale ? pixelActionsFemaleCache : pixelActionsMaleCache;
+  const url = isFemale ? './assets/player_chibi_female_actions_sheet.jpg' : './assets/player_chibi_actions_sheet.jpg';
+  return getCachedRecolor(raw, cache, url, 216, jerseyHex, shortsHex, skinHex, hairHex, isKeeper, true);
+}
+
+function getPixelHurricane8Sheet(
+  jerseyHex: string,
+  shortsHex: string,
+  skinHex: string,
+  hairHex: string,
+  isKeeper: boolean
+): HTMLCanvasElement | null {
+  return getCachedRecolor(
+    pixelHurricane8MaleRaw,
+    pixelHurricane8MaleCache,
+    './assets/player_chibi_hurricane8.png',
+    400,
+    jerseyHex,
+    shortsHex,
+    skinHex,
+    hairHex,
+    isKeeper,
+    true
+  );
+}
+
 /**
- * Dibuja al jugador en modo RETRO PIXEL-ART 16-BIT (SNES/GBA) con las hojas generadas en Nano Banana
- * para Masculino y Femenino, con píxeles nítidos (imageSmoothingEnabled = false) y recoloreo de las 16 selecciones!
+ * Dibuja al jugador en modo RETRO PIXEL-ART 16-BIT (SNES/GBA) reutilizando automáticamente
+ * los ciclos fluidos de 8 cuadros (Google Flow), la batidora 360° y las 6 poses de acción en versión pixelada nítida!
  */
 export function drawPixelArtSprite(ctx: CanvasRenderingContext2D, p: RenderablePlayer): boolean {
-  const isFemale = p.cosmetics.gender === 'female';
-  const skinHex = p.cosmetics.skin || '#f1c27d';
-  const hairHex = p.cosmetics.hairColor || '#451a03';
-  const sheet = getPixelSheet(isFemale, p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper);
-  if (!sheet) return false;
-
-  const cellW = sheet.width / 3;
-  const cellH = sheet.height / 2;
-  let col = 0;
-  let row = 0;
-  let rot = 0;
-  let offsetY = 0;
-  let scaleX = 1;
-  let scaleY = 1;
-  // Ahora AMBAS hojas pixel-art (♂ y ♀) vienen directo de las hojas 2D HD oficiales -> 100% mismo tamaño (34.4) y misma posición de ojos!
-  const drawH = 34.4;
-  const footAdjustY = 0;
-
-  if (p.state === 'ko' || p.state === 'thrown') {
-    col = 2;
-    row = 1;
-    rot = p.z > 2 ? Math.sin(p.animTime * 12) * 0.22 - 0.1 : 0.12;
-    offsetY = p.z > 2 ? -2 : 4;
-  } else if (p.state === 'slide' || p.state === 'dive') {
-    col = isFemale ? 0 : 1;
-    row = 1;
-    offsetY = p.state === 'dive' ? -3 : 2;
-    if (p.state === 'dive') rot = -0.2;
-  } else if (p.state === 'hurt' || p.state === 'recover' || p.state === 'grabbed') {
-    col = 1;
-    row = 1;
-    offsetY = isFemale ? 2 : 4.5;
-    if (!isFemale) rot = 0.22;
-  } else if (
-    p.state === 'kick' ||
-    p.state === 'volley' ||
-    p.state === 'bicycle' ||
-    p.state === 'header' ||
-    p.state === 'hurricane'
-  ) {
-    col = isFemale ? 2 : 0;
-    row = isFemale ? 0 : 1;
-    if (p.state === 'bicycle') rot = -0.85;
-    if (p.state === 'header') rot = 0.45;
-    if (p.state === 'hurricane') {
-      scaleX = Math.cos(p.animTime * 28) >= 0 ? 1 : -1;
-      offsetY = -2;
-    }
-  } else if (p.state === 'run' || p.state === 'jump' || p.state === 'shoulder') {
-    col = 1;
-    row = 0;
-    const strideBob = p.state === 'run' ? Math.abs(Math.sin((p.runPhase ?? p.animTime * 10) * 0.85)) * 2.2 : 0;
-    rot = p.state === 'jump' ? -0.06 : 0.05;
-    offsetY = -1.5 - strideBob;
-  } else {
-    col = 0;
-    row = 0;
-    if (p.state === 'celebrate') {
-      offsetY = -Math.abs(Math.sin(p.animTime * 11)) * 6;
-    } else {
-      const br = Math.sin(p.animTime * 5) * 0.02;
-      scaleY = 1 + br;
-      scaleX = 1 - br * 0.6;
-    }
-  }
-
-  const drawW = drawH * (cellW / cellH);
-  ctx.save();
-  ctx.imageSmoothingEnabled = false;
-  ctx.translate(0, offsetY + footAdjustY);
-  ctx.scale(scaleX, scaleY);
-  if (rot !== 0) {
-    ctx.translate(0, -drawH * 0.45);
-    ctx.rotate(rot);
-    ctx.translate(0, drawH * 0.45);
-  }
-  ctx.drawImage(
-    sheet,
-    col * cellW,
-    row * cellH,
-    cellW,
-    cellH,
-    -drawW / 2,
-    -drawH + 2,
-    drawW,
-    drawH
-  );
-  drawSpriteHeadCosmetics(ctx, p);
-  ctx.restore();
-  return true;
+  return renderPlayerSpriteInternal(ctx, p, true);
 }
 
 /**
  * Dibuja al jugador con su CUERPO COMPLETO ILUSTRADO Chibi-Anime 2D HD:
- * - Carrera fluida de 8 cuadros reales (player_chibi_run8.png)
+ * - Carrera fluida de 8 cuadros reales (player_chibi_run8.png / player_chibi_female_run8.png)
  * - Hojas Femeninas dedicadas (base + 6 poses de acción)
  * - Hoja de Poses de Acción Masculina (Agarrón, Batidora, Celebración, Rodilla, Chilena, Cabezazo)
  * - Recoloreo automático de las 16 selecciones + traje de arquero manga larga, guantes y licra!
  */
 export function drawChibiSprite(ctx: CanvasRenderingContext2D, p: RenderablePlayer): boolean {
+  return renderPlayerSpriteInternal(ctx, p, false);
+}
+
+function renderPlayerSpriteInternal(
+  ctx: CanvasRenderingContext2D,
+  p: RenderablePlayer,
+  isPixelMode: boolean
+): boolean {
   const isFemale = p.cosmetics.gender === 'female';
   const skinHex = p.cosmetics.skin || '#f1c27d';
   const hairHex = p.cosmetics.hairColor || '#451a03';
-  const mainSheet = getMainSheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper);
-  const run8Sheet = getRun8Sheet(isFemale, p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper);
-  const actionsSheet = isFemale
-    ? getFemaleActionsSheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
-    : getActionsSheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper);
+  const mainSheet = isPixelMode
+    ? getPixelSheet(false, p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
+    : getMainSheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper);
+  const run8Sheet = isPixelMode
+    ? getPixelRun8Sheet(isFemale, p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
+    : getRun8Sheet(isFemale, p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper);
+  const actionsSheet = isPixelMode
+    ? getPixelActionsSheet(isFemale, p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
+    : isFemale
+      ? getFemaleActionsSheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
+      : getActionsSheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper);
   const hurricane8Sheet = !isFemale
-    ? getHurricane8Sheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
+    ? isPixelMode
+      ? getPixelHurricane8Sheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
+      : getHurricane8Sheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
     : null;
   const femaleSheet = isFemale
-    ? getFemaleSheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
+    ? isPixelMode
+      ? getPixelSheet(true, p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
+      : getFemaleSheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
     : null;
   if (!mainSheet) return false;
 
   // ¡KI ESTILO DRAGON BALL Z exclusivo para TU capitán cuando equipa Skin Épico 1 (hd), Épico 2 (hd_ego), Épico 3 (hd_crimson) o Legendario (hd_legend)!
   const showDbzKi =
+    !isPixelMode &&
     p.isUserTeam &&
     p.isCaptain &&
     p.state !== 'ko' &&
@@ -635,7 +625,7 @@ export function drawChibiSprite(ctx: CanvasRenderingContext2D, p: RenderablePlay
   const drawW = drawH * (cellW / cellH);
 
   ctx.save();
-  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingEnabled = !isPixelMode;
   ctx.translate(0, offsetY);
   ctx.scale(scaleX, scaleY);
   if (rot !== 0) {
