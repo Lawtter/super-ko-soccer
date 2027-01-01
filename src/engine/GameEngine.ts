@@ -3708,13 +3708,39 @@ export class GameEngine {
                 this.ball.superType === 'meteor' || this.ball.superType === 'portal';
               const isSecondMarkedHit =
                 isMarkableShot && (this.keeperMeteorSaves[p.teamIndex] >= 1 || Boolean(p.keeperMarked));
-              this.keeperRegenTimer[p.teamIndex] = 0;
+              const keeperShotUpgraded =
+                this.ball.lastTouchTeam === 0 && playerProfile.isSuperShotUpgraded(this.ball.superType);
+              // Mejoras Nv.2 de Tiros Aéreos Legendarios dejan estado adicional al arquero (retraso de recuperación / aturdimiento / abducción)!
+              this.keeperRegenTimer[p.teamIndex] =
+                keeperShotUpgraded &&
+                (this.ball.superType === 'phoenix' ||
+                  this.ball.superType === 'meteor' ||
+                  this.ball.superType === 'dragon')
+                  ? -12
+                  : 0;
 
               if (this.ball.superType === 'trex') {
                 this.spawnImpact(p.x, p.y, p.z, '#22c55e', '#fde047', 1.5, '¡ÑAM!', 0.1);
               } else if (this.ball.superType === 'ufo') {
-                p.vz = 240;
-                this.spawnImpact(p.x, p.y, p.z, '#4ade80', '#ffffff', 1.45, '¡ABDUCIDO!', 0.09);
+                p.vz = keeperShotUpgraded ? 265 : 240;
+                this.spawnImpact(
+                  p.x,
+                  p.y,
+                  p.z,
+                  '#4ade80',
+                  '#ffffff',
+                  1.45,
+                  keeperShotUpgraded ? '🛸 ¡ABDUCCIÓN NV.2!' : '¡ABDUCIDO!',
+                  0.09
+                );
+              } else if (keeperShotUpgraded && this.ball.superType === 'phoenix') {
+                this.spawnImpact(p.x, p.y, p.z + 8, '#f97316', '#fde047', 1.35, '🔥 ¡QUEMADO +12s!', 0.06);
+              } else if (keeperShotUpgraded && this.ball.superType === 'dragon') {
+                p.shockTimer = Math.max(p.shockTimer, 1.5);
+                this.spawnImpact(p.x, p.y, p.z + 8, '#ef4444', '#fde047', 1.35, '🐉 ¡CHAMUSCADO!', 0.06);
+              } else if (keeperShotUpgraded && this.ball.superType === 'meteor') {
+                p.shockTimer = Math.max(p.shockTimer, 1.5);
+                this.spawnImpact(p.x, p.y, p.z + 8, '#f97316', '#fef08a', 1.4, '☄️ ¡IMPACTO +12s!', 0.06);
               }
 
               // Cada punto restante del Súper Tiro (3 - defensas que lo golpearon) equivale a 1 raya (30 HP) del arquero!
