@@ -52,17 +52,17 @@ class RetroAudio {
     return this.muted;
   }
 
-  /** Inicia la música de fondo con ritmo urbano Reguetón / Dembow (96 BPM) */
+  /** Inicia la música de fondo: Reguetón clásico bailable 94 BPM (onda old-school 2008, 100% original libre de copyright) */
   public startBgm(): void {
     if (this.muted || this.bgmRunning) return;
     const ctx = this.ensure();
     if (!ctx) return;
     this.bgmRunning = true;
-    const stepMs = 156.25; // 96 BPM en semicorcheas (16 pasos por compás)
+    const stepMs = 159.57; // 94 BPM en semicorcheas (groove clásico bailable)
     this.bgmTimer = window.setInterval(() => {
       if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
       this.playReggaetonStep(this.bgmStep);
-      this.bgmStep = (this.bgmStep + 1) % 64; // ciclo de 4 compases (Am -> F -> C -> G)
+      this.bgmStep = (this.bgmStep + 1) % 128; // 8 compases (Sección A Verso + Sección B Coro)
     }, stepMs);
   }
 
@@ -80,127 +80,180 @@ class RetroAudio {
     if (!ctx || !out) return;
     const now = ctx.currentTime;
     const inBar = step % 16;
-    const bar = Math.floor(step / 16); // 0=Am, 1=F, 2=C, 3=G
+    const bar8 = Math.floor(step / 16); // 0..7
+    const bar = bar8 % 4; // Progresión original en Re menor: Dm -> Bb -> C -> A
+    const isChorus = bar8 >= 4;
 
-    // Atenuar suavemente la música de fondo cuando suena la música épica de un Súper Tiro
-    const targetVol = now < this.bgmDuckUntil ? 0.07 : 0.24;
+    // Atenuar suavemente la música de fondo cuando suena el golpe supersónico de un Súper Tiro
+    const targetVol = now < this.bgmDuckUntil ? 0.06 : 0.26;
     out.gain.setTargetAtTime(targetVol, now, 0.05);
 
-    // 1) BOMBO 808 REGUETÓN (pasos 0, 4, 8, 12 — pulso constante!)
+    // 1) BOMBO 808 CLÁSICO REGUETÓN (pasos 0, 4, 8, 12 — pegada gorda y redonda)
     if (inBar === 0 || inBar === 4 || inBar === 8 || inBar === 12) {
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(135, now);
-      osc.frequency.exponentialRampToValueAtTime(46, now + 0.11);
-      g.gain.setValueAtTime(0.52, now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+      osc.frequency.setValueAtTime(142, now);
+      osc.frequency.exponentialRampToValueAtTime(44, now + 0.12);
+      g.gain.setValueAtTime(0.54, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
       osc.connect(g);
       g.connect(out);
       osc.start(now);
-      osc.stop(now + 0.16);
+      osc.stop(now + 0.18);
     }
 
-    // 2) CAJA DEMBOW SINCOPADA ("tum-pa-tum-pa": pasos 3, 6, 11, 14!)
-    if (inBar === 3 || inBar === 6 || inBar === 11 || inBar === 14) {
-      // Cuerpo percusivo de madera/snare
+    // 2) CAJA DEMBOW OLD-SCHOOL ("tum-pa-tum-pa" pasos 3, 6, 11, 14 + repique de timbal al final de cada 4 compases!)
+    const isFill = bar === 3 && (inBar === 13 || inBar === 15);
+    if (inBar === 3 || inBar === 6 || inBar === 11 || inBar === 14 || isFill) {
       const body = ctx.createOscillator();
       const bg = ctx.createGain();
       body.type = 'triangle';
-      body.frequency.setValueAtTime(inBar === 6 || inBar === 14 ? 235 : 205, now);
-      body.frequency.exponentialRampToValueAtTime(105, now + 0.07);
-      bg.gain.setValueAtTime(0.32, now);
-      bg.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+      const pitch = isFill ? (inBar === 13 ? 310 : 250) : inBar === 6 || inBar === 14 ? 245 : 210;
+      body.frequency.setValueAtTime(pitch, now);
+      body.frequency.exponentialRampToValueAtTime(102, now + 0.075);
+      bg.gain.setValueAtTime(isFill ? 0.24 : 0.34, now);
+      bg.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
       body.connect(bg);
       bg.connect(out);
       body.start(now);
-      body.stop(now + 0.09);
+      body.stop(now + 0.095);
 
-      // Chasquido brillante del snare Dembow
       if (this.noiseBuf) {
         const src = ctx.createBufferSource();
         src.buffer = this.noiseBuf;
-        const hp = ctx.createBiquadFilter();
-        hp.type = 'bandpass';
-        hp.frequency.setValueAtTime(1900, now);
-        hp.Q.value = 1.1;
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(isFill ? 2400 : 1950, now);
+        bp.Q.value = 1.25;
         const ng = ctx.createGain();
-        ng.gain.setValueAtTime(0.24, now);
-        ng.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
-        src.connect(hp);
-        hp.connect(ng);
+        ng.gain.setValueAtTime(isFill ? 0.18 : 0.25, now);
+        ng.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+        src.connect(bp);
+        bp.connect(ng);
         ng.connect(out);
         src.start(now);
-        src.stop(now + 0.08);
+        src.stop(now + 0.085);
       }
     }
 
-    // 3) HI-HAT / SHAKER URBANO SUTIL
-    if (inBar % 2 === 0 && this.noiseBuf) {
+    // 3) HI-HAT / SHAKER RÍTMICO (más brillante en el Coro!)
+    if ((isChorus || inBar % 2 === 0) && this.noiseBuf) {
       const src = ctx.createBufferSource();
       src.buffer = this.noiseBuf;
       const hp = ctx.createBiquadFilter();
       hp.type = 'highpass';
-      hp.frequency.setValueAtTime(6500, now);
+      hp.frequency.setValueAtTime(6800, now);
+      const isOffbeat = inBar % 4 === 2;
       const hg = ctx.createGain();
-      hg.gain.setValueAtTime(inBar % 4 === 2 ? 0.08 : 0.04, now);
-      hg.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
+      hg.gain.setValueAtTime(isOffbeat ? (isChorus ? 0.095 : 0.065) : 0.032, now);
+      hg.gain.exponentialRampToValueAtTime(0.001, now + (isOffbeat && isChorus ? 0.055 : 0.028));
       src.connect(hp);
       hp.connect(hg);
       hg.connect(out);
       src.start(now);
-      src.stop(now + 0.035);
+      src.stop(now + 0.06);
     }
 
-    // 4) BAJO SUB LATINO (Am -> F -> C -> G) siguiendo el groove Dembow
-    const bassRoots = [55.0, 43.65, 65.41, 49.0]; // A1, F1, C2, G1
-    if (inBar === 0 || inBar === 3 || inBar === 6 || inBar === 8 || inBar === 11) {
+    // 4) BAJO SINTÉTICO LATINO (Dm -> Bb -> C -> A) pegado al Dembow
+    const bassRoots = [73.42, 58.27, 65.41, 55.0]; // D2, Bb1, C2, A1
+    if (inBar === 0 || inBar === 3 || inBar === 6 || inBar === 8 || inBar === 11 || inBar === 14) {
       const root = bassRoots[bar];
-      const freq = inBar === 11 ? root * 1.5 : root; // quinta latina al final del compás
+      const freq = inBar === 11 || inBar === 14 ? root * 1.5 : root;
       const osc = ctx.createOscillator();
       const lp = ctx.createBiquadFilter();
       lp.type = 'lowpass';
-      lp.frequency.setValueAtTime(260, now);
+      lp.frequency.setValueAtTime(280, now);
       const g = ctx.createGain();
       osc.type = 'sawtooth';
       osc.frequency.setValueAtTime(freq, now);
-      g.gain.setValueAtTime(0.26, now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+      g.gain.setValueAtTime(0.25, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.21);
       osc.connect(lp);
       lp.connect(g);
       g.connect(out);
       osc.start(now);
-      osc.stop(now + 0.23);
+      osc.stop(now + 0.22);
     }
 
-    // 5) MELODÍA PLUCK TROPICAL / URBANA PEGADIZA
-    const melodies: number[][] = [
-      // Am
-      [440, 0, 523.25, 0, 659.25, 0, 523.25, 0, 440, 0, 0, 523.25, 587.33, 0, 523.25, 0],
-      // F
-      [349.23, 0, 440, 0, 523.25, 0, 440, 0, 349.23, 0, 0, 440, 523.25, 0, 440, 0],
+    // 5) ACORDES SINTÉTICOS CÁLIDOS (pulso romántico old-school en tiempos 0 y 8)
+    if (inBar === 0 || inBar === 8) {
+      const chords: number[][] = [
+        [293.66, 349.23, 440.0], // Dm
+        [233.08, 293.66, 349.23], // Bb
+        [261.63, 329.63, 392.0], // C
+        [220.0, 277.18, 329.63], // A
+      ];
+      chords[bar].forEach((cf) => {
+        const osc = ctx.createOscillator();
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(isChorus ? 1400 : 920, now);
+        lp.frequency.exponentialRampToValueAtTime(420, now + 0.45);
+        const g = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(cf, now);
+        g.gain.setValueAtTime(isChorus ? 0.048 : 0.032, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+        osc.connect(lp);
+        lp.connect(g);
+        g.connect(out);
+        osc.start(now);
+        osc.stop(now + 0.5);
+      });
+    }
+
+    // 6) MELODÍA PLUCK / CAMPANA ROMÁNTICA OLD-SCHOOL (variación original en Re menor armónica!)
+    const verseRiff: number[][] = [
+      // Dm
+      [587.33, 0, 0, 659.25, 698.46, 0, 659.25, 0, 587.33, 0, 523.25, 0, 440.0, 0, 523.25, 0],
+      // Bb
+      [466.16, 0, 0, 523.25, 587.33, 0, 523.25, 0, 466.16, 0, 440.0, 0, 349.23, 0, 440.0, 0],
       // C
-      [523.25, 0, 659.25, 0, 783.99, 0, 659.25, 0, 523.25, 0, 0, 659.25, 783.99, 0, 659.25, 0],
-      // G
-      [392.0, 0, 493.88, 0, 587.33, 0, 493.88, 0, 392.0, 0, 493.88, 0, 659.25, 0, 587.33, 0],
+      [523.25, 0, 0, 587.33, 659.25, 0, 587.33, 0, 523.25, 0, 440.0, 0, 392.0, 0, 440.0, 0],
+      // A
+      [440.0, 0, 554.37, 0, 659.25, 0, 587.33, 0, 554.37, 0, 440.0, 0, 554.37, 0, 659.25, 0],
     ];
-    const note = melodies[bar][inBar];
+    const chorusRiff: number[][] = [
+      // Dm (más brillante y pegadizo para el coro!)
+      [880.0, 0, 783.99, 0, 698.46, 0, 659.25, 0, 587.33, 0, 659.25, 698.46, 0, 659.25, 587.33, 0],
+      // Bb
+      [698.46, 0, 659.25, 0, 587.33, 0, 523.25, 0, 466.16, 0, 523.25, 587.33, 0, 523.25, 466.16, 0],
+      // C
+      [783.99, 0, 698.46, 0, 659.25, 0, 587.33, 0, 523.25, 0, 587.33, 659.25, 0, 587.33, 523.25, 0],
+      // A
+      [659.25, 0, 587.33, 0, 554.37, 0, 659.25, 0, 880.0, 0, 783.99, 0, 698.46, 0, 659.25, 0],
+    ];
+
+    const note = (isChorus ? chorusRiff : verseRiff)[bar][inBar];
     if (note > 0) {
       const osc = ctx.createOscillator();
       const lp = ctx.createBiquadFilter();
       lp.type = 'lowpass';
-      lp.frequency.setValueAtTime(1850, now);
-      lp.frequency.exponentialRampToValueAtTime(520, now + 0.14);
+      lp.frequency.setValueAtTime(isChorus ? 2600 : 1900, now);
+      lp.frequency.exponentialRampToValueAtTime(540, now + 0.16);
       const g = ctx.createGain();
-      osc.type = 'triangle';
+      osc.type = isChorus ? 'triangle' : 'sine';
       osc.frequency.setValueAtTime(note, now);
-      g.gain.setValueAtTime(0.14, now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+      g.gain.setValueAtTime(isChorus ? 0.17 : 0.14, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
       osc.connect(lp);
       lp.connect(g);
       g.connect(out);
       osc.start(now);
-      osc.stop(now + 0.17);
+      osc.stop(now + 0.2);
+
+      // Armónico suave de guitarra/campana sintética
+      const bell = ctx.createOscillator();
+      const bg2 = ctx.createGain();
+      bell.type = 'sine';
+      bell.frequency.setValueAtTime(note * 2, now);
+      bg2.gain.setValueAtTime(isChorus ? 0.045 : 0.025, now);
+      bg2.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+      bell.connect(bg2);
+      bg2.connect(out);
+      bell.start(now);
+      bell.stop(now + 0.1);
     }
   }
 
