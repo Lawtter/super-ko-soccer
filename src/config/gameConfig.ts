@@ -32,11 +32,11 @@ export const GAME_CONFIG = {
 
   // Física 2.5D
   GRAVITY: 400,
-  PLAYER_JUMP_VEL: 98, // Altura ~25px (la mitad de antes, mucho más realista)
-  PLAYER_JUMP_BALL_VEL: 103, // Salto con balón (A+B) ~27px
-  PLAYER_JUMP_GRAVITY: 220, // Gravedad más suave en saltos activos
-  PLAYER_JUMP_APEX_THRESHOLD: 38, // Rango de |vz| cerca del punto más alto
-  PLAYER_JUMP_APEX_MULT: 0.48, // Sostiene al jugador en el aire en la cima del salto
+  PLAYER_JUMP_VEL: 78, // Salto atlético realista (~12.5px de altura, sin flotar demasiado arriba)
+  PLAYER_JUMP_BALL_VEL: 82, // Salto con balón (~13.5px)
+  PLAYER_JUMP_GRAVITY: 270, // Caída más natural y ágil
+  PLAYER_JUMP_APEX_THRESHOLD: 26, // Rango corto cerca de la cima
+  PLAYER_JUMP_APEX_MULT: 0.65, // Pequeña pausa en la cima para conectar batidora/chilena sin flotar de más
   BALL_RADIUS: 4.5,
   BALL_GROUND_FRICTION: 0.978,
   BALL_AIR_DRAG: 0.994,
