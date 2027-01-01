@@ -24,6 +24,7 @@ export class InputManager {
   private touchB = false;
   private touchJump = false;
   private touchSwipeJumpQueued = false;
+  private touchDraggingChord = false;
 
   private prevA = false;
   private prevB = false;
@@ -141,7 +142,14 @@ export class InputManager {
     const actionButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-action]'));
     const pointerOrigins = new Map<
       number,
-      { startBtn: HTMLButtonElement; startAction: string; slidToOther: HTMLButtonElement | null }
+      {
+        startBtn: HTMLButtonElement;
+        startAction: string;
+        startX: number;
+        startY: number;
+        dragging: boolean;
+        slidToOther: HTMLButtonElement | null;
+      }
     >();
 
     const setActionState = (action: string | undefined, btn: HTMLButtonElement, pressed: boolean) => {
@@ -151,34 +159,68 @@ export class InputManager {
       if (action === 'jump') this.touchJump = pressed;
     };
 
+    const syncDraggingFlag = () => {
+      let anyDrag = false;
+      for (const o of pointerOrigins.values()) {
+        if (o.dragging) {
+          anyDrag = true;
+          break;
+        }
+      }
+      this.touchDraggingChord = anyDrag;
+    };
+
     actionButtons.forEach((btn) => {
       const action = btn.dataset.action ?? '';
 
       btn.addEventListener('pointerdown', (e) => {
         e.preventDefault();
         btn.setPointerCapture(e.pointerId);
-        pointerOrigins.set(e.pointerId, { startBtn: btn, startAction: action, slidToOther: null });
+        pointerOrigins.set(e.pointerId, {
+          startBtn: btn,
+          startAction: action,
+          startX: e.clientX,
+          startY: e.clientY,
+          dragging: false,
+          slidToOther: null,
+        });
         setActionState(action, btn, true);
       });
 
       btn.addEventListener('pointermove', (e) => {
         const origin = pointerOrigins.get(e.pointerId);
-        if (!origin || origin.slidToOther) return;
+        if (!origin) return;
 
-        // Si el jugador arrastra la yema desde este botón hacia CUALQUIER otro botón (A↔B, B↔C, A↔C) -> ¡SALTA AL INSTANTE!
+        // Apenas la yema se arrastra > 12px desde el punto inicial, suprimimos la acción del botón de origen (no barrida/pase accidental!)
+        if (!origin.dragging && Math.hypot(e.clientX - origin.startX, e.clientY - origin.startY) > 12) {
+          origin.dragging = true;
+          this.pendingA = 0;
+          this.pendingB = 0;
+          this.pendingC = 0;
+          this.pendingCTapMs = 0;
+          this.cHoldMs = 0;
+          this.cHoldFired = true;
+          syncDraggingFlag();
+        }
+
+        if (origin.slidToOther) return;
+
+        // Si el jugador arrastra la yema hacia CUALQUIER otro botón (A↔B, B↔C, A↔C) -> ¡SALTA AL INSTANTE!
         for (const other of actionButtons) {
           if (other === origin.startBtn) continue;
           const r = other.getBoundingClientRect();
-          const pad = 10; // margen cómodo para el pulgar en celular
+          const pad = 12; // margen cómodo para el pulgar en celular
           if (
             e.clientX >= r.left - pad &&
             e.clientX <= r.right + pad &&
             e.clientY >= r.top - pad &&
             e.clientY <= r.bottom + pad
           ) {
+            origin.dragging = true;
             origin.slidToOther = other;
             other.classList.add('pressed');
             this.touchSwipeJumpQueued = true;
+            syncDraggingFlag();
             break;
           }
         }
@@ -189,7 +231,17 @@ export class InputManager {
         if (origin?.slidToOther) {
           origin.slidToOther.classList.remove('pressed');
         }
+        if (origin?.dragging) {
+          // Al soltar tras arrastrar, asegurar que no dispare pase bajo ni acción residual
+          this.pendingA = 0;
+          this.pendingB = 0;
+          this.pendingC = 0;
+          this.pendingCTapMs = 0;
+          this.cHoldMs = 0;
+          this.cHoldFired = true;
+        }
         pointerOrigins.delete(e.pointerId);
+        syncDraggingFlag();
         setActionState(action, btn, false);
       };
 
@@ -260,8 +312,8 @@ export class InputManager {
       this.cHoldMs = 0;
       this.cHoldFired = true; // evita que al soltar C del salto haga un pase accidental
       this.suppressReleaseChord = true;
-    } else if (!this.suppressReleaseChord) {
-      const CHORD_WINDOW_MS = 65;
+    } else if (!this.suppressReleaseChord && !this.touchDraggingChord) {
+      const CHORD_WINDOW_MS = 105;
       if (rawAEdge) {
         if (this.pendingB > 0 || this.pendingC > 0 || bHeld || cHeld) {
           abJustPressed = true;
