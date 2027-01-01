@@ -286,7 +286,7 @@ class PlayerProfileStore {
 
   public getEquippedSuperShotOverride(): SuperShotType | null {
     const shotItem = this.getEquippedItem('supershot');
-    return shotItem?.superShot ?? 'rubik';
+    return shotItem?.superShot ?? 'classic';
   }
 
   public isSuperShotUpgraded(shot: SuperShotType): boolean {

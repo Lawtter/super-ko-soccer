@@ -12,6 +12,7 @@ import { drawSuperCutIn, getShoutForShot, type SuperCutInState } from './ui/Supe
 import { audio } from './audio/RetroAudio';
 
 type DemoShotId =
+  | 'classic'
   | 'shark'
   | 'meteor'
   | 'lightning'
@@ -48,6 +49,14 @@ interface ShotSpec {
 }
 
 const SHOTS: ShotSpec[] = [
+  {
+    id: 'classic',
+    emoji: '⚽',
+    name: 'SÚPER TIRO CLÁSICO (BASE)',
+    short: 'Balón gigante cambiante de color con ondas expansivas',
+    detail: 'Tiro por defecto de todo equipo (sin mejora Nv.2): el balón crece ~1.7x, cambia de color con halo neón y lanza ondas expansivas hacia el arco.',
+    color: '#38bdf8',
+  },
   {
     id: 'shark',
     emoji: '🦈',

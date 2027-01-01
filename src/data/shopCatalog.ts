@@ -36,8 +36,8 @@ export interface SuperShotUpgradeDef {
   currency: CurrencyType;
 }
 
-/** Mejoras Nivel 2 (efecto especial adicional) para los 22 Súper Tiros */
-export const SUPER_SHOT_UPGRADES: Record<SuperShotType, SuperShotUpgradeDef> = {
+/** Mejoras Nivel 2 (efecto especial adicional) para todos los Súper Tiros especiales (el Clásico por defecto no tiene mejora) */
+export const SUPER_SHOT_UPGRADES: Partial<Record<SuperShotType, SuperShotUpgradeDef>> = {
   rubik: {
     shot: 'rubik',
     effectTitle: 'Piso de Rubik 3s',
@@ -583,15 +583,26 @@ export const SHOP_CATALOG: ShopItem[] = [
     },
   },
 
-  // --- SÚPER TIROS EQUIPABLES (Cubo de Rubik gratis por defecto + los 21 demás desbloqueables, ¡todos con Mejora Nv. 2!) ---
+  // --- SÚPER TIROS EQUIPABLES (Súper Tiro Clásico gratis por defecto sin mejora + 22 tiros especiales con Mejora Nv. 2!) ---
   {
     id: 'shot_default',
     category: 'supershot',
-    name: 'Tiro Cubo de Rubik',
-    desc: 'Tiro por defecto · Cubo 3×3 girando con saltos de 90°',
+    name: 'Súper Tiro Clásico',
+    desc: 'Tiro por defecto · Balón grande cambiante de color con onda expansiva',
     price: 0,
     currency: 'coins',
     rarity: 'comun',
+    badge: '⚽',
+    superShot: 'classic',
+  },
+  {
+    id: 'shot_rubik',
+    category: 'supershot',
+    name: 'Tiro Cubo de Rubik',
+    desc: 'Cubo 3×3 girando con saltos de 90°',
+    price: 15,
+    currency: 'coins',
+    rarity: 'epico',
     badge: '🧩',
     superShot: 'rubik',
   },

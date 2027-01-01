@@ -869,6 +869,75 @@ function drawBallCore(
     return;
   }
 
+  // --- SÚPER TIRO CLÁSICO (POR DEFECTO): balón agrandado cambiando de color + ondas expansivas ---
+  if (ball.superType === 'classic') {
+    const now = performance.now() / 1000;
+    const cy = by - bz;
+    const dir = (ball.vx ?? 1) >= 0 ? 1 : -1;
+    const hue = (now * 260) % 360;
+    const hue2 = (hue + 55) % 360;
+    const r = 7.4 + Math.sin(now * 16) * 0.7; // ~1.7x más grande que el balón normal
+
+    ctx.save();
+    // 1. Ondas expansivas concéntricas detrás y alrededor del balón
+    for (let i = 0; i < 3; i++) {
+      const phase = (now * 3.4 + i / 3) % 1;
+      const alpha = (1 - phase) * 0.85;
+      const rx = bx - dir * (phase * 22);
+      const ringR = r + 2 + phase * 14;
+      ctx.strokeStyle = `hsla(${(hue + i * 45) % 360}, 95%, 65%, ${alpha})`;
+      ctx.lineWidth = 2.2 * (1 - phase * 0.5);
+      ctx.beginPath();
+      ctx.ellipse(rx, cy, ringR * 0.52, ringR, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // 2. Halo luminoso cambiante de color alrededor del balón
+    const aura = ctx.createRadialGradient(bx, cy, 2, bx, cy, r + 9);
+    aura.addColorStop(0, `hsla(${hue}, 100%, 75%, 0.85)`);
+    aura.addColorStop(0.55, `hsla(${hue2}, 95%, 58%, 0.42)`);
+    aura.addColorStop(1, `hsla(${hue2}, 95%, 50%, 0)`);
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(bx, cy, r + 9, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 3. Balón de fútbol agrandado girando con paneles que cambian de color
+    ctx.translate(bx, cy);
+    ctx.rotate(ball.spin * 1.4);
+    const ballGrad = ctx.createRadialGradient(-2, -2, 1, 0, 0, r);
+    ballGrad.addColorStop(0, '#ffffff');
+    ballGrad.addColorStop(0.65, `hsl(${hue}, 95%, 68%)`);
+    ballGrad.addColorStop(1, `hsl(${hue2}, 90%, 42%)`);
+    ctx.fillStyle = ballGrad;
+    ctx.strokeStyle = '#090d16';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Pentágonos clásicos del balón teñidos con brillo
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.34, 0, Math.PI * 2);
+    ctx.fill();
+    for (let k = 0; k < 5; k++) {
+      const a = (k / 5) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * r * 0.72, Math.sin(a) * r * 0.72, r * 0.22, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Brillo especular blanco superior
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+    ctx.beginPath();
+    ctx.arc(-r * 0.32, -r * 0.32, r * 0.24, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    return;
+  }
+
   // --- TIRO CUBO DE RUBIK ---
   if (ball.superType === 'rubik') {
     const colors = ['#ef4444', '#3b82f6', '#facc15', '#22c55e', '#f97316', '#ffffff'];
