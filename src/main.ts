@@ -301,27 +301,40 @@ const menuHomeBtn = document.getElementById('menu-home') as HTMLButtonElement | 
 let gameMenuOpen = false;
 let touchManuallyHidden = false;
 
+const ICO_PLAY = `<svg class="ui-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>`;
+const ICO_VOL_ON = `<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>`;
+const ICO_VOL_OFF = `<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>`;
+const ICO_FS = `<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>`;
+const ICO_PAD = `<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="4"/><line x1="6" y1="12" x2="10" y2="12"/><line x1="8" y1="10" x2="8" y2="14"/><circle cx="15.5" cy="11" r="1" fill="currentColor" stroke="none"/><circle cx="18" cy="13" r="1" fill="currentColor" stroke="none"/></svg>`;
+const ICO_HOME = `<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 10v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V10"/></svg>`;
+
 function refreshGameMenuLabels(): void {
   if (gameMenuTitle) {
     gameMenuTitle.textContent =
-      screen === 'match' || screen === 'wifi-guest' ? '⏸ PAUSA Y OPCIONES' : '⚙ OPCIONES';
+      screen === 'match' || screen === 'wifi-guest' ? 'PAUSA Y OPCIONES' : 'OPCIONES';
   }
   if (menuResumeBtn) {
-    menuResumeBtn.textContent =
-      screen === 'match' || screen === 'wifi-guest' ? '▶ CONTINUAR PARTIDO' : '▶ VOLVER';
+    menuResumeBtn.innerHTML = `${ICO_PLAY}<span>${
+      screen === 'match' || screen === 'wifi-guest' ? 'Continuar partido' : 'Volver'
+    }</span>`;
   }
   if (menuMuteBtn) {
-    menuMuteBtn.textContent = audio.muted ? '🔇 SONIDO: SILENCIADO' : '🔊 SONIDO: ACTIVO';
+    menuMuteBtn.innerHTML = audio.muted
+      ? `${ICO_VOL_OFF}<span>Sonido: Silenciado</span>`
+      : `${ICO_VOL_ON}<span>Sonido: Activo</span>`;
   }
   if (menuFsBtn) {
-    menuFsBtn.textContent = document.fullscreenElement
-      ? '⛶ SALIR DE PANTALLA COMPLETA'
-      : '⛶ PANTALLA COMPLETA';
+    menuFsBtn.innerHTML = `${ICO_FS}<span>${
+      document.fullscreenElement ? 'Salir de pantalla completa' : 'Pantalla completa'
+    }</span>`;
   }
   if (menuTouchBtn) {
-    menuTouchBtn.textContent = touchManuallyHidden
-      ? '🎮 CONTROLES TÁCTILES: OCULTOS'
-      : '🎮 CONTROLES TÁCTILES: VISIBLES';
+    menuTouchBtn.innerHTML = `${ICO_PAD}<span>${
+      touchManuallyHidden ? 'Controles táctiles: Ocultos' : 'Controles táctiles: Visibles'
+    }</span>`;
+  }
+  if (menuHomeBtn) {
+    menuHomeBtn.innerHTML = `${ICO_HOME}<span>Salir al menú principal</span>`;
   }
 }
 

@@ -21,11 +21,32 @@
     <div class="stage-wrap">
       <canvas id="game-canvas" width="1278" height="720"></canvas>
 
-      <!-- Barra flotante limpia: en partido solo muestra 1 botón grande de MENÚ / PAUSA -->
+      <!-- Barra flotante Liquid Glass con íconos SVG limpios -->
       <div class="top-utility">
-        <button id="btn-wifi" class="btn-wifi-pill" type="button" title="Multijugador Wi-Fi 1 vs 1">📡 Wi-Fi</button>
-        <button id="btn-shop" class="btn-shop-pill" type="button" title="Abrir Avatar Maker y Tienda">🎨 Avatar / Tienda</button>
-        <button id="btn-menu" class="btn-menu-pill" type="button" title="Menú y Pausa">⏸ MENÚ</button>
+        <button id="btn-wifi" class="btn-glass btn-wifi-pill" type="button" title="Multijugador Wi-Fi 1 vs 1">
+          <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 12.55a11 11 0 0 1 14.08 0" />
+            <path d="M1.42 9a16 16 0 0 1 21.16 0" />
+            <path d="M8.53 16.11a6 6 0 0 1 6.95 0" />
+            <circle cx="12" cy="20" r="1.2" fill="currentColor" stroke="none" />
+          </svg>
+          <span>Wi-Fi</span>
+        </button>
+        <button id="btn-shop" class="btn-glass btn-shop-pill" type="button" title="Abrir Avatar Maker y Tienda">
+          <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+            <path d="M3 6h18" />
+            <path d="M16 10a4 4 0 0 1-8 0" />
+          </svg>
+          <span>Tienda</span>
+        </button>
+        <button id="btn-menu" class="btn-glass btn-menu-pill" type="button" title="Menú y Pausa">
+          <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="6" y="4" width="4" height="16" rx="1.5" />
+            <rect x="14" y="4" width="4" height="16" rx="1.5" />
+          </svg>
+          <span>Menú</span>
+        </button>
       </div>
 
       <!-- Controles móviles (Joystick clásico + 3 botones de cristal estilo arcade) -->

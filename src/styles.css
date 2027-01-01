@@ -52,93 +52,119 @@ body {
   image-rendering: crisp-edges;
 }
 
-/* Utilidades discretas arriba a la derecha (compactas para no tapar menús en iPhone horizontal) */
+/* =====================================================================
+   LIQUID GLASS UI SYSTEM — Super KO Soccer (LAW Games)
+   ===================================================================== */
+
+.ui-ico {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+  display: block;
+}
+
+/* Barra superior flotante Liquid Glass (compacta, nítida y con máximo contraste) */
 .top-utility {
   position: absolute;
-  top: max(6px, env(safe-area-inset-top));
-  right: max(8px, env(safe-area-inset-right));
+  top: max(10px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
   z-index: 20;
   display: flex;
-  gap: 5px;
+  gap: 8px;
+  padding: 5px;
+  border-radius: 999px;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.12) 0%, rgba(15, 23, 42, 0.42) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.28),
+    0 10px 30px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(22px) saturate(185%);
+  -webkit-backdrop-filter: blur(22px) saturate(185%);
 }
 
 .top-utility button {
-  min-width: 36px;
+  position: relative;
   height: 36px;
-  border-radius: 9px;
-  border: 1.5px solid rgba(255, 255, 255, 0.34);
-  background: rgba(10, 15, 24, 0.82);
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.05) 100%);
   color: #f8fafc;
-  font-size: 16px;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
   cursor: pointer;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  backdrop-filter: blur(4px);
+  gap: 7px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 4px 14px rgba(0, 0, 0, 0.25);
+  transition: transform 0.12s ease, background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
 }
 
 .top-utility button:hover {
-  background: rgba(30, 41, 59, 0.92);
+  transform: translateY(-1px);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.26) 0%, rgba(255, 255, 255, 0.1) 100%);
+  border-color: rgba(255, 255, 255, 0.42);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    0 8px 20px rgba(0, 0, 0, 0.35);
 }
 
-.top-utility button.btn-shop-pill {
-  width: auto;
-  padding: 0 14px;
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 900;
-  background: linear-gradient(135deg, #facc15, #f59e0b);
-  color: #0f172a;
-  border-color: #fef08a;
-}
-
-.top-utility button.btn-shop-pill:hover {
-  filter: brightness(1.08);
+.top-utility button:active {
+  transform: scale(0.96);
 }
 
 .top-utility button.btn-wifi-pill {
-  width: auto;
-  padding: 0 13px;
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 900;
-  background: linear-gradient(135deg, #22c55e, #0ea5e9);
-  color: #06131c;
-  border-color: #bae6fd;
+  background: linear-gradient(160deg, rgba(56, 189, 248, 0.28) 0%, rgba(14, 165, 233, 0.12) 100%);
+  border-color: rgba(125, 211, 252, 0.38);
+  color: #e0f2fe;
 }
 
-.top-utility button.btn-wifi-pill:hover {
-  filter: brightness(1.1);
+.top-utility button.btn-wifi-pill .ui-ico {
+  color: #38bdf8;
+  filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.7));
 }
 
-/* Durante el partido: ocultar Wi-Fi/Tienda y dejar 1 SOLO BOTÓN GRANDE DE PAUSA/MENÚ arriba a la izquierda */
-body.in-match .top-utility {
-  flex-direction: row;
-  top: max(8px, env(safe-area-inset-top));
-  left: max(10px, env(safe-area-inset-left));
-  right: auto;
-  gap: 6px;
+.top-utility button.btn-shop-pill {
+  background: linear-gradient(160deg, rgba(250, 204, 21, 0.26) 0%, rgba(245, 158, 11, 0.12) 100%);
+  border-color: rgba(253, 224, 71, 0.4);
+  color: #fef9c3;
+}
+
+.top-utility button.btn-shop-pill .ui-ico {
+  color: #fde047;
+  filter: drop-shadow(0 0 6px rgba(250, 204, 21, 0.65));
 }
 
 .top-utility button.btn-menu-pill {
-  width: auto;
-  height: 40px;
-  padding: 0 14px;
-  border-radius: 12px;
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 900;
-  letter-spacing: 0.04em;
-  background: rgba(15, 23, 42, 0.88);
-  color: #fde047;
-  border: 2px solid rgba(250, 204, 21, 0.72);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.18) 0%, rgba(148, 163, 184, 0.1) 100%);
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+}
+
+.top-utility button.btn-menu-pill .ui-ico {
+  color: #f8fafc;
+}
+
+/* Durante el partido: 1 solo botón Liquid Glass compacto y cómodo arriba a la izquierda */
+body.in-match .top-utility {
+  flex-direction: row;
+  top: max(10px, env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
+  right: auto;
+  padding: 4px;
 }
 
 body.in-match .top-utility button.btn-menu-pill {
-  height: 44px;
+  height: 40px;
   padding: 0 16px;
-  font-size: 14px;
+  font-size: 13.5px;
 }
 
 body.in-match .btn-shop-pill,
@@ -146,14 +172,15 @@ body.in-match .btn-wifi-pill {
   display: none;
 }
 
-/* Modal de Pausa y Opciones con botones grandes táctiles */
+/* Modal de Pausa y Opciones — Liquid Glass flotante */
 .game-menu-overlay {
   display: none;
   position: fixed;
   inset: 0;
   z-index: 70;
-  background: rgba(4, 8, 16, 0.78);
-  backdrop-filter: blur(6px);
+  background: radial-gradient(circle at 50% 35%, rgba(15, 23, 42, 0.56), rgba(3, 7, 18, 0.78));
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
   align-items: center;
   justify-content: center;
   padding: 16px;
@@ -165,23 +192,31 @@ body.in-match .btn-wifi-pill {
 
 .game-menu-card {
   width: 100%;
-  max-width: 360px;
-  background: #0f172a;
-  border: 2px solid #fde047;
-  border-radius: 18px;
-  padding: 20px;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72);
+  max-width: 370px;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.14) 0%, rgba(15, 23, 42, 0.62) 48%, rgba(9, 14, 28, 0.74) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  border-radius: 26px;
+  padding: 22px;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.42),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.08),
+    0 28px 70px rgba(0, 0, 0, 0.68);
+  backdrop-filter: blur(28px) saturate(200%);
+  -webkit-backdrop-filter: blur(28px) saturate(200%);
   display: flex;
   flex-direction: column;
   gap: 14px;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', system-ui, sans-serif;
 }
 
 .game-menu-title {
   text-align: center;
-  font-size: 18px;
-  font-weight: 900;
-  color: #fde047;
-  letter-spacing: 0.04em;
+  font-size: 16px;
+  font-weight: 800;
+  color: rgba(255, 255, 255, 0.96);
+  letter-spacing: 0.12em;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
+  padding-bottom: 4px;
 }
 
 .game-menu-actions {
@@ -192,71 +227,88 @@ body.in-match .btn-wifi-pill {
 
 .gmenu-btn {
   width: 100%;
-  min-height: 46px;
-  padding: 10px 16px;
-  border-radius: 12px;
-  border: 1.5px solid #334155;
-  background: #1e293b;
+  min-height: 48px;
+  padding: 11px 18px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.05) 100%);
   color: #f8fafc;
   font-family: inherit;
-  font-size: 14px;
-  font-weight: 800;
+  font-size: 14.5px;
+  font-weight: 700;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 10px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    0 6px 18px rgba(0, 0, 0, 0.24);
+  transition: transform 0.12s ease, background 0.16s ease, border-color 0.16s ease;
 }
 
 .gmenu-btn:hover {
-  filter: brightness(1.1);
+  transform: translateY(-1px);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.09) 100%);
+  border-color: rgba(255, 255, 255, 0.36);
+}
+
+.gmenu-btn:active {
+  transform: scale(0.98);
 }
 
 .gmenu-btn.gmenu-primary {
-  background: linear-gradient(135deg, #22c55e, #16a34a);
-  border-color: #86efac;
-  color: #052e16;
+  background: linear-gradient(160deg, rgba(56, 189, 248, 0.42) 0%, rgba(34, 197, 94, 0.34) 100%);
+  border-color: rgba(167, 243, 208, 0.55);
+  color: #ffffff;
   font-size: 15px;
-  font-weight: 900;
+  font-weight: 800;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    0 8px 24px rgba(16, 185, 129, 0.28);
 }
 
 .gmenu-btn.gmenu-danger {
-  background: linear-gradient(135deg, #ef4444, #b91c1c);
-  border-color: #fca5a5;
-  color: #ffffff;
+  background: linear-gradient(160deg, rgba(248, 113, 113, 0.34) 0%, rgba(185, 28, 28, 0.28) 100%);
+  border-color: rgba(252, 165, 165, 0.45);
+  color: #fee2e2;
 }
 
-/* En celulares horizontales anchos (iPhone), apilar cómodamente en el borde derecho en menús */
+/* En celulares horizontales compactos (iPhone), mantener la cápsula Liquid Glass bien ubicada */
 @media (max-height: 500px) and (orientation: landscape) {
   body:not(.in-match) .top-utility {
-    flex-direction: column;
-    align-items: flex-end;
     top: 8px;
-    right: max(6px, env(safe-area-inset-right));
-    gap: 6px;
+    right: max(8px, env(safe-area-inset-right));
+    gap: 5px;
+    padding: 4px;
   }
   .top-utility button {
-    min-width: 34px;
-    height: 34px;
-    font-size: 15px;
-  }
-  .top-utility button.btn-shop-pill,
-  .top-utility button.btn-wifi-pill {
-    padding: 0 12px;
+    height: 32px;
+    padding: 0 11px;
     font-size: 12px;
+  }
+  .ui-ico {
+    width: 15px;
+    height: 15px;
   }
 }
 
-/* Modal de Tienda y Creación de Skins -> FULL PANTALLA! */
+/* Modal de Tienda y Creación de Skins — FULL PANTALLA LIQUID GLASS! */
 .shop-overlay {
   display: none;
   position: fixed;
   inset: 0;
   z-index: 60;
-  background: #070b14;
+  background:
+    radial-gradient(circle at 18% 12%, rgba(56, 189, 248, 0.22) 0%, transparent 45%),
+    radial-gradient(circle at 82% 85%, rgba(168, 85, 247, 0.22) 0%, transparent 48%),
+    rgba(6, 10, 20, 0.78);
+  backdrop-filter: blur(26px) saturate(185%);
+  -webkit-backdrop-filter: blur(26px) saturate(185%);
   align-items: stretch;
   justify-content: stretch;
   padding: 0;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', system-ui, sans-serif;
 }
 
 .shop-overlay.open {
@@ -268,7 +320,7 @@ body.in-match .btn-wifi-pill {
   height: 100dvh;
   max-width: none;
   max-height: none;
-  background: #0f172a;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.06) 0%, rgba(10, 16, 30, 0.56) 100%);
   border: none;
   border-radius: 0;
   display: flex;
@@ -285,63 +337,71 @@ body.in-match .btn-wifi-pill {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 18px;
-  background: #090e1a;
-  border-bottom: 2px solid #1e293b;
+  padding: 12px 20px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.11) 0%, rgba(15, 23, 42, 0.45) 100%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
 }
 
 .shop-title {
   font-size: 18px;
-  font-weight: 900;
-  color: #fde047;
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: -0.01em;
 }
 
 .shop-title span {
-  color: #38bdf8;
+  color: #7dd3fc;
   font-size: 13px;
+  font-weight: 600;
 }
 
 .shop-header-right {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 
 .coin-pill {
-  background: #1e293b;
-  border: 1px solid #facc15;
-  color: #fde047;
-  padding: 5px 10px;
+  background: linear-gradient(160deg, rgba(250, 204, 21, 0.22), rgba(245, 158, 11, 0.08));
+  border: 1px solid rgba(253, 224, 71, 0.4);
+  color: #fef08a;
+  padding: 6px 12px;
   border-radius: 999px;
-  font-weight: 800;
-  font-size: 12px;
+  font-weight: 700;
+  font-size: 12.5px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3);
 }
 
 .diamond-pill {
-  background: #0c2238;
-  border: 1px solid #38bdf8;
-  color: #7dd3fc;
-  padding: 5px 10px;
+  background: linear-gradient(160deg, rgba(56, 189, 248, 0.24), rgba(14, 165, 233, 0.08));
+  border: 1px solid rgba(125, 211, 252, 0.42);
+  color: #e0f2fe;
+  padding: 6px 12px;
   border-radius: 999px;
-  font-weight: 800;
-  font-size: 12px;
+  font-weight: 700;
+  font-size: 12.5px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3);
 }
 
 .streak-pill {
-  background: #2b1610;
-  border: 1px solid #fb923c;
-  color: #fdba74;
-  padding: 5px 9px;
+  background: linear-gradient(160deg, rgba(251, 146, 60, 0.24), rgba(234, 88, 12, 0.08));
+  border: 1px solid rgba(253, 186, 116, 0.4);
+  color: #ffedd5;
+  padding: 6px 11px;
   border-radius: 999px;
-  font-weight: 800;
-  font-size: 11px;
+  font-weight: 700;
+  font-size: 12px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
 }
 
 .avatar-quick-controls {
   width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 7px;
 }
 
 .av-row {
@@ -352,97 +412,118 @@ body.in-match .btn-wifi-pill {
 }
 
 .av-label {
-  font-size: 10px;
-  font-weight: 800;
-  color: #94a3b8;
-  width: 38px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: rgba(226, 232, 240, 0.72);
+  width: 42px;
 }
 
 .av-chip {
-  background: #1e293b;
-  color: #cbd5e1;
-  border: 1px solid #475569;
-  border-radius: 6px;
-  padding: 3px 8px;
+  background: rgba(255, 255, 255, 0.09);
+  color: #e2e8f0;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  padding: 4px 10px;
   font-family: inherit;
   font-size: 11px;
   font-weight: 700;
   cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  transition: background 0.14s ease, border-color 0.14s ease;
 }
 
 .av-chip.active {
-  background: #db2777;
-  border-color: #f9a8d4;
+  background: linear-gradient(160deg, rgba(236, 72, 153, 0.55), rgba(168, 85, 247, 0.45));
+  border-color: rgba(249, 168, 212, 0.7);
   color: #ffffff;
 }
 
 .swatch {
-  width: 20px;
-  height: 20px;
+  width: 21px;
+  height: 21px;
   border-radius: 50%;
-  border: 2px solid #334155;
+  border: 2px solid rgba(255, 255, 255, 0.22);
   cursor: pointer;
   font-size: 9px;
   display: flex;
   align-items: center;
   justify-content: center;
+  transition: transform 0.1s ease, border-color 0.1s ease;
 }
 
 .swatch.active {
-  border-color: #fde047;
+  border-color: #ffffff;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.75);
   transform: scale(1.15);
 }
 
 .item-action.is-diamond {
-  background: linear-gradient(135deg, #0ea5e9, #6366f1);
+  background: linear-gradient(160deg, rgba(56, 189, 248, 0.55), rgba(99, 102, 241, 0.55));
+  border: 1px solid rgba(186, 230, 253, 0.5);
   color: #ffffff;
 }
 
 .shop-close {
-  background: #dc2626;
+  background: linear-gradient(160deg, rgba(248, 113, 113, 0.36), rgba(185, 28, 28, 0.28));
   color: #ffffff;
-  border: none;
-  border-radius: 10px;
-  padding: 9px 16px;
+  border: 1px solid rgba(252, 165, 165, 0.48);
+  border-radius: 999px;
+  padding: 8px 16px;
   font-family: inherit;
-  font-size: 14px;
-  font-weight: 900;
+  font-size: 13px;
+  font-weight: 700;
   cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  transition: transform 0.12s ease, background 0.14s ease;
+}
+
+.shop-close:hover {
+  transform: translateY(-1px);
+  background: linear-gradient(160deg, rgba(248, 113, 113, 0.52), rgba(220, 38, 38, 0.4));
 }
 
 .shop-tabs {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  padding: 12px 18px;
-  background: #111a2e;
-  border-bottom: 1px solid #1e293b;
+  padding: 12px 20px;
+  background: rgba(15, 23, 42, 0.34);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
 }
 
 .shop-tab {
-  background: #1e293b;
-  color: #cbd5e1;
-  border: 1.5px solid #334155;
-  border-radius: 10px;
-  padding: 9px 15px;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(226, 232, 240, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  padding: 8px 16px;
   font-family: inherit;
-  font-size: 14px;
-  font-weight: 800;
+  font-size: 13.5px;
+  font-weight: 700;
   cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.shop-tab:hover {
+  background: rgba(255, 255, 255, 0.15);
 }
 
 .shop-tab.active {
-  background: #2563eb;
-  border-color: #60a5fa;
+  background: linear-gradient(160deg, rgba(56, 189, 248, 0.46), rgba(37, 99, 235, 0.46));
+  border-color: rgba(147, 197, 253, 0.65);
   color: #ffffff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 6px 18px rgba(37, 99, 235, 0.3);
 }
 
 .shop-body {
   flex: 1;
   display: grid;
-  grid-template-columns: 260px 1fr;
-  gap: 16px;
-  padding: 16px 18px;
+  grid-template-columns: 270px 1fr;
+  gap: 18px;
+  padding: 18px 20px;
   overflow-y: auto;
   min-height: 0;
 }
@@ -452,17 +533,23 @@ body.in-match .btn-wifi-pill {
   flex-direction: column;
   align-items: center;
   gap: 10px;
-  background: #0b1120;
-  border: 1px solid #1e293b;
-  border-radius: 10px;
-  padding: 10px;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.1) 0%, rgba(15, 23, 42, 0.48) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 22px;
+  padding: 14px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    0 12px 32px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
 }
 
 #shop-preview-canvas {
-  width: 200px;
-  height: 200px;
-  border-radius: 8px;
-  border: 1px solid #334155;
+  width: 204px;
+  height: 204px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
 }
 
 .preview-info {
@@ -470,19 +557,19 @@ body.in-match .btn-wifi-pill {
 }
 
 .preview-name {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 800;
-  color: #fde047;
+  color: #ffffff;
 }
 
 .preview-desc {
-  font-size: 11px;
-  color: #94a3b8;
+  font-size: 11.5px;
+  color: rgba(203, 213, 225, 0.8);
   margin-top: 3px;
 }
 
 .shop-feedback {
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 700;
   text-align: center;
   min-height: 16px;
@@ -498,38 +585,48 @@ body.in-match .btn-wifi-pill {
 
 .shop-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(155px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: 12px;
   align-content: start;
 }
 
 .shop-item {
-  background: #111827;
-  border: 2px solid #1e293b;
-  border-radius: 10px;
-  padding: 10px;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.11) 0%, rgba(15, 23, 42, 0.45) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 18px;
+  padding: 12px;
   text-align: left;
   color: #f8fafc;
   font-family: inherit;
   cursor: pointer;
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  transition: transform 0.08s ease, border-color 0.1s ease;
+  gap: 6px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 8px 22px rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  transition: transform 0.12s ease, border-color 0.14s ease, background 0.14s ease;
 }
 
 .shop-item:hover {
   transform: translateY(-2px);
-  border-color: #60a5fa;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.17) 0%, rgba(30, 41, 59, 0.52) 100%);
+  border-color: rgba(147, 197, 253, 0.55);
 }
 
 .shop-item.equipped {
-  border-color: #22c55e;
-  background: #0f251b;
+  border-color: rgba(74, 222, 128, 0.65);
+  background: linear-gradient(160deg, rgba(34, 197, 94, 0.22) 0%, rgba(15, 37, 27, 0.55) 100%);
+}
+
+.shop-item.rarity-epico {
+  border-color: rgba(56, 189, 248, 0.38);
 }
 
 .shop-item.rarity-legendario {
-  border-color: #eab308;
+  border-color: rgba(250, 204, 21, 0.58);
 }
 
 .item-top {
@@ -543,13 +640,14 @@ body.in-match .btn-wifi-pill {
 }
 
 .item-rarity {
-  font-size: 9px;
+  font-size: 9.5px;
   font-weight: 800;
-  color: #94a3b8;
+  letter-spacing: 0.06em;
+  color: rgba(203, 213, 225, 0.72);
 }
 
 .shop-item.rarity-epico .item-rarity {
-  color: #38bdf8;
+  color: #7dd3fc;
 }
 
 .shop-item.rarity-legendario .item-rarity {
@@ -557,39 +655,42 @@ body.in-match .btn-wifi-pill {
 }
 
 .item-name {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 800;
   color: #ffffff;
 }
 
 .item-desc {
-  font-size: 10px;
-  color: #94a3b8;
-  line-height: 1.3;
+  font-size: 11px;
+  color: rgba(203, 213, 225, 0.78);
+  line-height: 1.35;
   flex: 1;
 }
 
 .item-action {
-  margin-top: 4px;
+  margin-top: 6px;
   text-align: center;
-  padding: 5px;
-  border-radius: 6px;
-  font-size: 11px;
+  padding: 7px 8px;
+  border-radius: 12px;
+  font-size: 11.5px;
   font-weight: 800;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32);
 }
 
 .item-action.is-buy {
-  background: #f59e0b;
+  background: linear-gradient(160deg, rgba(250, 204, 21, 0.85), rgba(245, 158, 11, 0.85));
   color: #0f172a;
 }
 
 .item-action.is-owned {
-  background: #2563eb;
+  background: linear-gradient(160deg, rgba(59, 130, 246, 0.58), rgba(37, 99, 235, 0.55));
+  border: 1px solid rgba(147, 197, 253, 0.45);
   color: #ffffff;
 }
 
 .item-action.is-equipped {
-  background: #16a34a;
+  background: linear-gradient(160deg, rgba(34, 197, 94, 0.62), rgba(22, 163, 74, 0.58));
+  border: 1px solid rgba(134, 239, 172, 0.5);
   color: #ffffff;
 }
 
@@ -830,12 +931,17 @@ body.in-match .btn-wifi-pill {
 }
 
 .rotate-card {
-  background: #0f172a;
-  border: 2px solid #facc15;
-  border-radius: 18px;
-  padding: 24px 22px;
-  max-width: 300px;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.14), rgba(15, 23, 42, 0.65));
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 24px;
+  padding: 26px 24px;
+  max-width: 310px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    0 24px 60px rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', system-ui, sans-serif;
 }
 
 .rotate-icon {
@@ -862,14 +968,24 @@ body.in-match .btn-wifi-pill {
   }
 }
 
-/* Modal Multijugador Wi-Fi 1 vs 1 */
+/* Modal Multijugador Wi-Fi 1 vs 1 — Liquid Glass */
 .lan-panel {
-  max-width: 720px;
-  border-color: #38bdf8;
+  max-width: 760px;
+  height: auto;
+  max-height: 92dvh;
+  margin: auto;
+  border-radius: 26px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.13) 0%, rgba(15, 23, 42, 0.66) 55%, rgba(8, 13, 28, 0.78) 100%);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.38),
+    0 28px 80px rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(28px) saturate(190%);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
 }
 
 .lan-body {
-  padding: 14px 16px 18px;
+  padding: 16px 18px 20px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -883,13 +999,14 @@ body.in-match .btn-wifi-pill {
 }
 
 .lan-card {
-  background: #0b1222;
-  border: 1px solid #1e293b;
-  border-radius: 12px;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.1) 0%, rgba(15, 23, 42, 0.44) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 18px;
   padding: 14px;
   display: flex;
   flex-direction: column;
   gap: 10px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
 }
 
 .lan-card h3 {
@@ -1131,21 +1248,22 @@ body.in-match .btn-wifi-pill {
 }
 
 .lan-team-box {
-  background: #0b1222;
-  border: 2px solid #1e293b;
-  border-radius: 12px;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.09) 0%, rgba(15, 23, 42, 0.45) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 18px;
   padding: 12px;
   display: flex;
   flex-direction: column;
   gap: 8px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
 }
 
 .lan-team-box.p1.editable {
-  border-color: #facc15;
+  border-color: rgba(250, 204, 21, 0.55);
 }
 
 .lan-team-box.p2.editable {
-  border-color: #38bdf8;
+  border-color: rgba(56, 189, 248, 0.55);
 }
 
 .lan-team-hdr {
