@@ -6,7 +6,8 @@
 - [x] **Animación de Celebración de Gol (`celebrate`):** Integrada en `player_chibi_actions_sheet.jpg` saltando feliz con brazos arriba!
 - [x] **Poses ilustradas extra en 2D HD:** Rodilla al suelo (`hurt`/`recover`), Chilena (`bicycle`) y Cabezazo en palomita (`header`) integradas!
 - [x] **Sprite sheet Femenino (`♀`) base dedicado:** Integrada en `player_chibi_female_sheet.jpg` (6 poses con anatomía deportiva femenina natural y coleta alta)!
-- [ ] **Ciclo de 8 cuadros corriendo + poses de acción para Femenino (`♀`):** Generar ciclo fluido de 8 cuadros corriendo (Google Flow) y poses de acción femeninas.
+- [x] **Poses de acción Femeninas (`♀`):** Integrada en `player_chibi_female_actions_sheet.jpg` (Agarrón, Batidora, Celebración, Puño aéreo, Chilena y Cabezazo)!
+- [ ] **Ciclo de 8 cuadros corriendo para Femenino (`♀`):** Generar ciclo fluido de 8 cuadros corriendo (Google Flow) usando la base femenina oficial.
 - [ ] **Cortes de cabello variados y animados en 2D HD:** Ilustrar peinados distintos (afro, mohawk, coleta, rastas, mullet, copete, trenzas, etc.) integrados y animados con el movimiento del jugador.
 - [ ] **Rostros, barbas y expresiones variadas en 2D HD:** Diferentes caras y expresiones (concentrado, celebrando, gritando, enamorado 💖, mareado 🍺, KO) para que cada jugador y avatar tenga personalidad única.
 - [ ] **Acabado / efecto pixelado HD pulido:** Definir filtro y estilo pixel-art HD nítido y uniforme en las generaciones de Nano Banana para que todos los sprites luzcan súper limpios y consistentes.

@@ -38,12 +38,14 @@ const mainRaw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h:
 const run8Raw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 8, rows: 1, chroma: 'magenta' };
 const actionsRaw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 3, rows: 2, chroma: 'green' };
 const femaleRaw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 3, rows: 2, chroma: 'green' };
+const femaleActionsRaw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 3, rows: 2, chroma: 'green' };
 
 // Caché de hojas recoloreadas por equipo + rol (1 sola vez por selección -> 60 FPS!)
 const mainSheetCache = new Map<string, HTMLCanvasElement>();
 const run8SheetCache = new Map<string, HTMLCanvasElement>();
 const actionsSheetCache = new Map<string, HTMLCanvasElement>();
 const femaleSheetCache = new Map<string, HTMLCanvasElement>();
+const femaleActionsSheetCache = new Map<string, HTMLCanvasElement>();
 
 function ensureSheetLoaded(slot: RawSheetData, srcUrl: string, targetW: number): boolean {
   if (slot.loaded && slot.pixels) return true;
@@ -245,18 +247,33 @@ function getFemaleSheet(jerseyHex: string, shortsHex: string, isKeeper: boolean)
   return cached;
 }
 
+function getFemaleActionsSheet(jerseyHex: string, shortsHex: string, isKeeper: boolean): HTMLCanvasElement | null {
+  if (!ensureSheetLoaded(femaleActionsRaw, './assets/player_chibi_female_actions_sheet.jpg', 720)) return null;
+  const key = `${jerseyHex.toLowerCase()}|${shortsHex.toLowerCase()}|${isKeeper ? 'gk' : 'fp'}`;
+  let cached = femaleActionsSheetCache.get(key);
+  if (!cached) {
+    const built = buildRecoloredCanvas(femaleActionsRaw, jerseyHex, shortsHex, isKeeper);
+    if (!built) return null;
+    femaleActionsSheetCache.set(key, built);
+    cached = built;
+  }
+  return cached;
+}
+
 /**
  * Dibuja al jugador con su CUERPO COMPLETO ILUSTRADO Chibi-Anime 2D HD:
  * - Carrera fluida de 8 cuadros reales (player_chibi_run8.png)
- * - Hoja Femenina dedicada (player_chibi_female_sheet.jpg)
- * - Hoja de Poses de Acción (player_chibi_actions_sheet.jpg: Agarrón, Batidora, Celebración, Rodilla, Chilena, Cabezazo)
+ * - Hojas Femeninas dedicadas (base + 6 poses de acción)
+ * - Hoja de Poses de Acción Masculina (Agarrón, Batidora, Celebración, Rodilla, Chilena, Cabezazo)
  * - Recoloreo automático de las 16 selecciones + traje de arquero manga larga, guantes y licra!
  */
 export function drawChibiSprite(ctx: CanvasRenderingContext2D, p: RenderablePlayer): boolean {
   const isFemale = p.cosmetics.gender === 'female';
   const mainSheet = getMainSheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, p.isKeeper);
   const run8Sheet = getRun8Sheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, p.isKeeper);
-  const actionsSheet = getActionsSheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, p.isKeeper);
+  const actionsSheet = isFemale
+    ? getFemaleActionsSheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, p.isKeeper)
+    : getActionsSheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, p.isKeeper);
   const femaleSheet = isFemale
     ? getFemaleSheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, p.isKeeper)
     : null;
@@ -299,29 +316,34 @@ export function drawChibiSprite(ctx: CanvasRenderingContext2D, p: RenderablePlay
       row = 1;
     }
     offsetY = 2;
-  } else if ((p.state === 'shoulder' || p.state === 'grabHold') && actionsSheet && !isFemale) {
-    // ¡POSE ILUSTRADA DE AGARRÓN CON BRAZOS EXTENDIDOS!
+  } else if ((p.state === 'shoulder' || p.state === 'grabHold') && actionsSheet) {
+    // ¡POSE ILUSTRADA DE AGARRÓN CON BRAZOS EXTENDIDOS (o PUÑO AÉREO femenino cuando p.z > 2)!
     activeSheet = actionsSheet;
-    usedFemaleSheet = false;
+    usedFemaleSheet = isFemale;
     cellW = actionsSheet.width / 3;
     cellH = actionsSheet.height / 2;
-    col = 0;
-    row = 0;
+    if (isFemale && p.state === 'shoulder' && p.z > 2) {
+      col = 0;
+      row = 1; // Puño / embestida aérea femenina!
+    } else {
+      col = 0;
+      row = 0;
+    }
     offsetY = 0;
   } else if (p.state === 'hurricane' && actionsSheet) {
     // ¡ANIMACIÓN GIRATORIA 360° DE BATIDORA CON ESTELA DE VIENTO!
     activeSheet = actionsSheet;
-    usedFemaleSheet = false;
+    usedFemaleSheet = isFemale;
     cellW = actionsSheet.width / 3;
     cellH = actionsSheet.height / 2;
     col = 1;
     row = 0;
     scaleX = Math.cos(p.animTime * 28) >= 0 ? 1 : -1;
     offsetY = -2;
-  } else if (p.state === 'celebrate' && actionsSheet && !isFemale) {
+  } else if (p.state === 'celebrate' && actionsSheet) {
     // ¡CELEBRACIÓN DE GOL SALTANDO FELIZ CON BRAZOS ARRIBA!
     activeSheet = actionsSheet;
-    usedFemaleSheet = false;
+    usedFemaleSheet = isFemale;
     cellW = actionsSheet.width / 3;
     cellH = actionsSheet.height / 2;
     col = 2;
@@ -330,7 +352,7 @@ export function drawChibiSprite(ctx: CanvasRenderingContext2D, p: RenderablePlay
   } else if (p.state === 'bicycle' && actionsSheet) {
     // ¡CHILENA ILUSTRADA EN EL AIRE!
     activeSheet = actionsSheet;
-    usedFemaleSheet = false;
+    usedFemaleSheet = isFemale;
     cellW = actionsSheet.width / 3;
     cellH = actionsSheet.height / 2;
     col = 1;
@@ -339,7 +361,7 @@ export function drawChibiSprite(ctx: CanvasRenderingContext2D, p: RenderablePlay
   } else if (p.state === 'header' && actionsSheet) {
     // ¡CABEZAZO EN PALOMITA ILUSTRADO!
     activeSheet = actionsSheet;
-    usedFemaleSheet = false;
+    usedFemaleSheet = isFemale;
     cellW = actionsSheet.width / 3;
     cellH = actionsSheet.height / 2;
     col = 2;
