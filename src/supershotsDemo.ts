@@ -615,14 +615,12 @@ function update(dt: number): void {
     keeper.y += (ty - keeper.y) * Math.min(1, dt * 6);
   }
 
-  if (!ball.active || currentShot !== 'bees') {
-    audio.stopBeesSwarm();
-  }
-  if (!ball.active || (currentShot !== 'rhino' && currentShot !== 'trex')) {
-    audio.stopStompLoop();
-  }
-  if (!ball.active || currentShot !== 'quake') {
-    audio.stopQuakeLoop();
+  if (!ball.active) {
+    audio.stopAllSuperShotAudio();
+  } else {
+    if (currentShot !== 'bees') audio.stopBeesSwarm();
+    if (currentShot !== 'rhino' && currentShot !== 'trex') audio.stopStompLoop();
+    if (currentShot !== 'quake') audio.stopQuakeLoop();
   }
   if (ball.active) {
     ball.trail.push({ x: ball.x, y: ball.y, z: ball.z });
@@ -1029,7 +1027,7 @@ function update(dt: number): void {
           spawnBurst(ball.x, ball.y, ball.z, '#fde047', 16);
           spawnBurst(ball.x, ball.y, ball.z, '#f97316', 18);
           audio.superShot();
-          audio.playSample('./assets/sfx_phoenix.mp3', 0.94);
+          audio.playSuperSample('./assets/sfx_phoenix.mp3', 0.94);
         }
         ball.vx = 250;
         ball.x += 250 * dt;
@@ -1429,14 +1427,12 @@ function render(): void {
     }
   }
 
-  if (!ball.active || currentShot !== 'bees') {
-    audio.stopBeesSwarm();
-  }
-  if (!ball.active || (currentShot !== 'rhino' && currentShot !== 'trex')) {
-    audio.stopStompLoop();
-  }
-  if (!ball.active || currentShot !== 'quake') {
-    audio.stopQuakeLoop();
+  if (!ball.active) {
+    audio.stopAllSuperShotAudio();
+  } else {
+    if (currentShot !== 'bees') audio.stopBeesSwarm();
+    if (currentShot !== 'rhino' && currentShot !== 'trex') audio.stopStompLoop();
+    if (currentShot !== 'quake') audio.stopQuakeLoop();
   }
   if (ball.active) {
     // ¡Los Súper Tiros SIEMPRE se ven en 2D HD bien animados (solo el skin del jugador cambia entre 8-bit y 2D HD)!

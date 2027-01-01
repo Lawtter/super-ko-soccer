@@ -13,8 +13,9 @@ class RetroAudio {
   private stompTimer: number | null = null;
   private quakeAudioEl: HTMLAudioElement | null = null;
   private sampleCache = new Map<string, HTMLAudioElement>();
+  private activeSuperSamples: HTMLAudioElement[] = [];
 
-  /** Reproduce un archivo de audio real (.mp3/.wav) desde ./assets/ respetando el botón de silencio */
+  /** Reproduce un archivo de audio real (.mp3/.wav) de impacto corto (no se corta al terminar el tiro) */
   public playSample(url: string, volume = 0.85): void {
     if (this.muted || typeof Audio === 'undefined') return;
     let base = this.sampleCache.get(url);
@@ -26,6 +27,43 @@ class RetroAudio {
     const inst = base.cloneNode(true) as HTMLAudioElement;
     inst.volume = Math.max(0, Math.min(1, volume));
     inst.play().catch(() => {});
+  }
+
+  /** Reproduce un audio de Súper Tiro que se detiene automáticamente en cuanto termina el tiro! */
+  public playSuperSample(url: string, volume = 0.92, loop = false): void {
+    if (this.muted || typeof Audio === 'undefined') return;
+    let base = this.sampleCache.get(url);
+    if (!base) {
+      base = new Audio(url);
+      base.preload = 'auto';
+      this.sampleCache.set(url, base);
+    }
+    const inst = base.cloneNode(true) as HTMLAudioElement;
+    inst.loop = loop;
+    inst.volume = Math.max(0, Math.min(1, volume));
+    this.activeSuperSamples.push(inst);
+    inst.addEventListener('ended', () => {
+      const i = this.activeSuperSamples.indexOf(inst);
+      if (i >= 0) this.activeSuperSamples.splice(i, 1);
+    });
+    inst.play().catch(() => {});
+  }
+
+  /** Detiene TODOS los sonidos activos de Súper Tiros (T-Rex, Dragón, Fénix, Cohete, Rayo, Abejas, Terremoto, Pisadas) */
+  public stopAllSuperShotAudio(): void {
+    this.stopBeesSwarm();
+    this.stopStompLoop();
+    this.stopQuakeLoop();
+    if (this.activeSuperSamples.length === 0) return;
+    const list = this.activeSuperSamples.splice(0);
+    for (const el of list) {
+      try {
+        el.pause();
+        el.currentTime = 0;
+      } catch {
+        // ignore
+      }
+    }
   }
 
   private ensure(): AudioContext | null {
@@ -90,9 +128,7 @@ class RetroAudio {
       window.clearInterval(this.bgmTimer);
       this.bgmTimer = null;
     }
-    this.stopBeesSwarm();
-    this.stopStompLoop();
-    this.stopQuakeLoop();
+    this.stopAllSuperShotAudio();
   }
 
   /** Inicia el audio real de terremoto (en loop) hasta que termine el Tiro Terremoto */
@@ -478,7 +514,7 @@ class RetroAudio {
     if (superType === 'trex') {
       this.bgmDuckUntil = now + 3.2;
       this.startStompLoop('trex');
-      this.playSample('./assets/sfx_trex_roar.mp3', 0.92);
+      this.playSuperSample('./assets/sfx_trex_roar.mp3', 0.92);
       return;
     }
 
@@ -538,7 +574,7 @@ class RetroAudio {
     // 4) DRAGÓN -> Audio real de rugido de dragón!
     if (superType === 'dragon') {
       this.bgmDuckUntil = now + 2.8;
-      this.playSample('./assets/sfx_dragon_roar.mp3', 0.95);
+      this.playSuperSample('./assets/sfx_dragon_roar.mp3', 0.95);
       return;
     }
 
@@ -741,14 +777,14 @@ class RetroAudio {
     // 14B) COHETE -> Audio real de despegue de cohete espacial!
     if (superType === 'rocket') {
       this.bgmDuckUntil = now + 2.8;
-      this.playSample('./assets/sfx_rocket_launch.mp3', 0.94);
+      this.playSuperSample('./assets/sfx_rocket_launch.mp3', 0.94);
       return;
     }
 
     // 14C) RELÁMPAGO -> Audio real de rayo y trueno + chispazo eléctrico!
     if (superType === 'lightning') {
       this.bgmDuckUntil = now + 2.4;
-      this.playSample('./assets/sfx_lightning_bolt.mp3', 0.94);
+      this.playSuperSample('./assets/sfx_lightning_bolt.mp3', 0.94);
       return;
     }
 

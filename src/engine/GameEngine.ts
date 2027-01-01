@@ -992,14 +992,11 @@ export class GameEngine {
   }
 
   private updateSurfaceParticles(dt: number): void {
-    if (this.phase !== 'playing' || this.ball.superType !== 'bees') {
-      audio.stopBeesSwarm();
-    }
-    if (this.phase !== 'playing' || (this.ball.superType !== 'rhino' && this.ball.superType !== 'trex')) {
-      audio.stopStompLoop();
-    }
-    if (this.phase !== 'playing') {
-      audio.stopQuakeLoop();
+    if (this.phase !== 'playing' || !this.ball.superType) {
+      audio.stopAllSuperShotAudio();
+    } else {
+      if (this.ball.superType !== 'bees') audio.stopBeesSwarm();
+      if (this.ball.superType !== 'rhino' && this.ball.superType !== 'trex') audio.stopStompLoop();
     }
 
     if (this.phase === 'playing') {
@@ -3728,7 +3725,7 @@ export class GameEngine {
             this.shakeTimer = Math.max(this.shakeTimer, 0.24);
             this.spawnImpact(this.ball.x, this.ball.y, this.ball.z, '#f97316', '#fde047', 1.4, '¡FÉNIX!', 0.06);
             audio.superShot();
-            audio.playSample('./assets/sfx_phoenix.mp3', 0.94);
+            audio.playSuperSample('./assets/sfx_phoenix.mp3', 0.94);
           }
           const targetGoalX = this.getTargetGoalX(this.ball.lastTouchTeam);
           const distG = Math.abs(targetGoalX - this.ball.x);
