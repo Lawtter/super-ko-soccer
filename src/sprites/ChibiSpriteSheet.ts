@@ -306,8 +306,8 @@ function getPixelSheet(
 ): HTMLCanvasElement | null {
   const raw = isFemale ? pixelFemaleRaw : pixelMaleRaw;
   const cache = isFemale ? pixelFemaleSheetCache : pixelMaleSheetCache;
-  const url = isFemale ? './assets/player_pixel_female_sheet.png' : './assets/player_pixel_male_sheet.jpg';
-  return getCachedRecolor(raw, cache, url, 720, jerseyHex, shortsHex, skinHex, hairHex, isKeeper);
+  const url = isFemale ? './assets/player_pixel_female_sheet.png' : './assets/player_pixel_male_sheet.png';
+  return getCachedRecolor(raw, cache, url, 432, jerseyHex, shortsHex, skinHex, hairHex, isKeeper);
 }
 
 /**
