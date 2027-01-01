@@ -56,6 +56,66 @@ function getTitleHeroImage(): HTMLImageElement | null {
   return titleHeroReady ? titleHeroImg : null;
 }
 
+/** Dibuja un panel o botón estilo Apple iOS 26 Liquid Glass sobre el canvas (vidrio translúcido + reflejo especular superior) */
+function drawLiquidGlassRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  radius: number,
+  opts?: {
+    tint?: string;
+    border?: string;
+    glow?: string;
+    active?: boolean;
+  }
+): void {
+  const tint = opts?.tint ?? 'rgba(15, 23, 42, 0.56)';
+  const border = opts?.border ?? (opts?.active ? 'rgba(255, 255, 255, 0.62)' : 'rgba(255, 255, 255, 0.24)');
+
+  ctx.save();
+  if (opts?.glow) {
+    ctx.shadowColor = opts.glow;
+    ctx.shadowBlur = 10;
+  }
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, radius);
+  ctx.fillStyle = tint;
+  ctx.fill();
+  ctx.restore();
+
+  // Gradiente de refracción especular superior (efecto lente Liquid Glass iOS 26)
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, radius);
+  ctx.clip();
+  const sheen = ctx.createLinearGradient(x, y, x, y + h * 0.55);
+  sheen.addColorStop(0, opts?.active ? 'rgba(255, 255, 255, 0.32)' : 'rgba(255, 255, 255, 0.19)');
+  sheen.addColorStop(0.55, 'rgba(255, 255, 255, 0.04)');
+  sheen.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  ctx.fillStyle = sheen;
+  ctx.fillRect(x, y, w, h * 0.55);
+
+  // Filo superior luminoso de cristal
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.48)';
+  ctx.lineWidth = 0.85;
+  ctx.beginPath();
+  ctx.moveTo(x + radius * 0.6, y + 0.6);
+  ctx.lineTo(x + w - radius * 0.6, y + 0.6);
+  ctx.stroke();
+  ctx.restore();
+
+  // Borde exterior de vidrio fino
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(x + 0.5, y + 0.5, w - 1, h - 1, radius);
+  ctx.strokeStyle = border;
+  ctx.lineWidth = opts?.active ? 1.4 : 1;
+  ctx.stroke();
+  ctx.restore();
+}
+
 export function drawTitleScreen(ctx: CanvasRenderingContext2D, time: number): void {
   const W = GAME_CONFIG.CANVAS_W;
   const H = GAME_CONFIG.CANVAS_H;
@@ -90,18 +150,18 @@ export function drawTitleScreen(ctx: CanvasRenderingContext2D, time: number): vo
     ctx.fillRect(0, 152, W, 2);
   }
 
-  // Monedas, Diamantes y Copas ganadas arriba izquierda
+  // Monedas, Diamantes y Copas ganadas arriba izquierda — cápsula Liquid Glass
+  drawLiquidGlassRect(ctx, 6, 5, 168, 16, 8, {
+    tint: 'rgba(15, 23, 42, 0.52)',
+    border: 'rgba(255, 255, 255, 0.28)',
+  });
   ctx.textAlign = 'left';
-  ctx.fillStyle = 'rgba(6, 10, 20, 0.72)';
-  ctx.beginPath();
-  ctx.roundRect(6, 5, 166, 15, 4);
-  ctx.fill();
-  ctx.fillStyle = '#fde047';
-  ctx.font = 'bold 8px monospace';
+  ctx.fillStyle = '#fef9c3';
+  ctx.font = '700 8px "Segoe UI", system-ui, sans-serif';
   ctx.fillText(
     `🪙 ${playerProfile.data.coins}   💎 ${playerProfile.data.diamonds}   🔥 ${playerProfile.data.winStreak % 5}/5   🏆 ${playerProfile.data.stats.cupsWon}`,
-    10,
-    15
+    12,
+    15.5
   );
 
   // Logo estilo Guilty Gear / Arcade Chibi 2D HD arriba
@@ -132,25 +192,20 @@ export function drawTitleScreen(ctx: CanvasRenderingContext2D, time: number): vo
   ctx.fillText('BY LAW GAMES · 6 VS 6 CHIBI-ANIME ARCADE', W / 2, 86);
   ctx.restore();
 
-  // Botón pulsante limpio abajo para no tapar al capitán pateando el meteorito!
-  const pulse = 0.85 + Math.sin(time * 5.5) * 0.15;
+  // Botón pulsante Liquid Glass abajo para no tapar al capitán pateando el meteorito!
+  const pulse = 0.88 + Math.sin(time * 5.5) * 0.12;
   ctx.save();
   ctx.globalAlpha = pulse;
-  ctx.beginPath();
-  ctx.roundRect(W / 2 - 108, H - 44, 216, 22, 6);
-  const btnGrad = ctx.createLinearGradient(W / 2 - 108, H - 44, W / 2 + 108, H - 22);
-  btnGrad.addColorStop(0, '#ea580c');
-  btnGrad.addColorStop(0.5, '#f59e0b');
-  btnGrad.addColorStop(1, '#ea580c');
-  ctx.fillStyle = btnGrad;
-  ctx.fill();
-  ctx.strokeStyle = '#fef08a';
-  ctx.lineWidth = 1.6;
-  ctx.stroke();
+  drawLiquidGlassRect(ctx, W / 2 - 112, H - 44, 224, 23, 11.5, {
+    tint: 'rgba(245, 158, 11, 0.42)',
+    border: 'rgba(254, 240, 138, 0.72)',
+    glow: 'rgba(245, 158, 11, 0.55)',
+    active: true,
+  });
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#090d16';
-  ctx.font = '900 10px "Segoe UI", Arial, sans-serif';
-  ctx.fillText('⚽  TOCA AQUÍ O PULSA ENTER  ⚽', W / 2, H - 30);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '800 10px "Segoe UI", system-ui, sans-serif';
+  ctx.fillText('TOCA AQUÍ O PULSA ENTER', W / 2, H - 29.5);
   ctx.restore();
 
   ctx.fillStyle = 'rgba(9, 13, 22, 0.82)';
@@ -231,69 +286,70 @@ export function drawSelectScreen(
   const rowY = 143;
   const halfW = 188;
 
-  // Selector de Cancha
-  ctx.fillStyle = '#111827';
-  ctx.fillRect(18, rowY, halfW, 46);
-  ctx.strokeStyle = sel.cursorRow === 2 ? '#fde047' : '#475569';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(19, rowY + 1, halfW - 2, 44);
+  // Selector de Cancha — Liquid Glass
+  drawLiquidGlassRect(ctx, 18, rowY, halfW, 46, 10, {
+    tint: sel.cursorRow === 2 ? 'rgba(30, 58, 138, 0.52)' : 'rgba(15, 23, 42, 0.54)',
+    border: sel.cursorRow === 2 ? 'rgba(253, 224, 71, 0.78)' : 'rgba(255, 255, 255, 0.22)',
+    active: sel.cursorRow === 2,
+  });
 
   ctx.textAlign = 'left';
-  ctx.fillStyle = '#94a3b8';
-  ctx.font = 'bold 7.5px monospace';
-  ctx.fillText(sel.mode === 'cup' ? 'CANCHAS DE LA COPA:' : 'CANCHA (TOCA):', 25, rowY + 12);
-  ctx.fillStyle = '#38bdf8';
-  ctx.font = 'bold 10px monospace';
+  ctx.fillStyle = 'rgba(203, 213, 225, 0.78)';
+  ctx.font = '700 7.5px "Segoe UI", system-ui, sans-serif';
+  ctx.fillText(sel.mode === 'cup' ? 'CANCHAS DE LA COPA:' : 'CANCHA (TOCA):', 26, rowY + 12);
+  ctx.fillStyle = '#7dd3fc';
+  ctx.font = '800 10px "Segoe UI", system-ui, sans-serif';
   ctx.fillText(
     sel.mode === 'cup' ? '🌿→🪨→❄️→🏜️ ROTATIVAS' : `◀ ${pitch.emoji} ${pitch.name} ▶`,
-    25,
+    26,
     rowY + 26
   );
-  ctx.fillStyle = '#cbd5e1';
-  ctx.font = '7px monospace';
+  ctx.fillStyle = 'rgba(226, 232, 240, 0.82)';
+  ctx.font = '600 7px "Segoe UI", system-ui, sans-serif';
   ctx.fillText(
     sel.mode === 'cup' ? '8 partidos · 16 selecciones · +10 💎' : pitch.desc.slice(0, 32),
-    25,
+    26,
     rowY + 38
   );
 
-  // Selector de Táctica
+  // Selector de Táctica — Liquid Glass
   const rx = W - 18 - halfW;
-  ctx.fillStyle = '#111827';
-  ctx.fillRect(rx, rowY, halfW, 46);
-  ctx.strokeStyle = sel.cursorRow === 3 ? '#fde047' : '#475569';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(rx + 1, rowY + 1, halfW - 2, 44);
+  drawLiquidGlassRect(ctx, rx, rowY, halfW, 46, 10, {
+    tint: sel.cursorRow === 3 ? 'rgba(30, 58, 138, 0.52)' : 'rgba(15, 23, 42, 0.54)',
+    border: sel.cursorRow === 3 ? 'rgba(253, 224, 71, 0.78)' : 'rgba(255, 255, 255, 0.22)',
+    active: sel.cursorRow === 3,
+  });
 
-  ctx.fillStyle = '#94a3b8';
-  ctx.font = 'bold 7.5px monospace';
-  ctx.fillText('TÁCTICA (TOCA):', rx + 7, rowY + 12);
-  ctx.fillStyle = '#fde047';
-  ctx.font = 'bold 10px monospace';
-  ctx.fillText(`◀ ${tactic.name} ▶`, rx + 7, rowY + 26);
-  ctx.fillStyle = '#cbd5e1';
-  ctx.font = '7px monospace';
-  ctx.fillText(tactic.desc.slice(0, 32), rx + 7, rowY + 38);
+  ctx.fillStyle = 'rgba(203, 213, 225, 0.78)';
+  ctx.font = '700 7.5px "Segoe UI", system-ui, sans-serif';
+  ctx.fillText('TÁCTICA (TOCA):', rx + 8, rowY + 12);
+  ctx.fillStyle = '#fef08a';
+  ctx.font = '800 10px "Segoe UI", system-ui, sans-serif';
+  ctx.fillText(`◀ ${tactic.name} ▶`, rx + 8, rowY + 26);
+  ctx.fillStyle = 'rgba(226, 232, 240, 0.82)';
+  ctx.font = '600 7px "Segoe UI", system-ui, sans-serif';
+  ctx.fillText(tactic.desc.slice(0, 32), rx + 8, rowY + 38);
 
-  // Botón iniciar partido / copa
-  const btnW = 240;
-  ctx.fillStyle = sel.mode === 'cup' ? '#d97706' : '#16a34a';
-  ctx.fillRect(W / 2 - btnW / 2, 198, btnW, 28);
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(W / 2 - btnW / 2 + 1, 199, btnW - 2, 26);
+  // Botón iniciar partido / copa — Cápsula Liquid Glass luminosa
+  const btnW = 244;
+  drawLiquidGlassRect(ctx, W / 2 - btnW / 2, 198, btnW, 28, 14, {
+    tint: sel.mode === 'cup' ? 'rgba(217, 119, 6, 0.58)' : 'rgba(22, 163, 74, 0.58)',
+    border: sel.mode === 'cup' ? 'rgba(253, 224, 71, 0.82)' : 'rgba(134, 239, 172, 0.82)',
+    glow: sel.mode === 'cup' ? 'rgba(245, 158, 11, 0.45)' : 'rgba(34, 197, 94, 0.45)',
+    active: true,
+  });
   ctx.textAlign = 'center';
   ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 11px monospace';
+  ctx.font = '800 11px "Segoe UI", system-ui, sans-serif';
   ctx.fillText(
-    sel.mode === 'cup' ? '🏆 ¡INICIAR COPA! (ENTER)' : '⚽ ¡JUGAR PARTIDO! (ENTER)',
+    sel.mode === 'cup' ? '🏆  INICIAR COPA  (ENTER)' : '⚽  JUGAR PARTIDO  (ENTER)',
     W / 2,
     216
   );
 
-  ctx.fillStyle = '#64748b';
-  ctx.font = 'bold 7.5px monospace';
-  ctx.fillText('TIP: ABRE 🛒 TIENDA ARRIBA PARA EQUIPAR SKINS 2D HD Y SÚPER TIROS', W / 2, H - 4);
+  ctx.fillStyle = 'rgba(148, 163, 184, 0.85)';
+  ctx.font = '600 7.2px "Segoe UI", system-ui, sans-serif';
+  ctx.fillText('TIP: ABRE TIENDA ARRIBA PARA EQUIPAR SKINS 2D HD Y SÚPER TIROS', W / 2, H - 4);
 }
 
 function drawPillBtn(
@@ -306,14 +362,14 @@ function drawPillBtn(
   active: boolean,
   activeColor: string
 ): void {
-  ctx.fillStyle = active ? activeColor : '#1e293b';
-  ctx.fillRect(x, y, w, h);
-  ctx.strokeStyle = active ? '#fde047' : '#475569';
-  ctx.lineWidth = 1.5;
-  ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+  drawLiquidGlassRect(ctx, x, y, w, h, h / 2, {
+    tint: active ? activeColor + '88' : 'rgba(15, 23, 42, 0.52)',
+    border: active ? 'rgba(255, 255, 255, 0.65)' : 'rgba(255, 255, 255, 0.2)',
+    active,
+  });
   ctx.textAlign = 'center';
   ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 8px monospace';
+  ctx.font = '700 7.8px "Segoe UI", system-ui, sans-serif';
   ctx.fillText(text, x + w / 2, y + 11);
 }
 
@@ -324,31 +380,32 @@ function drawCupInfoCard(
   w: number,
   h: number
 ): void {
-  ctx.fillStyle = '#111827';
-  ctx.fillRect(x, y, w, h);
-  ctx.strokeStyle = '#eab308';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+  drawLiquidGlassRect(ctx, x, y, w, h, 12, {
+    tint: 'rgba(15, 23, 42, 0.56)',
+    border: 'rgba(250, 204, 21, 0.52)',
+  });
 
   ctx.textAlign = 'center';
   ctx.fillStyle = '#fde047';
-  ctx.font = 'bold 9.5px monospace';
+  ctx.font = '800 9.5px "Segoe UI", system-ui, sans-serif';
   ctx.fillText('🏆 COPA MUNDIAL (8 PARTIDOS)', x + w / 2, y + 16);
 
   ctx.textAlign = 'left';
   ctx.fillStyle = '#e2e8f0';
-  ctx.font = 'bold 7.4px monospace';
-  ctx.fillText('• P1–P3: GRUPOS (🟢 Fácil / 🟡 Normal)', x + 8, y + 32);
-  ctx.fillText('• P4: PLAYOFF · P5–P6: OCTAVOS/CUARTOS', x + 8, y + 46);
-  ctx.fillText('• P7: SEMIFINAL · P8: GRAN FINAL 💀', x + 8, y + 60);
-  ctx.fillStyle = '#94a3b8';
-  ctx.fillText('16 selecciones · 8 rivales distintos', x + 8, y + 74);
+  ctx.font = '600 7.4px "Segoe UI", system-ui, sans-serif';
+  ctx.fillText('• P1–P3: GRUPOS (🟢 Fácil / 🟡 Normal)', x + 9, y + 32);
+  ctx.fillText('• P4: PLAYOFF · P5–P6: OCTAVOS/CUARTOS', x + 9, y + 46);
+  ctx.fillText('• P7: SEMIFINAL · P8: GRAN FINAL 💀', x + 9, y + 60);
+  ctx.fillStyle = 'rgba(148, 163, 184, 0.9)';
+  ctx.fillText('16 selecciones · 8 rivales distintos', x + 9, y + 74);
 
-  ctx.fillStyle = '#1e293b';
-  ctx.fillRect(x + 10, y + 83, w - 20, 21);
+  drawLiquidGlassRect(ctx, x + 10, y + 83, w - 20, 21, 8, {
+    tint: 'rgba(56, 189, 248, 0.22)',
+    border: 'rgba(125, 211, 252, 0.45)',
+  });
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#38bdf8';
-  ctx.font = 'bold 8.5px monospace';
+  ctx.fillStyle = '#e0f2fe';
+  ctx.font = '800 8.5px "Segoe UI", system-ui, sans-serif';
   ctx.fillText('PREMIO CAMPEÓN: +10 💎', x + w / 2, y + 97);
 }
 
@@ -365,11 +422,11 @@ function drawTeamCard(
   isUser: boolean,
   division: GenderDivision
 ): void {
-  ctx.fillStyle = '#111827';
-  ctx.fillRect(x, y, w, h);
-  ctx.strokeStyle = selected ? '#fde047' : '#334155';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+  drawLiquidGlassRect(ctx, x, y, w, h, 12, {
+    tint: selected ? 'rgba(30, 58, 138, 0.46)' : 'rgba(15, 23, 42, 0.54)',
+    border: selected ? 'rgba(253, 224, 71, 0.78)' : 'rgba(255, 255, 255, 0.22)',
+    active: selected,
+  });
 
   ctx.textAlign = 'center';
   ctx.fillStyle = selected ? '#fde047' : '#94a3b8';
