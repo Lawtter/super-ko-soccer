@@ -900,6 +900,14 @@ body.in-match .btn-help-pill {
   background: linear-gradient(160deg, rgba(34, 197, 94, 0.22) 0%, rgba(15, 37, 27, 0.55) 100%);
 }
 
+.shop-item.previewing {
+  border-color: rgba(56, 189, 248, 0.92);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    0 0 0 2px rgba(56, 189, 248, 0.35),
+    0 8px 24px rgba(14, 165, 233, 0.32);
+}
+
 .shop-item.rarity-epico {
   border-color: rgba(56, 189, 248, 0.38);
 }

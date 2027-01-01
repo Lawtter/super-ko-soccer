@@ -5,8 +5,9 @@ import {
   type ShopCategory,
   type ShopItem,
 } from '../data/shopCatalog';
-import { buildPlayerCosmetics, TEAMS, type PlayerCosmetics } from '../data/teams';
+import { buildPlayerCosmetics, TEAMS, type PlayerCosmetics, type SuperShotType } from '../data/teams';
 import { drawLayeredPlayer } from '../sprites/LayeredPlayer';
+import { drawBall } from '../sprites/PitchRenderer';
 import { playerProfile } from '../state/PlayerProfile';
 import { audio } from '../audio/RetroAudio';
 
@@ -35,6 +36,8 @@ export class ShopModal {
 
   private activeCategory: ShopCategory = 'skin';
   private hoveredItem: ShopItem | null = null;
+  private selectedPreviewItem: ShopItem | null = null;
+  private shotPreviewTimer = 0;
   private currentTeamIdx = 0;
   private isOpen = false;
   private animTime = 0;
@@ -165,6 +168,8 @@ export class ShopModal {
       btn.addEventListener('click', () => {
         this.activeCategory = tab.id;
         this.hoveredItem = null;
+        this.selectedPreviewItem = null;
+        this.shotPreviewTimer = 0;
         this.feedbackEl.textContent = '';
         this.renderTabs();
         this.refresh();
@@ -318,9 +323,10 @@ export class ShopModal {
       const equipped = playerProfile.isEquipped(item);
       const isDiamond = item.currency === 'diamonds';
 
+      const isPreviewing = this.selectedPreviewItem?.id === item.id;
       const card = document.createElement('button');
       card.type = 'button';
-      card.className = `shop-item rarity-${item.rarity}${equipped ? ' equipped' : ''}`;
+      card.className = `shop-item rarity-${item.rarity}${equipped ? ' equipped' : ''}${isPreviewing ? ' previewing' : ''}`;
 
       const actionLabel = equipped
         ? '✓ EQUIPADO'
@@ -354,8 +360,30 @@ export class ShopModal {
         this.previewDescEl.textContent = item.desc;
       });
 
-      card.addEventListener('click', () => {
+      card.addEventListener('click', (e) => {
+        const targetEl = e.target as HTMLElement | null;
+        const clickedActionBtn = Boolean(targetEl?.closest('.item-action'));
+
+        // En Súper Tiros: el 1er toque en la tarjeta muestra la VISTA PREVIA ANIMADA del tiro antes de comprarlo!
+        // Tocar el botón de precio/equipar (o tocar una 2da vez la tarjeta ya seleccionada) lo compra o equipa.
+        if (item.category === 'supershot' && !clickedActionBtn && this.selectedPreviewItem?.id !== item.id) {
+          this.selectedPreviewItem = item;
+          this.hoveredItem = item;
+          this.shotPreviewTimer = 0;
+          this.previewNameEl.textContent = `${item.badge} ${item.name}`;
+          this.previewDescEl.textContent = item.desc;
+          this.feedbackEl.textContent = owned
+            ? '👀 Vista previa · Toca EQUIPAR para usarlo'
+            : `👀 Vista previa · Toca ${actionLabel} para comprar`;
+          this.feedbackEl.className = 'shop-feedback ok';
+          audio.blip();
+          this.refresh();
+          return;
+        }
+
+        this.selectedPreviewItem = item;
         this.hoveredItem = item;
+        this.shotPreviewTimer = 0;
         this.previewNameEl.textContent = `${item.badge} ${item.name}`;
         this.previewDescEl.textContent = item.desc;
         const res = playerProfile.buyOrEquip(item);
@@ -415,10 +443,21 @@ export class ShopModal {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       this.animTime += dt;
+      this.shotPreviewTimer += dt;
       this.renderPreview();
       this.rafId = requestAnimationFrame(tick);
     };
     this.rafId = requestAnimationFrame(tick);
+  }
+
+  private getActivePreviewSuperShot(): SuperShotType | null {
+    if (this.activeCategory !== 'supershot') return null;
+    const team = TEAMS[this.currentTeamIdx] ?? TEAMS[0];
+    const picked = this.selectedPreviewItem ?? this.hoveredItem;
+    if (picked?.category === 'supershot') {
+      return picked.superShot ?? team.superShot;
+    }
+    return playerProfile.getEquippedSuperShotOverride() ?? team.superShot;
   }
 
   private renderPreview(): void {
@@ -433,6 +472,98 @@ export class ShopModal {
     ctx.fillRect(0, 168, 220, 24);
 
     const cosmetics = this.getPreviewCosmetics();
+    const previewShot = this.getActivePreviewSuperShot();
+
+    // ¡VISTA PREVIA ANIMADA DEL SÚPER TIRO EN VIVO cuando estás en la pestaña Súper Tiros!
+    if (previewShot) {
+      const cycle = (this.shotPreviewTimer % 1.65) / 1.65; // 0..1 loop continuo
+      const isKicking = cycle < 0.22;
+      const flyT = Math.max(0, Math.min(1, (cycle - 0.08) / 0.88));
+      const isGroundShot =
+        previewShot === 'shark' || previewShot === 'rhino' || previewShot === 'trex' || previewShot === 'bowling';
+
+      const bx = 18 + flyT * 62;
+      const by = 58 + (previewShot === 'lightning' ? Math.sin(flyT * 18) * 5 : 0);
+      const bz = isGroundShot ? 0 : Math.sin(flyT * Math.PI) * 20 + 6;
+
+      const trail: Array<{ x: number; y: number; z: number }> = [];
+      for (let i = 7; i >= 1; i--) {
+        const pt = Math.max(0, flyT - i * 0.045);
+        trail.push({
+          x: 18 + pt * 62,
+          y: 58 + (previewShot === 'lightning' ? Math.sin(pt * 18) * 5 : 0),
+          z: isGroundShot ? 0 : Math.sin(pt * Math.PI) * 20 + 6,
+        });
+      }
+
+      ctx.save();
+      ctx.scale(2.8, 2.8);
+      ctx.imageSmoothingEnabled =
+        cosmetics.skinStyle === 'hd' ||
+        cosmetics.skinStyle === 'hd_ego' ||
+        cosmetics.skinStyle === 'hd_crimson' ||
+        cosmetics.skinStyle === 'hd_legend';
+      drawLayeredPlayer(
+        ctx,
+        {
+          x: 14,
+          y: 62,
+          z: 0,
+          facing: 1,
+          state: isKicking ? 'kick' : 'idle',
+          animTime: this.animTime,
+          isCaptain: true,
+          isUserTeam: true,
+          isKeeper: false,
+          hasBall: false,
+          flashTimer: 0,
+          hp: 100,
+          maxHp: 100,
+          koTimer: 0,
+          koMaxDuration: 4,
+          cosmetics,
+        },
+        0,
+        0
+      );
+
+      if (cycle >= 0.08) {
+        drawBall(
+          ctx,
+          {
+            x: bx,
+            y: by,
+            z: bz,
+            vx: 220,
+            spin: this.animTime * 18,
+            superType: previewShot,
+            superTimer: this.shotPreviewTimer,
+            superBonusLevel: 0,
+            trail,
+          },
+          0,
+          0
+        );
+      }
+      ctx.restore();
+
+      // Etiqueta discreta arriba-izquierda confirmando que es vista previa en vivo
+      ctx.save();
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+      ctx.beginPath();
+      ctx.roundRect(8, 8, 96, 20, 10);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(125, 211, 252, 0.55)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.fillStyle = '#e0f2fe';
+      ctx.font = '700 10px -apple-system, "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('⚡ VISTA PREVIA', 56, 21.5);
+      ctx.restore();
+      return;
+    }
+
     ctx.save();
     ctx.scale(4.2, 4.2);
     ctx.imageSmoothingEnabled =
@@ -449,7 +580,7 @@ export class ShopModal {
         facing: 1,
         state: 'run',
         animTime: this.animTime,
-        isCaptain: false,
+        isCaptain: true,
         isUserTeam: true,
         isKeeper: false,
         hasBall: false,
