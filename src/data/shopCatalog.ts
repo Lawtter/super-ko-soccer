@@ -178,6 +178,13 @@ export const SUPER_SHOT_UPGRADES: Partial<Record<SuperShotType, SuperShotUpgrade
     price: 4,
     currency: 'diamonds',
   },
+  purpleflame: {
+    shot: 'purpleflame',
+    effectTitle: 'Estallido Púrpura 2.5s',
+    effectDesc: 'Los pilares de fuego morado aturden 2.5s a los rivales alcanzados',
+    price: 4,
+    currency: 'diamonds',
+  },
   octopus: {
     shot: 'octopus',
     effectTitle: 'Tinta Cegadora 3s',
@@ -782,6 +789,17 @@ export const SHOP_CATALOG: ShopItem[] = [
     rarity: 'legendario',
     badge: '🌀',
     superShot: 'spiralbeam',
+  },
+  {
+    id: 'shot_purpleflame',
+    category: 'supershot',
+    name: 'Tiro Llama Púrpura',
+    desc: 'Ráfaga de estallidos de fuego morado brotando del piso hasta el arco',
+    price: 4,
+    currency: 'diamonds',
+    rarity: 'legendario',
+    badge: '💜',
+    superShot: 'purpleflame',
   },
   {
     id: 'shot_rhino',

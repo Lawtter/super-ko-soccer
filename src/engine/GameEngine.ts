@@ -1981,7 +1981,7 @@ export class GameEngine {
         }
       }
       let vz =
-        superType === 'shark' || superType === 'rhino' || superType === 'trex'
+        superType === 'shark' || superType === 'rhino' || superType === 'trex' || superType === 'purpleflame'
           ? 0
           : superType === 'phoenix'
             ? 145

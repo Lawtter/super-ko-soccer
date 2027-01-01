@@ -43,6 +43,7 @@ const SHOT_SHOUTS: Record<string, string> = {
   'TIRO ONDA KAME': '¡ONDA DE PODER!',
   'TIRO DISCO ELÉCTRICO': '¡DISCO CORTANTE!',
   'TIRO RAYO ESPIRAL': '¡RAYO ESPIRAL!',
+  'TIRO LLAMA PÚRPURA': '¡LLAMAS DEL PISO!',
 };
 
 export function getShoutForShot(shotName: string): string {

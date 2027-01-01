@@ -25,7 +25,8 @@ export type SuperShotType =
   | 'cactus'
   | 'kame'
   | 'destructodisc'
-  | 'spiralbeam';
+  | 'spiralbeam'
+  | 'purpleflame';
 
 export type HeadAccessory = 'none' | 'headband' | 'cap' | 'shades' | 'crown' | 'bow';
 
@@ -129,6 +130,7 @@ export const SUPER_SHOT_NAMES: Record<SuperShotType, string> = {
   kame: 'TIRO ONDA KAME',
   destructodisc: 'TIRO DISCO ELÉCTRICO',
   spiralbeam: 'TIRO RAYO ESPIRAL',
+  purpleflame: 'TIRO LLAMA PÚRPURA',
 };
 
 export const TEAMS: TeamDef[] = [

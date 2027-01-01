@@ -41,7 +41,8 @@ type DemoShotId =
   | 'cactus'
   | 'kame'
   | 'destructodisc'
-  | 'spiralbeam';
+  | 'spiralbeam'
+  | 'purpleflame';
 
 interface ShotSpec {
   id: DemoShotId;
@@ -92,6 +93,14 @@ const SHOTS: ShotSpec[] = [
     short: 'Haz dorado perforador rodeado por espiral y rayos',
     detail: 'Disparo láser dorado perforador envuelto en una hélice espiral amarilla con estela magenta y rayos celestes.',
     color: '#fde047',
+  },
+  {
+    id: 'purpleflame',
+    emoji: '💜',
+    name: 'TIRO LLAMA PÚRPURA',
+    short: 'Estallidos de fuego morado brotando en ráfaga desde el piso',
+    detail: 'Desata una cadena de pilares de llamas púrpuras que estallan consecutivamente desde el suelo avanzando hasta la portería.',
+    color: '#a855f7',
   },
   {
     id: 'shark',
@@ -624,11 +633,12 @@ function update(dt: number): void {
       currentShot === 'fire' ||
       currentShot === 'kame' ||
       currentShot === 'destructodisc' ||
-      currentShot === 'spiralbeam'
+      currentShot === 'spiralbeam' ||
+      currentShot === 'purpleflame'
     ) {
-      ball.x += (currentShot === 'spiralbeam' ? 275 : 240) * dt;
+      ball.x += (currentShot === 'spiralbeam' ? 275 : currentShot === 'purpleflame' ? 225 : 240) * dt;
       ball.y = 132;
-      ball.z = 10;
+      ball.z = currentShot === 'purpleflame' ? 2 : 10;
     } else if (currentShot === 'shark') {
       ball.x += 200 * dt;
       ball.y = 132 + Math.sin(shotTime * 11) * 10;
@@ -1864,7 +1874,8 @@ function drawHdSuperBall(): void {
     currentShot === 'fire' ||
     currentShot === 'kame' ||
     currentShot === 'destructodisc' ||
-    currentShot === 'spiralbeam'
+    currentShot === 'spiralbeam' ||
+    currentShot === 'purpleflame'
   ) {
     drawBall(
       ctx,

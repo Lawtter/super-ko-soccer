@@ -1167,6 +1167,37 @@ class RetroAudio {
       return;
     }
 
+    // 14H) LLAMA PÚRPURA (Iori Yagami KOF) -> Ráfaga rítmica de estallidos de fuego morado brotando del piso!
+    if (superType === 'purpleflame') {
+      this.bgmDuckUntil = now + 1.85;
+      // 6 estallidos consecutivos de llamaradas subiendo desde el suelo!
+      [0.0, 0.22, 0.44, 0.66, 0.88, 1.1].forEach((d, idx) => {
+        const burst = makeNoise(0.32);
+        const dist = ctx.createWaveShaper();
+        dist.curve = this.makeDistortionCurve(55);
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(280 + idx * 45, now + d);
+        bp.frequency.exponentialRampToValueAtTime(1450, now + d + 0.14);
+        bp.frequency.exponentialRampToValueAtTime(220, now + d + 0.3);
+        bp.Q.value = 1.4;
+        const bg = ctx.createGain();
+        bg.gain.setValueAtTime(0.02, now + d);
+        bg.gain.linearRampToValueAtTime(0.42, now + d + 0.06);
+        bg.gain.exponentialRampToValueAtTime(0.001, now + d + 0.31);
+        burst.connect(dist);
+        dist.connect(bp);
+        bp.connect(bg);
+        bg.connect(ctx.destination);
+        burst.start(now + d);
+        burst.stop(now + d + 0.32);
+
+        // Golpe grave oscuro al brotar cada pilar del piso
+        this.tone(135, 36, 0.16, 'sine', 0.34, d);
+      });
+      return;
+    }
+
     // 15) FUEGO / METEORITO / CLÁSICO -> Paso supersónico de avión / cometa en llamas!
     const dur = 1.25;
     const jet = makeNoise(dur);

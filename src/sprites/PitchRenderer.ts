@@ -1277,6 +1277,87 @@ function drawBallCore(
     return;
   }
 
+  // --- TIRO LLAMA PÚRPURA (Estilo Iori Yagami KOF: ráfaga de estallidos/pilares de fuego morado brotando del piso!) ---
+  if (ball.superType === 'purpleflame') {
+    const now = performance.now() / 1000;
+    const dir = (ball.vx ?? 1) >= 0 ? 1 : -1;
+    const groundY = by + 2;
+
+    ctx.save();
+    // 1. Estela rasante de fuego oscuro recorriendo el suelo
+    const trailLen = 118;
+    const gGrad = ctx.createLinearGradient(bx, groundY, bx - dir * trailLen, groundY);
+    gGrad.addColorStop(0, 'rgba(168, 85, 247, 0.92)');
+    gGrad.addColorStop(0.5, 'rgba(126, 34, 206, 0.65)');
+    gGrad.addColorStop(1, 'rgba(88, 28, 135, 0)');
+    ctx.fillStyle = gGrad;
+    ctx.beginPath();
+    ctx.ellipse(bx - dir * (trailLen * 0.45), groundY, trailLen * 0.55, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 2. Cadena de 6 PILARES/ESTALLIDOS MORADOS brotando verticalmente del piso en ráfaga!
+    for (let i = 5; i >= 0; i--) {
+      const phase = ((now * 9 - i * 0.55) % 1 + 1) % 1;
+      const px = bx - dir * (i * 19);
+      const py = groundY;
+      // Cada pilar crece explosivamente y luego se disipa hacia atrás
+      const burstScale = Math.sin(phase * Math.PI) * (1 - i * 0.08);
+      const pillarH = (16 + burstScale * 30) * (i === 0 ? 1.15 : 1);
+      const pillarW = (8.5 + burstScale * 5) * (1 - i * 0.05);
+      const wob = Math.sin(now * 26 + i * 2.1) * 2.6;
+
+      // Cráter / anillo luminoso violeta en el piso
+      ctx.fillStyle = `rgba(192, 132, 252, ${0.55 * (1 - i * 0.12)})`;
+      ctx.beginPath();
+      ctx.ellipse(px, py, pillarW * 1.15, 4.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Llama exterior morado oscuro / índigo
+      ctx.fillStyle = `rgba(88, 28, 135, ${0.88 * (1 - i * 0.1)})`;
+      ctx.beginPath();
+      ctx.moveTo(px - pillarW, py);
+      ctx.quadraticCurveTo(px - pillarW * 0.85, py - pillarH * 0.55, px + wob, py - pillarH);
+      ctx.quadraticCurveTo(px + pillarW * 0.85, py - pillarH * 0.55, px + pillarW, py);
+      ctx.closePath();
+      ctx.fill();
+
+      // Llama media púrpura neón
+      ctx.fillStyle = `rgba(168, 85, 247, ${0.92 * (1 - i * 0.08)})`;
+      ctx.beginPath();
+      ctx.moveTo(px - pillarW * 0.68, py);
+      ctx.quadraticCurveTo(px - pillarW * 0.5, py - pillarH * 0.5, px - wob * 0.6, py - pillarH * 0.84);
+      ctx.quadraticCurveTo(px + pillarW * 0.5, py - pillarH * 0.5, px + pillarW * 0.68, py);
+      ctx.closePath();
+      ctx.fill();
+
+      // Núcleo incandescente blanco-lavanda
+      ctx.fillStyle = `rgba(245, 208, 254, ${0.95 * (1 - i * 0.08)})`;
+      ctx.beginPath();
+      ctx.moveTo(px - pillarW * 0.34, py);
+      ctx.quadraticCurveTo(px, py - pillarH * 0.62, px + pillarW * 0.34, py);
+      ctx.closePath();
+      ctx.fill();
+
+      // Chispas violetas subiendo desde cada estallido
+      ctx.fillStyle = '#e879f9';
+      ctx.beginPath();
+      ctx.arc(px + Math.sin(now * 20 + i * 3) * 6, py - pillarH - 3 - phase * 6, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 3. Núcleo ardiente morado en la punta del avance
+    const headGlow = ctx.createRadialGradient(bx, by - 4, 2, bx, by - 4, 14);
+    headGlow.addColorStop(0, '#ffffff');
+    headGlow.addColorStop(0.45, '#e879f9');
+    headGlow.addColorStop(1, 'rgba(126, 34, 206, 0)');
+    ctx.fillStyle = headGlow;
+    ctx.beginPath();
+    ctx.arc(bx, by - 4, 14, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    return;
+  }
+
   // --- TIRO CUBO DE RUBIK ---
   if (ball.superType === 'rubik') {
     const colors = ['#ef4444', '#3b82f6', '#facc15', '#22c55e', '#f97316', '#ffffff'];
