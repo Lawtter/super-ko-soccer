@@ -57,6 +57,8 @@ export interface RenderablePlayer {
   invulnTimer?: number;
   /** Progreso 0..1 de carga del agarrón (manteniendo B sin balón) */
   grabChargeRatio?: number;
+  /** Progreso 0..1 de carga de la barrida (manteniendo A sin balón) */
+  slideChargeRatio?: number;
   cosmetics: PlayerCosmetics;
 }
 
@@ -149,13 +151,15 @@ export function drawLayeredPlayer(
   }
 
   // ¡PISO DE CUBO DE RUBIK 3x3 alrededor del jugador aturdido 3s (Mejora Nv.2 del Tiro Cubo de Rubik)!
-  // Anillo creciente al cargar el AGARRÓN manteniendo B sin balón
-  if ((p.grabChargeRatio ?? 0) > 0.05 && p.state !== 'ko') {
-    const gr = Math.min(1, p.grabChargeRatio ?? 0);
+  // Anillo creciente al cargar el AGARRÓN (B) o la BARRIDA (A) sin balón
+  const chargeRingRatio = Math.max(p.grabChargeRatio ?? 0, p.slideChargeRatio ?? 0);
+  if (chargeRingRatio > 0.05 && p.state !== 'ko') {
+    const gr = Math.min(1, chargeRingRatio);
+    const isSlideCharge = (p.slideChargeRatio ?? 0) > (p.grabChargeRatio ?? 0);
     ctx.save();
-    ctx.strokeStyle = gr >= 0.85 ? '#facc15' : '#38bdf8';
-    ctx.lineWidth = 1.6 + gr * 1.4;
-    ctx.globalAlpha = 0.55 + gr * 0.4;
+    ctx.strokeStyle = gr >= 0.95 ? '#facc15' : isSlideCharge ? '#22c55e' : '#38bdf8';
+    ctx.lineWidth = 1.6 + gr * 1.5;
+    ctx.globalAlpha = 0.55 + gr * 0.42;
     ctx.beginPath();
     ctx.ellipse(sx, sy + 1, 10 + gr * 12, 5 + gr * 6, 0, 0, Math.PI * 2);
     ctx.stroke();

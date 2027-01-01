@@ -6,6 +6,7 @@ export interface InputSnapshot {
   cHeld?: boolean;
   aJustPressed: boolean;
   bJustPressed: boolean;
+  aReleased?: boolean;
   bReleased?: boolean;
   bAimX?: number;
   bAimY?: number;
@@ -541,6 +542,7 @@ export class InputManager {
       }
     }
 
+    const aReleased = !aHeld && this.prevA;
     const bReleased = !bHeld && this.prevB;
     const bSwipeUpJustPressed = this.touchBSwipeUpQueued;
     this.touchBSwipeUpQueued = false;
@@ -553,6 +555,7 @@ export class InputManager {
       cHeld,
       aJustPressed,
       bJustPressed,
+      aReleased,
       bReleased,
       bAimX: this.touchBAimX,
       bAimY: this.touchBAimY,

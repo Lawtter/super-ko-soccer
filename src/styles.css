@@ -1977,15 +1977,15 @@ body.in-match .btn-help-pill {
   50% { transform: scale(1.06); }
 }
 
-/* --- INDICADOR DE CARGA DE AGARRE EN BOTÓN B --- */
-.btn-retro.btn-b.grab-charging {
+/* --- INDICADOR DE CARGA DE AGARRE (BOTÓN B) Y BARRIDA (BOTÓN A) --- */
+.btn-retro.grab-charging {
   overflow: visible;
   border-color: #fde047 !important;
   box-shadow:
     0 0 16px rgba(56, 189, 248, 0.85),
     inset 0 0 12px rgba(254, 240, 138, 0.45);
 }
-.btn-retro.btn-b.grab-charging::after {
+.btn-retro.grab-charging::after {
   content: '';
   position: absolute;
   inset: -7px;
@@ -2001,7 +2001,7 @@ body.in-match .btn-help-pill {
   pointer-events: none;
 }
 
-.btn-retro.btn-b.grab-max {
+.btn-retro.grab-max {
   overflow: visible;
   background: radial-gradient(circle at 50% 45%, #fef08a 0%, #f59e0b 55%, #dc2626 100%) !important;
   border-color: #fef9c3 !important;
@@ -2011,7 +2011,7 @@ body.in-match .btn-help-pill {
     inset 0 0 16px rgba(255, 255, 255, 0.78);
   animation: grabMaxPulse 0.42s ease-in-out infinite;
 }
-.btn-retro.btn-b.grab-max::after {
+.btn-retro.grab-max::after {
   content: '';
   position: absolute;
   inset: -6px;

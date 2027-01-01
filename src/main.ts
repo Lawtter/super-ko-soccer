@@ -340,11 +340,14 @@ const btnACaptionEl = btnAEl?.parentElement?.querySelector<HTMLElement>('.btn-ca
 const btnBEl = document.querySelector<HTMLButtonElement>('.btn-retro.btn-b');
 const btnBCaptionEl = btnBEl?.parentElement?.querySelector<HTMLElement>('.btn-caption') ?? null;
 let grabMaxNotified = false;
+let slideMaxNotified = false;
 
 function syncDribbleButtonIndicator(): void {
   if (screen !== 'match' || !engine || engine.phase !== 'playing') {
     if (btnAEl && btnACaptionEl) {
-      btnAEl.classList.remove('dribble-ready', 'dribble-cd');
+      btnAEl.classList.remove('dribble-ready', 'dribble-cd', 'grab-charging', 'grab-max');
+      btnAEl.style.removeProperty('--grab-pct');
+      btnACaptionEl.classList.remove('grab-max-caption');
       btnACaptionEl.textContent = 'BARRIDA';
     }
     if (btnBEl && btnBCaptionEl) {
@@ -354,6 +357,7 @@ function syncDribbleButtonIndicator(): void {
       btnBCaptionEl.textContent = 'TIRO / AGARRE';
     }
     grabMaxNotified = false;
+    slideMaxNotified = false;
     return;
   }
 
@@ -361,7 +365,12 @@ function syncDribbleButtonIndicator(): void {
   const teamIdx = cap ? cap.teamIndex : 0;
 
   if (btnAEl && btnACaptionEl) {
+    const slide = engine.slideChargeState[teamIdx];
     if (cap?.hasBall) {
+      slideMaxNotified = false;
+      btnAEl.classList.remove('grab-charging', 'grab-max');
+      btnAEl.style.removeProperty('--grab-pct');
+      btnACaptionEl.classList.remove('grab-max-caption');
       const cd = engine.dribbleDashCooldown[teamIdx];
       if (cd <= 0.05) {
         btnAEl.classList.add('dribble-ready');
@@ -372,8 +381,36 @@ function syncDribbleButtonIndicator(): void {
         btnAEl.classList.add('dribble-cd');
         btnACaptionEl.textContent = `⏳ ${Math.ceil(cd)}s`;
       }
-    } else {
+    } else if (slide.active && slide.chargeTime > 0.05) {
       btnAEl.classList.remove('dribble-ready', 'dribble-cd');
+      const ratio = Math.min(1, slide.chargeTime / 0.95);
+      btnAEl.style.setProperty('--grab-pct', `${Math.round(ratio * 100)}%`);
+      if (ratio >= 0.98) {
+        btnAEl.classList.remove('grab-charging');
+        btnAEl.classList.add('grab-max');
+        btnACaptionEl.classList.add('grab-max-caption');
+        btnACaptionEl.textContent = '🔥 ¡SUELTA!';
+        if (!slideMaxNotified) {
+          slideMaxNotified = true;
+          audio.grabMaxReady();
+          try {
+            navigator.vibrate?.(35);
+          } catch {
+            // Navegador sin soporte de vibración
+          }
+        }
+      } else {
+        slideMaxNotified = false;
+        btnAEl.classList.add('grab-charging');
+        btnAEl.classList.remove('grab-max');
+        btnACaptionEl.classList.remove('grab-max-caption');
+        btnACaptionEl.textContent = `CARGA ${Math.round(ratio * 100)}%`;
+      }
+    } else {
+      slideMaxNotified = false;
+      btnAEl.classList.remove('dribble-ready', 'dribble-cd', 'grab-charging', 'grab-max');
+      btnAEl.style.removeProperty('--grab-pct');
+      btnACaptionEl.classList.remove('grab-max-caption');
       btnACaptionEl.textContent = 'BARRIDA';
     }
   }

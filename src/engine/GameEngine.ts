@@ -103,6 +103,8 @@ export interface PlayerEntity extends RenderablePlayer {
   dribbleDashTimer: number;
   /** Nivel de carga del agarre actual (0..1) para mayor alcance en área y distancia */
   grabChargePower: number;
+  /** Nivel de carga de la barrida actual (0..1) para mayor alcance en distancia y área */
+  slideChargePower: number;
   cosmetics: PlayerCosmetics;
 }
 
@@ -217,6 +219,15 @@ export class GameEngine {
 
   /** Carga del agarre sosteniendo B sin balón (por equipo 0 / 1) */
   public grabChargeState: [
+    { active: boolean; chargeTime: number },
+    { active: boolean; chargeTime: number },
+  ] = [
+    { active: false, chargeTime: 0 },
+    { active: false, chargeTime: 0 },
+  ];
+
+  /** Carga de la barrida sosteniendo A sin balón (por equipo 0 / 1) */
+  public slideChargeState: [
     { active: boolean; chargeTime: number },
     { active: boolean; chargeTime: number },
   ] = [
@@ -512,6 +523,7 @@ export class GameEngine {
           invulnTimer: 0,
           dribbleDashTimer: 0,
           grabChargePower: 0,
+          slideChargePower: 0,
           cosmetics,
         };
         this.players.push(p);
@@ -1354,17 +1366,27 @@ export class GameEngine {
     if (cap.koTimer <= 0 && cap.frozenTimer <= 0 && cap.state !== 'slide' && cap.state !== 'shoulder' && cap.state !== 'hurricane') {
       const inSandPit = cap.z <= 2 && this.getSandPitAt(cap.x, cap.y) !== null;
       const isChargingShot = this.shotAimState[teamIndex].active;
-      const isChargingGrab = this.grabChargeState[teamIndex].active;
+      const grabChargeCur = this.grabChargeState[teamIndex];
+      const slideChargeCur = this.slideChargeState[teamIndex];
+      const isChargingTackle = grabChargeCur.active || slideChargeCur.active;
+      const isTackleMaxCharged =
+        (grabChargeCur.active && grabChargeCur.chargeTime >= 0.93) ||
+        (slideChargeCur.active && slideChargeCur.chargeTime >= 0.93);
       // Al saltar con el balón avanza mucho menos horizontalmente (0.42x) que corriendo (0.78x).
+      // Cuando el agarre o la barrida ya están cargados al MÁXIMO, el jugador corre notablemente más lento (0.44x)!
       // En baches de arena solo reduce ~18% (0.82x).
       const baseCarrySpeed =
         cap.hasBall && cap.z > 0.5
           ? cap.speed * 0.42
-          : isChargingShot || isChargingGrab
-            ? cap.speed * 0.58
-            : cap.hasBall
-              ? cap.speed * 0.78
-              : cap.speed;
+          : isTackleMaxCharged
+            ? cap.speed * 0.44
+            : isChargingShot
+              ? cap.speed * 0.58
+              : isChargingTackle
+                ? cap.speed * 0.74
+                : cap.hasBall
+                  ? cap.speed * 0.78
+                  : cap.speed;
       const moveSpeed = inSandPit ? baseCarrySpeed * 0.82 : baseCarrySpeed;
       const targetVx = input.dx * moveSpeed;
       const targetVy = input.dy * moveSpeed;
@@ -1609,8 +1631,9 @@ export class GameEngine {
       }
     }
 
-    // --- SIN BALÓN: A = BARRIDA, B = AGARRÓN CARGABLE (dejar B unido carga mayor alcance en distancia y área!) ---
+    // --- SIN BALÓN: A = BARRIDA CARGABLE, B = AGARRÓN CARGABLE (dejar A o B unido carga mayor alcance en distancia y área!) ---
     const grabCharge = this.grabChargeState[teamIndex];
+    const slideCharge = this.slideChargeState[teamIndex];
     const justPassedOrKicked =
       cap.state === 'kick' ||
       cap.state === 'volley' ||
@@ -1622,12 +1645,27 @@ export class GameEngine {
       cap.state !== 'slide' &&
       cap.state !== 'shoulder'
     ) {
-      if (input.aJustPressed) {
+      if (input.aHeld) {
         grabCharge.active = false;
         grabCharge.chargeTime = 0;
-        this.startSlideTackle(cap, input.dx, input.dy);
+        slideCharge.active = true;
+        slideCharge.chargeTime = Math.min(1.1, slideCharge.chargeTime + dt);
+      } else if (slideCharge.active && (input.aReleased || !input.aHeld)) {
+        const chargeRatio = Math.min(1, slideCharge.chargeTime / 0.95);
+        slideCharge.active = false;
+        slideCharge.chargeTime = 0;
+        this.startSlideTackle(cap, input.dx, input.dy, chargeRatio);
+        this.commandNearestTeammatePress();
+      } else if (input.aJustPressed) {
+        grabCharge.active = false;
+        grabCharge.chargeTime = 0;
+        slideCharge.active = false;
+        slideCharge.chargeTime = 0;
+        this.startSlideTackle(cap, input.dx, input.dy, 0);
         this.commandNearestTeammatePress();
       } else if (input.bHeld) {
+        slideCharge.active = false;
+        slideCharge.chargeTime = 0;
         grabCharge.active = true;
         grabCharge.chargeTime = Math.min(1.1, grabCharge.chargeTime + dt);
       } else if (grabCharge.active && (input.bReleased || !input.bHeld)) {
@@ -1642,9 +1680,15 @@ export class GameEngine {
         this.startShoulderTackle(cap, input.dx, input.dy, 0);
         this.commandNearestTeammatePress();
       }
-    } else if (grabCharge.active) {
-      grabCharge.active = false;
-      grabCharge.chargeTime = 0;
+    } else {
+      if (grabCharge.active) {
+        grabCharge.active = false;
+        grabCharge.chargeTime = 0;
+      }
+      if (slideCharge.active) {
+        slideCharge.active = false;
+        slideCharge.chargeTime = 0;
+      }
     }
   }
 
@@ -1665,18 +1709,23 @@ export class GameEngine {
     }
   }
 
-  private startSlideTackle(p: PlayerEntity, dx: number, dy: number): void {
+  private startSlideTackle(p: PlayerEntity, dx: number, dy: number, chargeRatio = 0): void {
     const dirX = Math.abs(dx) + Math.abs(dy) > 0.1 ? dx : p.facing;
     const dirY = Math.abs(dx) + Math.abs(dy) > 0.1 ? dy : 0;
     const len = Math.hypot(dirX, dirY) || 1;
     const isIce = this.pitch.id === 'ice';
+    const charge = clamp(chargeRatio, 0, 1);
     p.state = 'slide';
-    p.stateTimer = GAME_CONFIG.SLIDE_DURATION * (isIce ? 1.45 : 1);
+    p.stateTimer = GAME_CONFIG.SLIDE_DURATION * (isIce ? 1.45 : 1) * (1 + charge * 0.42);
     p.tackleConnected = false;
-    const spdMult = isIce ? 1.95 : 1.65;
+    p.slideChargePower = charge;
+    const spdMult = (isIce ? 1.95 : 1.65) * (1 + charge * 0.48);
     p.vx = (dirX / len) * (p.speed * spdMult);
     p.vy = (dirY / len) * (p.speed * spdMult);
     p.facing = p.vx >= 0 ? 1 : -1;
+    if (charge >= 0.45) {
+      this.spawnImpact(p.x, p.y, p.z + 4, '#22c55e', '#fde047', 0.95 + charge * 0.4, '⚡ ¡BARRIDA+!', 0);
+    }
     audio.tackle();
   }
 
@@ -2827,6 +2876,10 @@ export class GameEngine {
         p.isCaptain && this.grabChargeState[p.teamIndex].active
           ? Math.min(1, this.grabChargeState[p.teamIndex].chargeTime / 0.95)
           : 0;
+      p.slideChargeRatio =
+        p.isCaptain && this.slideChargeState[p.teamIndex].active
+          ? Math.min(1, this.slideChargeState[p.teamIndex].chargeTime / 0.95)
+          : 0;
       if (p.callPassTimer > 0) p.callPassTimer = Math.max(0, p.callPassTimer - dt);
       if (p.stealCooldown > 0) p.stealCooldown = Math.max(0, p.stealCooldown - dt);
       if (p.rockCooldown > 0) p.rockCooldown = Math.max(0, p.rockCooldown - dt);
@@ -3240,7 +3293,8 @@ export class GameEngine {
         }
         const baseTackleRad = this.pitch.id === 'ice' ? 19 : 15;
         const grabBonusRad = p.state === 'shoulder' ? (p.grabChargePower ?? 0) * 10 : 0;
-        const hitRadius = isHurricane ? 24 : isDive ? 18 : baseTackleRad + grabBonusRad;
+        const slideBonusRad = isSlide ? (p.slideChargePower ?? 0) * 9 : 0;
+        const hitRadius = isHurricane ? 24 : isDive ? 18 : baseTackleRad + grabBonusRad + slideBonusRad;
         // Si el rival salta en el momento exacto del agarre (other.z > 4), logra esquivarlo!
         const zTolerance = isHurricane ? 42 : isDive ? 28 : isSlide ? 2 : 4;
         for (const other of this.players) {
