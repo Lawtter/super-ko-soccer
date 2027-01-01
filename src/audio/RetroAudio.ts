@@ -855,58 +855,10 @@ class RetroAudio {
       return;
     }
 
-    // 14C) RELÁMPAGO -> Cortes eléctricos / chispazos de alto voltaje + rayo + trueno retumbando!
+    // 14C) RELÁMPAGO -> Audio real de rayo y trueno + chispazo eléctrico!
     if (superType === 'lightning') {
-      this.bgmDuckUntil = now + 1.8;
-
-      // 1) Cortes eléctricos / arcos de alto voltaje ("BZZT-KZZT-BZZT!")
-      [0.0, 0.09, 0.19, 0.31, 0.44].forEach((d, idx) => {
-        const arc = makeNoise(0.075);
-        const dist = ctx.createWaveShaper();
-        dist.curve = this.makeDistortionCurve(85);
-        const hp = ctx.createBiquadFilter();
-        hp.type = 'bandpass';
-        hp.frequency.setValueAtTime(2800 + (idx % 2) * 1400, now + d);
-        hp.Q.value = 1.8;
-        const ag = ctx.createGain();
-        ag.gain.setValueAtTime(0.42, now + d);
-        ag.gain.exponentialRampToValueAtTime(0.001, now + d + 0.07);
-        arc.connect(dist);
-        dist.connect(hp);
-        hp.connect(ag);
-        ag.connect(ctx.destination);
-        arc.start(now + d);
-        arc.stop(now + d + 0.078);
-
-        // Zumbido de cortocircuito eléctrico (120Hz + chispa aguda)
-        this.tone(120, 95, 0.065, 'sawtooth', 0.22, d);
-        this.tone(3600 - idx * 350, 750, 0.055, 'square', 0.14, d);
-      });
-
-      // 2) ¡TRUENO MASIVO RETUMBANDO EN EL CIELO (1.75s)!
-      const thunderDur = 1.75;
-      const thunder = makeNoise(thunderDur);
-      const tDist = ctx.createWaveShaper();
-      tDist.curve = this.makeDistortionCurve(45);
-      const tLp = ctx.createBiquadFilter();
-      tLp.type = 'lowpass';
-      tLp.frequency.setValueAtTime(1600, now + 0.08);
-      tLp.frequency.exponentialRampToValueAtTime(280, now + 0.45);
-      tLp.frequency.exponentialRampToValueAtTime(75, now + thunderDur);
-
-      const tg = ctx.createGain();
-      tg.gain.setValueAtTime(0.01, now + 0.08);
-      tg.gain.linearRampToValueAtTime(0.58, now + 0.14); // chasquido fuerte del rayo
-      tg.gain.exponentialRampToValueAtTime(0.24, now + 0.55);
-      tg.gain.linearRampToValueAtTime(0.34, now + 0.78); // segundo retumbe de trueno
-      tg.gain.exponentialRampToValueAtTime(0.001, now + thunderDur);
-
-      thunder.connect(tDist);
-      tDist.connect(tLp);
-      tLp.connect(tg);
-      tg.connect(ctx.destination);
-      thunder.start(now + 0.08);
-      thunder.stop(now + thunderDur + 0.02);
+      this.bgmDuckUntil = now + 2.4;
+      this.playSample('./assets/sfx_lightning_bolt.mp3', 0.94);
       return;
     }
 

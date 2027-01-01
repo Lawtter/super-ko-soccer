@@ -3836,6 +3836,38 @@ export function drawImpactEffects(
     ctx.translate(sx, sy);
     ctx.globalAlpha = alpha;
 
+    // 0. ¡RAYO VERTICAL CAYENDO DEL CIELO sobre el jugador cuando el impacto es eléctrico (⚡)!
+    if (ef.label && (ef.label.includes('⚡') || ef.label.includes('RAYO') || ef.label.includes('CHARCO'))) {
+      const boltTop = -sy - 20;
+      const segs = 7;
+      ctx.save();
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 5.5 * (1 - t * 0.6);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(0, boltTop);
+      for (let s = 1; s < segs; s++) {
+        const u = s / segs;
+        const jx = (s % 2 === 0 ? 1 : -1) * (8 + (s % 3) * 4);
+        ctx.lineTo(jx, boltTop * (1 - u));
+      }
+      ctx.lineTo(0, 4);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#fef9c3';
+      ctx.lineWidth = 2.4 * (1 - t * 0.5);
+      ctx.beginPath();
+      ctx.moveTo(0, boltTop);
+      for (let s = 1; s < segs; s++) {
+        const u = s / segs;
+        const jx = (s % 2 === 0 ? 1 : -1) * (8 + (s % 3) * 4);
+        ctx.lineTo(jx, boltTop * (1 - u));
+      }
+      ctx.lineTo(0, 4);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // 1. Anillo exterior de fuego/energía cel-shaded con borde de tinta
     ctx.strokeStyle = '#090d16';
     ctx.lineWidth = (5.2 - t * 2.5) * ef.scale;

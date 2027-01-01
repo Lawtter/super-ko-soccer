@@ -122,8 +122,8 @@ const SHOTS: ShotSpec[] = [
     id: 'lightning',
     emoji: '⚡',
     name: 'TIRO RELÁMPAGO',
-    short: 'Zig-zag eléctrico con rayos brillantes',
-    detail: 'Avanza en descargas eléctricas en zig-zag con aura de plasma y electrocuta a los rivales que toca.',
+    short: 'Va derecho y cae un rayo del cielo en cada rival que se atraviesa',
+    detail: 'Avanza en línea recta hacia el arco; a cada rival en su camino le cae un relámpago del cielo que lo electrocuta (y en cancha mojada electrocuta charcos completos!).',
     color: '#fde047',
   },
   {
@@ -714,8 +714,9 @@ function update(dt: number): void {
         ball.vx = 180;
       }
     } else if (currentShot === 'lightning') {
-      ball.x += 235 * dt;
-      ball.y = 132 + Math.sign(Math.sin(shotTime * 22)) * 18;
+      // ¡Va DERECHO al arco y le cae un relámpago del cielo a cada rival que se atraviesa!
+      ball.x += 250 * dt;
+      ball.y = 132;
       ball.z = 10;
     } else if (currentShot === 'bowling') {
       ball.x += 170 * dt;

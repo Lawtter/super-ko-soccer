@@ -3565,11 +3565,25 @@ export class GameEngine {
           this.ball.vz = 155;
         }
       } else if (this.ball.superType === 'lightning') {
-        const perpX = -this.ball.superBaseDirY;
-        const perpY = this.ball.superBaseDirX;
-        const zig = Math.sign(Math.sin(this.ball.superTimer * 22)) * 340;
-        this.ball.vx = this.ball.superBaseDirX * 245 + perpX * zig * 0.42;
-        this.ball.vy = this.ball.superBaseDirY * 245 + perpY * zig * 0.42;
+        // ¡Tiro Relámpago va DERECHO al arco: cae un rayo del cielo en cada rival que se atraviese y electrocuta charcos en cancha mojada!
+        this.ball.vx = this.ball.superBaseDirX * 255;
+        this.ball.vy = this.ball.superBaseDirY * 255;
+        // Si cruza un charco de la cancha mojada (Tormenta), electrocuta a TODOS los rivales que estén en ese charco!
+        if (this.pitch.id === 'storm' && this.activePuddles.length > 0) {
+          for (const pud of this.activePuddles) {
+            const dBall = Math.hypot(this.ball.x - pud.x, (this.ball.y - pud.y) / 0.65);
+            if (dBall <= pud.r + 12) {
+              for (const pl of this.players) {
+                if (pl.teamIndex === this.ball.lastTouchTeam || pl.koTimer > 0 || pl.shockTimer > 0.4) continue;
+                const dPl = Math.hypot(pl.x - pud.x, (pl.y - pud.y) / 0.65);
+                if (dPl <= pud.r + 10) {
+                  pl.shockTimer = Math.max(pl.shockTimer, 2.2);
+                  this.spawnImpact(pl.x, pl.y, pl.z + 4, '#38bdf8', '#fde047', 1.35, '⚡ ¡CHARCO!', 0.04);
+                }
+              }
+            }
+          }
+        }
       } else if (this.ball.superType === 'meteor') {
         // Trayectoria en TRIÁNGULO (~2s):
         // Fase 1 (0..1.30s): sube VERTICAL lento donde se pateó hasta lo alto del cielo!
@@ -4129,6 +4143,12 @@ export class GameEngine {
               }
 
               // Si es Tiro Bomba TNT -> deja rastro de pólvora / piso quemado al estallar!
+              if (st === 'lightning') {
+                // ¡Cae un relámpago del cielo directo sobre el jugador que se atravesó y lo electrocuta!
+                p.shockTimer = Math.max(p.shockTimer, 2.1);
+                this.spawnImpact(p.x, p.y, p.z + 4, '#38bdf8', '#fde047', 1.4, '⚡ ¡RAYO!', 0.05);
+                audio.playSample('./assets/sfx_lightning_bolt.mp3', 0.72);
+              }
               if (st === 'bomb') {
                 if (this.meteorCraters.length >= 4) this.meteorCraters.shift();
                 this.meteorCraters.push({ x: this.ball.x, y: this.ball.y, life: 5.5, maxLife: 5.5, kind: 'bomb' });
