@@ -1239,7 +1239,7 @@ function drawBallCore(
         : ball.trail.length > 0
           ? Math.round(ball.trail[0].x - camX)
           : bx;
-    const beamLen = Math.max(8, Math.min(180, (bx - originScreenX) * dir));
+    const beamLen = Math.max(0, (bx - originScreenX) * dir);
 
     ctx.save();
     // 1. Estela púrpura-magenta de velocidad detrás del rayo (como en la referencia!)
