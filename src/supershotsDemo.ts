@@ -585,6 +585,9 @@ function update(dt: number): void {
   if (!ball.active || (currentShot !== 'rhino' && currentShot !== 'trex')) {
     audio.stopStompLoop();
   }
+  if (!ball.active || currentShot !== 'quake') {
+    audio.stopQuakeLoop();
+  }
   if (ball.active) {
     ball.trail.push({ x: ball.x, y: ball.y, z: ball.z });
     if (ball.trail.length > 16) ball.trail.shift();
@@ -1386,6 +1389,9 @@ function render(): void {
   }
   if (!ball.active || (currentShot !== 'rhino' && currentShot !== 'trex')) {
     audio.stopStompLoop();
+  }
+  if (!ball.active || currentShot !== 'quake') {
+    audio.stopQuakeLoop();
   }
   if (ball.active) {
     // ¡Los Súper Tiros SIEMPRE se ven en 2D HD bien animados (solo el skin del jugador cambia entre 8-bit y 2D HD)!

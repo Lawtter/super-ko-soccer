@@ -998,6 +998,9 @@ export class GameEngine {
     if (this.phase !== 'playing' || (this.ball.superType !== 'rhino' && this.ball.superType !== 'trex')) {
       audio.stopStompLoop();
     }
+    if (this.phase !== 'playing') {
+      audio.stopQuakeLoop();
+    }
 
     if (this.phase === 'playing') {
       // --- TORMENTA DE ARENA EN LA CANCHA DE ARENA ---
