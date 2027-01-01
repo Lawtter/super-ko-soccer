@@ -4119,7 +4119,8 @@ export class GameEngine {
               if (st === 'bomb') {
                 if (this.meteorCraters.length >= 4) this.meteorCraters.shift();
                 this.meteorCraters.push({ x: this.ball.x, y: this.ball.y, life: 5.5, maxLife: 5.5, kind: 'bomb' });
-                this.spawnImpact(this.ball.x, this.ball.y, 2, '#ef4444', '#fde047', 1.4, 'TNT!', 0.06);
+                this.spawnImpact(this.ball.x, this.ball.y, 2, '#ef4444', '#fde047', 1.4, '¡BUUUM!', 0.06);
+                audio.bombExplosion();
               }
 
               // ¡MEJORA Onda / Rugido / Cráter / Aliento de Fuego: hace tropezar a rivales cercanos!

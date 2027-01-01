@@ -738,7 +738,7 @@ function update(dt: number): void {
         meteorCraters.push({ x: ball.x, y: ball.y, life: 5.5, maxLife: 5.5, kind: 'bomb' });
         spawnBurst(ball.x, ball.y, 10, '#f97316', 26);
         spawnBurst(ball.x, ball.y, 12, '#fde047', 16);
-        audio.ko();
+        audio.bombExplosion();
         for (const d of defenders) {
           if (!d.hit && Math.hypot(d.x - ball.x, d.y - ball.y) < 105) {
             d.hit = true;

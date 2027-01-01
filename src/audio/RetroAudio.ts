@@ -352,6 +352,57 @@ class RetroAudio {
     }
   }
 
+  /** ¡BUUUUUMMM!!! Estallido cinematográfico masivo cuando detona el Tiro Bomba TNT */
+  public bombExplosion(): void {
+    const ctx = this.ensure();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    this.bgmDuckUntil = now + 1.5;
+
+    // 1) Sub-bajo sísmico de explosión (120 Hz -> 20 Hz)
+    const sub = ctx.createOscillator();
+    const subG = ctx.createGain();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(125, now);
+    sub.frequency.exponentialRampToValueAtTime(22, now + 0.65);
+    subG.gain.setValueAtTime(0.68, now);
+    subG.gain.exponentialRampToValueAtTime(0.001, now + 0.95);
+    sub.connect(subG);
+    subG.connect(ctx.destination);
+    sub.start(now);
+    sub.stop(now + 1.0);
+
+    // 2) Onda explosiva distorsionada + retumbe largo (1.6s)
+    const dur = 1.65;
+    const len = Math.floor(ctx.sampleRate * dur);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const ch = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
+    const noise = ctx.createBufferSource();
+    noise.buffer = buf;
+
+    const dist = ctx.createWaveShaper();
+    dist.curve = this.makeDistortionCurve(65);
+
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(2400, now);
+    lp.frequency.exponentialRampToValueAtTime(380, now + 0.35);
+    lp.frequency.exponentialRampToValueAtTime(65, now + dur);
+
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(0.62, now);
+    ng.gain.exponentialRampToValueAtTime(0.28, now + 0.32);
+    ng.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+    noise.connect(dist);
+    dist.connect(lp);
+    lp.connect(ng);
+    ng.connect(ctx.destination);
+    noise.start(now);
+    noise.stop(now + dur + 0.02);
+  }
+
   /** Curva de saturación/distorsión orgánica para rugidos, explosiones y chillidos cinematográficos */
   private makeDistortionCurve(amount = 40): Float32Array<ArrayBuffer> {
     const samples = 256;
@@ -771,8 +822,26 @@ class RetroAudio {
       return;
     }
 
-    // 13) BOMBA / APLANADORA -> Mecha + explosión sísmica / choque de bolos!
-    if (superType === 'bomb' || superType === 'bowling') {
+    // 13) BOMBA -> Mecha chispeando al salir (el ¡BUUUUUMMM! suena exactamente al estallar con audio.bombExplosion()!)
+    if (superType === 'bomb') {
+      const fuse = makeNoise(1.25);
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'bandpass';
+      hp.frequency.setValueAtTime(3800, now);
+      hp.Q.value = 1.6;
+      const fg = ctx.createGain();
+      fg.gain.setValueAtTime(0.24, now);
+      fg.gain.exponentialRampToValueAtTime(0.08, now + 1.2);
+      fuse.connect(hp);
+      hp.connect(fg);
+      fg.connect(ctx.destination);
+      fuse.start(now);
+      fuse.stop(now + 1.26);
+      return;
+    }
+
+    // 13B) APLANADORA -> Rodado pesado metálico + pinos de bolos chocando!
+    if (superType === 'bowling') {
       const boom = makeNoise(1.2);
       const lp = ctx.createBiquadFilter();
       lp.type = 'lowpass';
@@ -786,12 +855,10 @@ class RetroAudio {
       bg.connect(ctx.destination);
       boom.start(now);
       boom.stop(now + 1.2);
-      if (superType === 'bowling') {
-        // Pinos de bolos chocando
-        [0.14, 0.21, 0.29, 0.38].forEach((d, i) => {
-          this.tone(1350 - i * 160, 520, 0.06, 'triangle', 0.16, d);
-        });
-      }
+      // Pinos de bolos chocando
+      [0.14, 0.21, 0.29, 0.38].forEach((d, i) => {
+        this.tone(1350 - i * 160, 520, 0.06, 'triangle', 0.16, d);
+      });
       return;
     }
 
