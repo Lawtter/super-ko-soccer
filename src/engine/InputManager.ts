@@ -167,6 +167,7 @@ export class InputManager {
         startY: number;
         dragging: boolean;
         slidToOther: HTMLButtonElement | null;
+        bSwipedUpNoBall?: boolean;
       }
     >();
 
@@ -216,7 +217,7 @@ export class InputManager {
           let hitC = false;
           if (cBtn) {
             const r = cBtn.getBoundingClientRect();
-            const pad = 12;
+            const pad = 18; // margen amplio para detectar al instante cuando la yema llega a C!
             hitC =
               e.clientX >= r.left - pad &&
               e.clientX <= r.right + pad &&
@@ -249,10 +250,10 @@ export class InputManager {
           } else {
             this.touchBAimActive = false;
           }
-          // Si NO tiene balón, arrastrar B hacia arriba (> 24px) también salta (GameEngine decide según hasBall!)
+          // Si NO tiene balón, arrastrar B hacia arriba (> 24px) también salta SIN bloquear el futuro hitC si lleva balón!
           const dyUp = origin.startY - e.clientY;
-          if (dyUp >= 24) {
-            origin.slidToOther = origin.startBtn;
+          if (!origin.bSwipedUpNoBall && dyUp >= 24) {
+            origin.bSwipedUpNoBall = true;
             this.touchBSwipeUpQueued = true;
           }
           return;
