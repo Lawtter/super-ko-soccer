@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vista Previa de Cargas — Super KO Soccer</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #070b14;
+      color: #f8fafc;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 18px 14px 28px;
+      gap: 14px;
+    }
+    h1 {
+      font-size: 20px;
+      color: #fde047;
+      text-align: center;
+    }
+    .toolbar {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .toolbar button {
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1.5px solid #475569;
+      border-radius: 10px;
+      padding: 8px 16px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .toolbar button.active {
+      background: #2563eb;
+      border-color: #93c5fd;
+    }
+    .section-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: #7dd3fc;
+      margin-top: 6px;
+      letter-spacing: 0.04em;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(170px, 210px));
+      gap: 12px;
+      width: 100%;
+      max-width: 900px;
+      justify-content: center;
+    }
+    @media (max-width: 760px) {
+      .grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    .card {
+      background: #0f172a;
+      border: 2px solid #334155;
+      border-radius: 14px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+    .card.lvl1 { border-color: #facc15; }
+    .card.lvl2 { border-color: #38bdf8; }
+    .card.lvl3 { border-color: #f43f5e; }
+    .card canvas {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      border-radius: 10px;
+      background: #15803d;
+      image-rendering: pixelated;
+    }
+    .label {
+      font-size: 13px;
+      font-weight: 900;
+      text-align: center;
+    }
+    .sub {
+      font-size: 11px;
+      color: #94a3b8;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <h1>⚡ Vista Previa en Vivo: Cargas de Batidora (0, +1, +2 y +3 MAX)</h1>
+  <div class="toolbar">
+    <button id="btn-male" class="active" type="button">♂ Hombre</button>
+    <button id="btn-female" type="button">♀ Mujer</button>
+    <button id="btn-run" class="active" type="button">🏃 Corriendo</button>
+    <button id="btn-idle" type="button">🧍 Parado</button>
+  </div>
+
+  <div class="section-title">🕹️ SKIN COMÚN (Pixel-Art — Cargas solo en el piso)</div>
+  <div class="grid" id="grid-common"></div>
+
+  <div class="section-title">⚡ SKIN ÉPICO (2D HD + Ki Majin Vegeta + Cargas en el piso)</div>
+  <div class="grid" id="grid-epic"></div>
+
+  <script type="module" src="/src/previewCargas.ts"></script>
+</body>
+</html>

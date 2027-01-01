@@ -329,9 +329,9 @@ export function drawPixelArtSprite(ctx: CanvasRenderingContext2D, p: RenderableP
   let offsetY = 0;
   let scaleX = 1;
   let scaleY = 1;
-  // Altura calibrada matemáticamente por bounding-box real para que TODOS midan exactamente 31.0px de pies a cabeza!
-  const drawH = isFemale ? 34.7 : 40.3;
-  const footAdjustY = isFemale ? 0.4 : 3.2;
+  // Ahora AMBAS hojas pixel-art (♂ y ♀) vienen directo de las hojas 2D HD oficiales -> 100% mismo tamaño (34.4) y misma posición de ojos!
+  const drawH = 34.4;
+  const footAdjustY = 0;
 
   if (p.state === 'ko' || p.state === 'thrown') {
     col = 2;
@@ -339,14 +339,15 @@ export function drawPixelArtSprite(ctx: CanvasRenderingContext2D, p: RenderableP
     rot = p.z > 2 ? Math.sin(p.animTime * 12) * 0.22 - 0.1 : 0.12;
     offsetY = p.z > 2 ? -2 : 4;
   } else if (p.state === 'slide' || p.state === 'dive') {
-    col = 0;
+    col = isFemale ? 0 : 1;
     row = 1;
     offsetY = p.state === 'dive' ? -3 : 2;
     if (p.state === 'dive') rot = -0.2;
   } else if (p.state === 'hurt' || p.state === 'recover' || p.state === 'grabbed') {
     col = 1;
     row = 1;
-    offsetY = 2;
+    offsetY = isFemale ? 2 : 4.5;
+    if (!isFemale) rot = 0.22;
   } else if (
     p.state === 'kick' ||
     p.state === 'volley' ||
@@ -354,8 +355,8 @@ export function drawPixelArtSprite(ctx: CanvasRenderingContext2D, p: RenderableP
     p.state === 'header' ||
     p.state === 'hurricane'
   ) {
-    col = 2;
-    row = 0;
+    col = isFemale ? 2 : 0;
+    row = isFemale ? 0 : 1;
     if (p.state === 'bicycle') rot = -0.85;
     if (p.state === 'header') rot = 0.45;
     if (p.state === 'hurricane') {
