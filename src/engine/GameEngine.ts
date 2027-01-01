@@ -1551,11 +1551,13 @@ export class GameEngine {
     const dirX = Math.abs(dx) + Math.abs(dy) > 0.1 ? dx : p.facing;
     const dirY = Math.abs(dx) + Math.abs(dy) > 0.1 ? dy : 0;
     const len = Math.hypot(dirX, dirY) || 1;
+    const isIce = this.pitch.id === 'ice';
     p.state = 'slide';
-    p.stateTimer = GAME_CONFIG.SLIDE_DURATION;
+    p.stateTimer = GAME_CONFIG.SLIDE_DURATION * (isIce ? 1.45 : 1);
     p.tackleConnected = false;
-    p.vx = (dirX / len) * (p.speed * 1.65);
-    p.vy = (dirY / len) * (p.speed * 1.65);
+    const spdMult = isIce ? 1.95 : 1.65;
+    p.vx = (dirX / len) * (p.speed * spdMult);
+    p.vy = (dirY / len) * (p.speed * spdMult);
     p.facing = p.vx >= 0 ? 1 : -1;
     audio.tackle();
   }
@@ -1565,11 +1567,13 @@ export class GameEngine {
     const dirX = Math.abs(dx) + Math.abs(dy) > 0.1 ? dx : p.facing;
     const dirY = Math.abs(dx) + Math.abs(dy) > 0.1 ? dy : 0;
     const len = Math.hypot(dirX, dirY) || 1;
+    const isIce = this.pitch.id === 'ice';
     p.state = 'shoulder';
-    p.stateTimer = GAME_CONFIG.SHOULDER_DURATION;
+    p.stateTimer = GAME_CONFIG.SHOULDER_DURATION * (isIce ? 1.4 : 1);
     p.tackleConnected = false;
-    p.vx = (dirX / len) * (p.speed * 1.38);
-    p.vy = (dirY / len) * (p.speed * 1.38);
+    const spdMult = isIce ? 1.68 : 1.38;
+    p.vx = (dirX / len) * (p.speed * spdMult);
+    p.vy = (dirY / len) * (p.speed * spdMult);
     p.facing = p.vx >= 0 ? 1 : -1;
     audio.tackle();
   }
@@ -2949,8 +2953,9 @@ export class GameEngine {
       if (p.stateTimer > 0) {
         p.stateTimer -= dt;
         if (p.state === 'slide' || p.state === 'shoulder') {
-          p.vx *= 0.93;
-          p.vy *= 0.93;
+          const slideDrag = this.pitch.id === 'ice' ? 0.972 : 0.93;
+          p.vx *= slideDrag;
+          p.vy *= slideDrag;
         } else if (p.state === 'dive') {
           p.vx *= 0.94;
           p.vy *= 0.95;
@@ -3115,7 +3120,7 @@ export class GameEngine {
         if ((isSlide || p.state === 'shoulder') && p.tackleConnected) {
           continue;
         }
-        const hitRadius = isHurricane ? 24 : isDive ? 18 : 15;
+        const hitRadius = isHurricane ? 24 : isDive ? 18 : this.pitch.id === 'ice' ? 19 : 15;
         const zTolerance = isHurricane ? 42 : isDive ? 28 : isSlide ? 2 : 10;
         for (const other of this.players) {
           if (other.id === p.id || other.flashTimer > 0) continue;

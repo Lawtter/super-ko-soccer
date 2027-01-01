@@ -76,7 +76,7 @@ export const PITCHES: PitchDef[] = [
     id: 'ice',
     name: 'PISTA DE HIELO',
     emoji: '❄️',
-    desc: 'Resbalas al frenar y girar; el balón patina rápido',
+    desc: 'Resbalas al frenar; barridas y agarres tienen mucho mayor alcance',
     stripeLight: '#bae6fd',
     stripeDark: '#93c5fd',
     lineColor: '#ffffff',
