@@ -56,6 +56,13 @@ export class ShopModal {
             <button type="button" class="shop-close" id="shop-close-btn">✕ Cerrar</button>
           </div>
         </div>
+        <div class="shop-gender-bar" id="shop-gender-bar">
+          <span class="shop-gender-label">1. SELECCIONA EL SEXO:</span>
+          <div class="shop-gender-segmented">
+            <button type="button" class="shop-gender-btn" id="shop-gender-male">♂ Masculino</button>
+            <button type="button" class="shop-gender-btn female" id="shop-gender-female">♀ Femenino</button>
+          </div>
+        </div>
         <div class="shop-tabs" id="shop-tabs"></div>
         <div class="shop-body">
           <div class="shop-preview-col">
@@ -86,6 +93,23 @@ export class ShopModal {
     this.feedbackEl = this.overlay.querySelector('#shop-feedback')!;
 
     this.overlay.querySelector('#shop-close-btn')!.addEventListener('click', () => this.close());
+    this.overlay.querySelector('#shop-gender-male')!.addEventListener('click', () => {
+      playerProfile.setAvatarGender('male');
+      this.hoveredItem = null;
+      audio.blip();
+      this.renderTabs();
+      this.refresh();
+    });
+    this.overlay.querySelector('#shop-gender-female')!.addEventListener('click', () => {
+      playerProfile.setAvatarGender('female');
+      this.hoveredItem = null;
+      if (this.activeCategory === 'beard') {
+        this.activeCategory = 'hair';
+      }
+      audio.blip();
+      this.renderTabs();
+      this.refresh();
+    });
     this.overlay.querySelector('#shop-test-unlock')!.addEventListener('click', () => {
       playerProfile.unlockAllForTesting();
       this.feedbackEl.textContent = '🧪 ¡Modo Pruebas activado! Todo desbloqueado gratis (999 🪙 y 99 💎).';
@@ -111,6 +135,7 @@ export class ShopModal {
     this.feedbackEl.textContent = '';
     this.isOpen = true;
     this.overlay.classList.add('open');
+    this.renderTabs();
     this.refresh();
     this.startPreviewLoop();
     audio.blip();
@@ -126,8 +151,14 @@ export class ShopModal {
   }
 
   private renderTabs(): void {
+    const curGender = playerProfile.data.avatar.gender;
+    if (curGender === 'female' && this.activeCategory === 'beard') {
+      this.activeCategory = 'hair';
+    }
     this.tabsEl.innerHTML = '';
     CATEGORY_TABS.forEach((tab) => {
+      // Ocultar la pestaña de Barbas cuando está seleccionado Femenino
+      if (curGender === 'female' && tab.id === 'beard') return;
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `shop-tab${tab.id === this.activeCategory ? ' active' : ''}`;
@@ -148,25 +179,13 @@ export class ShopModal {
     const av = playerProfile.data.avatar;
     this.avatarControlsEl.innerHTML = '';
 
-    // 1) Género del avatar
-    const gRow = document.createElement('div');
-    gRow.className = 'av-row';
-    gRow.innerHTML = `<span class="av-label">Estilo:</span>`;
-    (['male', 'female'] as const).forEach((g) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = `av-chip${av.gender === g ? ' active' : ''}`;
-      b.textContent = g === 'male' ? '♂ Masc' : '♀ Fem';
-      b.addEventListener('click', () => {
-        playerProfile.setAvatarGender(g);
-        audio.blip();
-        this.refresh();
-      });
-      gRow.appendChild(b);
-    });
-    this.avatarControlsEl.appendChild(gRow);
+    // Actualizar el selector principal de sexo arriba de la Tienda (Liquid Glass segmented control)
+    const maleBtn = this.overlay.querySelector('#shop-gender-male');
+    const femaleBtn = this.overlay.querySelector('#shop-gender-female');
+    maleBtn?.classList.toggle('active', av.gender === 'male');
+    femaleBtn?.classList.toggle('active', av.gender === 'female');
 
-    // 2) Tonos de piel (gratis)
+    // 1) Tonos de piel (gratis)
     const sRow = document.createElement('div');
     sRow.className = 'av-row';
     sRow.innerHTML = `<span class="av-label">Piel:</span>`;

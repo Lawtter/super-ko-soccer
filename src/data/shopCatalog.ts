@@ -301,6 +301,7 @@ export const SHOP_CATALOG: ShopItem[] = [
     currency: 'coins',
     rarity: 'epico',
     badge: '🎀',
+    genderOnly: 'female',
     accessory: 'bow',
     accessoryColor: '#f472b6',
   },
@@ -447,6 +448,7 @@ export const SHOP_CATALOG: ShopItem[] = [
     currency: 'diamonds',
     rarity: 'legendario',
     badge: '💖',
+    genderOnly: 'female',
     superShot: 'heart',
   },
   {
@@ -458,6 +460,7 @@ export const SHOP_CATALOG: ShopItem[] = [
     currency: 'diamonds',
     rarity: 'legendario',
     badge: '🍺',
+    genderOnly: 'male',
     superShot: 'beer',
   },
   {
