@@ -355,9 +355,11 @@ export class GameEngine {
         const teamDiv = this.teamDivisions[teamIndex];
         const baseCosmetics = buildPlayerCosmetics(team, idx, isKeeper, slot.isCaptain, teamDiv);
         const cosmetics =
-          teamIndex === 0 && slot.isCaptain && teamDiv === playerProfile.data.avatar.gender
-            ? playerProfile.applyToCaptainCosmetics(baseCosmetics)
-            : baseCosmetics;
+          teamIndex === 0 && slot.isCaptain
+            ? { ...playerProfile.applyToCaptainCosmetics(baseCosmetics), gender: teamDiv }
+            : teamIndex === 0
+              ? playerProfile.applyToTeammateCosmetics(baseCosmetics, isKeeper)
+              : baseCosmetics;
         const p: PlayerEntity = {
           id: id++,
           teamIndex,

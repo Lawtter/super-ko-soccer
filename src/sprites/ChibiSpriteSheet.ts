@@ -272,8 +272,8 @@ function getPixelSheet(
 ): HTMLCanvasElement | null {
   const raw = isFemale ? pixelFemaleRaw : pixelMaleRaw;
   const cache = isFemale ? pixelFemaleSheetCache : pixelMaleSheetCache;
-  const url = isFemale ? './assets/player_pixel_female_sheet.jpg' : './assets/player_pixel_male_sheet.jpg';
-  if (!ensureSheetLoaded(raw, url, 540)) return null;
+  const url = isFemale ? './assets/player_pixel_female_sheet.png' : './assets/player_pixel_male_sheet.jpg';
+  if (!ensureSheetLoaded(raw, url, 720)) return null;
   const key = `${jerseyHex.toLowerCase()}|${shortsHex.toLowerCase()}|${isKeeper ? 'gk' : 'fp'}`;
   let cached = cache.get(key);
   if (!cached) {

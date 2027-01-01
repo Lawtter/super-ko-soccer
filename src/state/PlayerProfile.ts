@@ -45,7 +45,7 @@ const DEFAULT_PROFILE: PlayerProfileData = {
   diamonds: 4, // 4 diamantes de bienvenida para probar artículos VIP
   winStreak: 0,
   ownedIds: [
-    'skin_8bit',
+    'skin_hd',
     'hair_default',
     'beard_none',
     'acc_default',
@@ -54,7 +54,7 @@ const DEFAULT_PROFILE: PlayerProfileData = {
   ],
   ownedHairColors: ['hc_black', 'hc_brown', 'hc_blonde'],
   equipped: {
-    skin: 'skin_8bit',
+    skin: 'skin_hd',
     hair: 'hair_default',
     beard: 'beard_none',
     accessory: 'acc_default',
@@ -199,7 +199,7 @@ class PlayerProfileStore {
     if (hairColorDef) out.hairColor = hairColorDef.color;
 
     const skinItem = this.getEquippedItem('skin');
-    if (skinItem?.skinStyle === 'hd_legend') out.skinStyle = 'hd_legend';
+    if (skinItem?.skinStyle) out.skinStyle = skinItem.skinStyle;
 
     const hairItem = this.getEquippedItem('hair');
     if (hairItem?.hairStyle) out.hairStyle = hairItem.hairStyle;
@@ -224,6 +224,27 @@ class PlayerProfileStore {
       out.bootsColor = kitItem.kitOverride.bootsColor;
     }
 
+    return out;
+  }
+
+  /** Aplica el uniforme personalizado (camiseta, pantaloneta, medias, guayos) y el estilo de skin (2D HD / Pixelado) al RESTO de tu equipo! */
+  public applyToTeammateCosmetics(base: PlayerCosmetics, isKeeper: boolean): PlayerCosmetics {
+    const out: PlayerCosmetics = { ...base };
+    const skinItem = this.getEquippedItem('skin');
+    if (skinItem?.skinStyle) {
+      // El aura dorada VIP legendaria queda exclusiva para el capitán; los compañeros usan HD o Pixelado según tu skin!
+      out.skinStyle = skinItem.skinStyle === 'hd_legend' ? 'hd' : skinItem.skinStyle;
+    }
+    if (!isKeeper) {
+      const kitItem = this.getEquippedItem('kit');
+      if (kitItem?.kitOverride) {
+        out.jerseyPrimary = kitItem.kitOverride.jerseyPrimary;
+        out.jerseyAccent = kitItem.kitOverride.jerseyAccent;
+        out.shortsColor = kitItem.kitOverride.shortsColor;
+        out.socksColor = kitItem.kitOverride.socksColor;
+        out.bootsColor = kitItem.kitOverride.bootsColor;
+      }
+    }
     return out;
   }
 

@@ -47,34 +47,34 @@ export const AVATAR_HAIR_COLORS = [
 ] as const;
 
 export const SHOP_CATALOG: ShopItem[] = [
-  // --- ESTILO / TAMAÑO DE AVATAR (8-bit gratis vs Avatar 2D HD Grande con Monedas o Diamantes!) ---
-  {
-    id: 'skin_8bit',
-    category: 'skin',
-    name: 'Avatar 8-bit Clásico',
-    desc: 'Estilo retro pixel-art original',
-    price: 0,
-    currency: 'coins',
-    rarity: 'comun',
-    badge: '🕹️',
-    skinStyle: '8bit',
-  },
+  // --- ESTILO DE AVATAR (2D HD incluido vs Pixel-Art 16-bit Retro y 2D HD Legendario en Tienda!) ---
   {
     id: 'skin_hd',
     category: 'skin',
-    name: 'Avatar 2D HD Grande',
-    desc: 'Avatar más grandecito con textura suave HD',
-    price: 25,
+    name: 'Avatar 2D HD Chibi-Anime',
+    desc: 'Estilo ilustrado 2D HD (♂ y ♀) incluido',
+    price: 0,
     currency: 'coins',
-    rarity: 'epico',
+    rarity: 'comun',
     badge: '✨',
     skinStyle: 'hd',
+  },
+  {
+    id: 'skin_8bit',
+    category: 'skin',
+    name: 'Avatar Pixel-Art 16-bit',
+    desc: 'Estilo retro pixelado 16-bit (♂ y ♀) para todo tu equipo',
+    price: 20,
+    currency: 'coins',
+    rarity: 'epico',
+    badge: '🕹️',
+    skinStyle: '8bit',
   },
   {
     id: 'skin_hd_legend',
     category: 'skin',
     name: 'Avatar 2D HD Legendario',
-    desc: 'Avatar 2D HD grande + aura dorada VIP',
+    desc: 'Avatar 2D HD + aura dorada VIP para tu capitán',
     price: 5,
     currency: 'diamonds',
     rarity: 'legendario',
