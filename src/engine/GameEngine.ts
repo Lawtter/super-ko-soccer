@@ -2350,27 +2350,36 @@ export class GameEngine {
       return;
     }
 
-    if (dist < 4) {
+    // Zona muerta con histéresis: si la IA ya está quieta esperando el balón, no da micro-pasitos nerviosos (< 9px)!
+    const stopDist = p.state === 'run' ? 5 : 9.5;
+    if (dist < stopDist) {
       if (this.pitch.id === 'ice') {
         p.vx *= 0.965;
         p.vy *= 0.965;
       } else {
-        p.vx = 0;
-        p.vy = 0;
+        p.vx *= 0.62;
+        p.vy *= 0.62;
+        if (Math.hypot(p.vx, p.vy) < 6) {
+          p.vx = 0;
+          p.vy = 0;
+        }
       }
       return;
     }
-    const desiredVx = (dx / dist) * speed;
-    const desiredVy = (dy / dist) * speed;
+
+    // Llegada suave + interpolación de velocidad para que la carrera de 8 cuadros se vea SIEMPRE fluida sin "pulsitos"!
+    const arriveScale = dist < 24 ? clamp((dist - 4) / 20, 0.42, 1) : 1;
+    const desiredVx = (dx / dist) * speed * arriveScale;
+    const desiredVy = (dy / dist) * speed * arriveScale;
     if (this.pitch.id === 'ice') {
       // También la IA patina y derrapa en la Pista de Hielo!
       p.vx += (desiredVx - p.vx) * 0.055;
       p.vy += (desiredVy - p.vy) * 0.055;
     } else {
-      p.vx = desiredVx;
-      p.vy = desiredVy;
+      p.vx += (desiredVx - p.vx) * 0.28;
+      p.vy += (desiredVy - p.vy) * 0.28;
     }
-    if (Math.abs(dx) > 2) p.facing = dx > 0 ? 1 : -1;
+    if (Math.abs(dx) > 4) p.facing = dx > 0 ? 1 : -1;
   }
 
   private updatePlayers(dt: number): void {
