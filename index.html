@@ -40,6 +40,14 @@
           </svg>
           <span>Tienda</span>
         </button>
+        <button id="btn-help" class="btn-glass btn-help-pill" type="button" title="Guía de controles y trucos">
+          <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10" />
+            <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+            <circle cx="12" cy="17" r="0.9" fill="currentColor" stroke="none" />
+          </svg>
+          <span>Guía</span>
+        </button>
         <button id="btn-menu" class="btn-glass btn-menu-pill" type="button" title="Menú y Pausa">
           <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <rect x="6" y="4" width="4" height="16" rx="1.5" />
@@ -93,11 +101,70 @@
       <div class="game-menu-title" id="game-menu-title">⏸ PAUSA Y OPCIONES</div>
       <div class="game-menu-actions">
         <button id="menu-resume" class="gmenu-btn gmenu-primary" type="button">▶ CONTINUAR</button>
+        <button id="menu-help" class="gmenu-btn" type="button">❓ GUÍA DE CONTROLES Y TRUCOS</button>
         <button id="menu-mute" class="gmenu-btn" type="button">🔊 SONIDO: ACTIVO</button>
         <button id="menu-fullscreen" class="gmenu-btn" type="button">⛶ PANTALLA COMPLETA</button>
         <button id="menu-touch" class="gmenu-btn" type="button">🎮 CONTROLES TÁCTILES: SÍ</button>
         <button id="menu-home" class="gmenu-btn gmenu-danger" type="button">🏠 SALIR AL MENÚ PRINCIPAL</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Modal Liquid Glass: Guía de Entrenamiento, Controles y Trucos -->
+  <div id="help-modal" class="game-menu-overlay" aria-hidden="true">
+    <div class="help-glass-card">
+      <div class="help-header">
+        <div>
+          <div class="help-title">GUÍA DE ENTRENAMIENTO · SUPER KO SOCCER</div>
+          <div class="help-sub">Domina los gestos táctiles, combos aéreos y órdenes en cancha</div>
+        </div>
+        <button id="help-close-btn" class="shop-close" type="button">✕ Cerrar</button>
+      </div>
+      <div class="help-grid">
+        <div class="help-item">
+          <div class="help-ico">🎯</div>
+          <h3>Pateo Manual 360° + Recarga</h3>
+          <p>Con el balón, mantén pulsado <b>B</b> y arrastra el dedo para apuntar con la flecha. Dejar <b>B</b> unido <b>recarga el Súper Tiro</b> (flecha dorada = 100%). Al soltar, dispara hacia donde apuntaste.</p>
+        </div>
+        <div class="help-item">
+          <div class="help-ico">🟢</div>
+          <h3>Pase Manual y Centro Alto</h3>
+          <p>Arrastra el dedo en <b>C</b> para sacar la flecha verde y dirigir tu pase. Sostén un poco más (flecha cian) para un <b>centro alto</b>. Sin balón, mantén <b>C</b> para pedir el pase (<i>¡PÁSALA!</i>).</p>
+        </div>
+        <div class="help-item">
+          <div class="help-ico">🦘</div>
+          <h3>Saltos y Golpes Aéreos</h3>
+          <p>Arrastra la yema hacia arriba desde <b>A → C</b> o <b>B → C</b> para saltar (con o sin balón). En el aire pulsa <b>A</b> (patada voladora) o <b>B</b> (puño aéreo / chilena).</p>
+        </div>
+        <div class="help-item">
+          <div class="help-ico">⚡</div>
+          <h3>Barrida y Agarre Instantáneos</h3>
+          <p>Da <b>doble toque en A</b> para barrida inmediata (0 ms) o <b>doble toque en B</b> para agarre rápido. Estrellar a un rival contra el muro o contra otro jugador suma <b>+2s de KO</b>.</p>
+        </div>
+        <div class="help-item">
+          <div class="help-ico">🌀</div>
+          <h3>Batidora 360° y Orbes de Poder</h3>
+          <p>Encadena 3 golpes (o barrida + agarre) para cargar la Batidora y salta + <b>A/B</b>. Cada rival golpeado suma 1 orbe en el piso: <b>2 orbes (🟡🔵)</b> = Súper Tiro arco a arco · <b>3 orbes MAX (🟡🔵🟣)</b> = <b>+1 punto de daño</b>.</p>
+        </div>
+        <div class="help-item">
+          <div class="help-ico">📍</div>
+          <h3>Órdenes Tácticas en Cancha</h3>
+          <p>Toca <b>1 vez sobre un compañero aliado</b> en el campo y luego toca <b>el lugar de la cancha</b> al que quieres enviarlo a correr y desmarcarse.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pantalla breve de carga con Tip Pro antes de cada partido -->
+  <div id="loading-tip-overlay" class="loading-tip-overlay" aria-hidden="true">
+    <div class="loading-tip-card">
+      <div class="loading-tip-badge">⚽ PREPARANDO PARTIDO</div>
+      <div class="loading-tip-match" id="loading-tip-match">COLOMBIA VS BRASIL</div>
+      <div class="loading-tip-box">
+        <span class="loading-tip-tag">💡 TIP PRO</span>
+        <p id="loading-tip-text">Mantén pulsado B con el balón para apuntar tu disparo y recargar el Súper Tiro.</p>
+      </div>
+      <div class="loading-tip-skip">Toca para saltar</div>
     </div>
   </div>
 

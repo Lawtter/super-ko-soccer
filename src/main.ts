@@ -294,6 +294,13 @@ const gameMenuOverlay = document.getElementById('game-menu-modal') as HTMLElemen
 const gameMenuTitle = document.getElementById('game-menu-title') as HTMLElement | null;
 const menuBtn = document.getElementById('btn-menu') as HTMLButtonElement | null;
 const menuResumeBtn = document.getElementById('menu-resume') as HTMLButtonElement | null;
+const menuHelpBtn = document.getElementById('menu-help') as HTMLButtonElement | null;
+const helpBtnTop = document.getElementById('btn-help') as HTMLButtonElement | null;
+const helpOverlay = document.getElementById('help-modal') as HTMLElement | null;
+const helpCloseBtn = document.getElementById('help-close-btn') as HTMLButtonElement | null;
+const loadingTipOverlay = document.getElementById('loading-tip-overlay') as HTMLElement | null;
+const loadingTipMatchEl = document.getElementById('loading-tip-match') as HTMLElement | null;
+const loadingTipTextEl = document.getElementById('loading-tip-text') as HTMLElement | null;
 const menuMuteBtn = document.getElementById('menu-mute') as HTMLButtonElement | null;
 const menuFsBtn = document.getElementById('menu-fullscreen') as HTMLButtonElement | null;
 const menuTouchBtn = document.getElementById('menu-touch') as HTMLButtonElement | null;
@@ -306,7 +313,83 @@ const ICO_VOL_ON = `<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="
 const ICO_VOL_OFF = `<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>`;
 const ICO_FS = `<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>`;
 const ICO_PAD = `<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="4"/><line x1="6" y1="12" x2="10" y2="12"/><line x1="8" y1="10" x2="8" y2="14"/><circle cx="15.5" cy="11" r="1" fill="currentColor" stroke="none"/><circle cx="18" cy="13" r="1" fill="currentColor" stroke="none"/></svg>`;
+const ICO_HELP = `<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><circle cx="12" cy="17" r="0.9" fill="currentColor" stroke="none"/></svg>`;
 const ICO_HOME = `<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 10v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V10"/></svg>`;
+
+const PRO_LOADING_TIPS: string[] = [
+  '🎯 Mantén pulsado B con el balón y arrastra el dedo para apuntar tu disparo con la flecha manual. ¡Además recarga tu Súper Tiro!',
+  '🟢 Arrastra el dedo en C para sacar la flecha verde y dirigir el pase exacto. Si sostienes un poco más, sale centro alto (flecha cian).',
+  '🦘 Arrastra la yema hacia arriba desde A → C o B → C para saltar. En el aire pulsa A o B para lanzar la Batidora 360° o golpes aéreos.',
+  '⚡ ¿Quieres máxima velocidad? Da doble toque en A para barrida instantánea o doble toque en B para agarre rápido sin espera.',
+  '🌀 Acumula orbes de Batidora en el piso: 2 cargas (🟡🔵) habilitan Súper Tiro arco a arco y 3 cargas MAX (🟡🔵🟣) suman +1 punto de daño.',
+  '📍 Toca 1 vez sobre un compañero aliado en la cancha y luego toca cualquier punto del césped para enviarlo a correr y desmarcarse.',
+  '🛡️ Un Súper Tiro gasta 3 puntos: si el arquero tiene toda su vida queda en 1 raya y tarda 25s en recuperar cada raya.',
+  '💥 Si estrellas a un rival agarrado contra el muro o contra otro jugador, quedará 2 segundos extra fuera de combate.',
+];
+
+let loadingTipTimer: number | null = null;
+
+function showMatchLoadingTip(teamA: string, teamB: string): void {
+  if (!loadingTipOverlay || !loadingTipMatchEl || !loadingTipTextEl) return;
+  if (loadingTipTimer !== null) {
+    window.clearTimeout(loadingTipTimer);
+    loadingTipTimer = null;
+  }
+  const tip = PRO_LOADING_TIPS[Math.floor(Math.random() * PRO_LOADING_TIPS.length)];
+  loadingTipMatchEl.textContent = `${teamA}  VS  ${teamB}`;
+  loadingTipTextEl.textContent = tip;
+  loadingTipOverlay.classList.add('open');
+  loadingTipOverlay.setAttribute('aria-hidden', 'false');
+  if (engine && engine.phase === 'playing') {
+    engine.phase = 'paused';
+  }
+  loadingTipTimer = window.setTimeout(() => {
+    closeMatchLoadingTip();
+  }, 2400);
+}
+
+function closeMatchLoadingTip(): void {
+  if (!loadingTipOverlay?.classList.contains('open')) return;
+  if (loadingTipTimer !== null) {
+    window.clearTimeout(loadingTipTimer);
+    loadingTipTimer = null;
+  }
+  loadingTipOverlay.classList.remove('open');
+  loadingTipOverlay.setAttribute('aria-hidden', 'true');
+  if (engine && engine.phase === 'paused' && !gameMenuOpen && !helpOverlay?.classList.contains('open')) {
+    engine.phase = 'playing';
+  }
+}
+
+function openHelpModal(): void {
+  closeGameMenu();
+  if (shopModal.openState) shopModal.close();
+  if (lanLobby.isOpen) lanLobby.close();
+  if (screen === 'match' && engine && engine.phase === 'playing') {
+    engine.phase = 'paused';
+  }
+  helpOverlay?.classList.add('open');
+  helpOverlay?.setAttribute('aria-hidden', 'false');
+  audio.blip();
+}
+
+function closeHelpModal(): void {
+  if (!helpOverlay?.classList.contains('open')) return;
+  helpOverlay.classList.remove('open');
+  helpOverlay.setAttribute('aria-hidden', 'true');
+  if (screen === 'match' && engine && engine.phase === 'paused' && !gameMenuOpen) {
+    engine.phase = 'playing';
+  }
+  audio.blip();
+}
+
+helpBtnTop?.addEventListener('click', openHelpModal);
+menuHelpBtn?.addEventListener('click', openHelpModal);
+helpCloseBtn?.addEventListener('click', closeHelpModal);
+helpOverlay?.addEventListener('click', (e) => {
+  if (e.target === helpOverlay) closeHelpModal();
+});
+loadingTipOverlay?.addEventListener('click', closeMatchLoadingTip);
 
 function refreshGameMenuLabels(): void {
   if (gameMenuTitle) {
@@ -317,6 +400,9 @@ function refreshGameMenuLabels(): void {
     menuResumeBtn.innerHTML = `${ICO_PLAY}<span>${
       screen === 'match' || screen === 'wifi-guest' ? 'Continuar partido' : 'Volver'
     }</span>`;
+  }
+  if (menuHelpBtn) {
+    menuHelpBtn.innerHTML = `${ICO_HELP}<span>Guía de controles y trucos</span>`;
   }
   if (menuMuteBtn) {
     menuMuteBtn.innerHTML = audio.muted
@@ -630,6 +716,7 @@ function launchMatch(
     };
   }
   screen = 'match';
+  showMatchLoadingTip(uTeam.name, cTeam.name);
 }
 
 function handlePostMatchContinue(): void {
