@@ -1720,10 +1720,6 @@ export class GameEngine {
     } else {
       dirX = goalX - shooter.x;
       dirY = goalY - shooter.y;
-      // Para tiros normales permite abrir ligeramente el ángulo; los Súper Tiros van al arco (ajustando esquina según dy manual!)
-      if (!isSuper && Math.abs(dx) > 0.2 && Math.sign(dx) === attackDir) {
-        dirY += dy * 18;
-      }
     }
     const len = Math.hypot(dirX, dirY) || 1;
     dirX /= len;
@@ -2089,12 +2085,24 @@ export class GameEngine {
               }
             }
           } else {
-            // CPU con balón: ¡Súper Tiro directo al arco, centros altos para cabezazo y tiki-taka rápido!
-            if (this.canUseSuperShot(p) && distGoal < 250) {
-              const goalAim = (Math.random() - 0.5) * 0.36;
+            // CPU con balón: ¡si el arquero está KO o fuera del arco, patea DIRECTO AL ARCO buscando el gol!
+            const oppKeeper = this.players.find((k) => k.isKeeper && k.teamIndex !== p.teamIndex);
+            const openGoal =
+              !oppKeeper ||
+              oppKeeper.koTimer > 0 ||
+              Math.abs(oppKeeper.x - goalX) > 32;
+
+            if (openGoal && distGoal < 275) {
+              const useSuper = this.canUseSuperShot(p) && distGoal < 250;
+              this.shootBall(p, attackDir, 0, useSuper, false);
+            } else if (this.canUseSuperShot(p) && distGoal < 250) {
+              const goalAim = (Math.random() - 0.5) * 0.32;
               this.shootBall(p, attackDir, goalAim, true, false);
             } else if (distGoal < 175) {
-              this.shootBall(p, attackDir, (Math.random() - 0.5) * 0.5, false, false);
+              // Apuntar limpio al rincón contrario al arquero dentro de los palos (sin patear a lo loco a los jugadores!)
+              const goalMidY = (GAME_CONFIG.GOAL_TOP + GAME_CONFIG.GOAL_BOTTOM) / 2;
+              const cornerDir = oppKeeper && oppKeeper.y > goalMidY ? -0.35 : 0.35;
+              this.shootBall(p, attackDir, cornerDir, false, false);
             } else {
               const mates = this.players.filter(
                 (m) =>
