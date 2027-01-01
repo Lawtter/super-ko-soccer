@@ -428,15 +428,15 @@ export function drawChibiSprite(ctx: CanvasRenderingContext2D, p: RenderablePlay
     : null;
   if (!mainSheet) return false;
 
-  // Aura dorada VIP para Skin Legendario
-  if (p.cosmetics.skinStyle === 'hd_legend' && p.state !== 'ko') {
-    const grad = ctx.createRadialGradient(0, -16, 3, 0, -16, 20);
-    grad.addColorStop(0, 'rgba(250, 204, 21, 0.45)');
-    grad.addColorStop(1, 'rgba(250, 204, 21, 0)');
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.arc(0, -16, 20, 0, Math.PI * 2);
-    ctx.fill();
+  // ¡KI ELÉCTRICO ESTILO DRAGON BALL Z (Majin Vegeta SSJ2) detrás del jugador en Skin Épico (hd) y Legendario (hd_legend)!
+  const showDbzKi =
+    p.isCaptain &&
+    p.state !== 'ko' &&
+    p.state !== 'thrown' &&
+    (p.cosmetics.skinStyle === 'hd' || p.cosmetics.skinStyle === 'hd_legend');
+  const isLegendKi = p.cosmetics.skinStyle === 'hd_legend';
+  if (showDbzKi) {
+    drawDbzKiBack(ctx, isLegendKi);
   }
 
   let activeSheet = femaleSheet ?? mainSheet;
@@ -659,7 +659,113 @@ export function drawChibiSprite(ctx: CanvasRenderingContext2D, p: RenderablePlay
   drawSpriteHeadCosmetics(ctx, p);
 
   ctx.restore();
+
+  // ¡RAYOS ELÉCTRICOS ESTILO MAJIN VEGETA SSJ2 crepitando por delante del cuerpo!
+  if (showDbzKi) {
+    drawDbzKiLightningFront(ctx, isLegendKi);
+  }
+
   return true;
+}
+
+/** Llama de Ki puntiaguda estilo Dragon Ball Z (Majin Vegeta SSJ2) flameando detrás del personaje */
+function drawDbzKiBack(ctx: CanvasRenderingContext2D, isLegend: boolean): void {
+  const now = performance.now() / 1000;
+  const f1 = Math.sin(now * 28) * 2.2;
+  const f2 = Math.cos(now * 23) * 2.0;
+
+  ctx.save();
+
+  // Halo energético base
+  const glow = ctx.createRadialGradient(0, -16, 3, 0, -17, isLegend ? 26 : 22);
+  if (isLegend) {
+    glow.addColorStop(0, 'rgba(254, 240, 138, 0.72)');
+    glow.addColorStop(0.5, 'rgba(192, 132, 252, 0.36)');
+    glow.addColorStop(1, 'rgba(168, 85, 247, 0)');
+  } else {
+    glow.addColorStop(0, 'rgba(254, 240, 138, 0.65)');
+    glow.addColorStop(0.5, 'rgba(250, 204, 21, 0.3)');
+    glow.addColorStop(1, 'rgba(56, 189, 248, 0)');
+  }
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.ellipse(0, -16, isLegend ? 22 : 19, isLegend ? 26 : 23, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Llama exterior puntiaguda DBZ (5 lenguas de fuego/ki subiendo rápido)
+  const drawFlame = (w: number, h: number, fill: string, stroke: string) => {
+    ctx.fillStyle = fill;
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(-w, 0);
+    ctx.lineTo(-w * 1.18, -h * 0.42 + f1 * 0.5);
+    ctx.lineTo(-w * 0.72, -h * 0.56);
+    ctx.lineTo(-w * 0.82, -h * 0.86 + f2);
+    ctx.lineTo(-w * 0.3, -h * 0.78);
+    ctx.lineTo(0, -h - f1);
+    ctx.lineTo(w * 0.3, -h * 0.78);
+    ctx.lineTo(w * 0.82, -h * 0.86 - f2);
+    ctx.lineTo(w * 0.72, -h * 0.56);
+    ctx.lineTo(w * 1.18, -h * 0.42 - f1 * 0.5);
+    ctx.lineTo(w, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  };
+
+  if (isLegend) {
+    drawFlame(15.5, 42, 'rgba(192, 132, 252, 0.36)', 'rgba(244, 114, 182, 0.75)');
+    drawFlame(11.5, 36, 'rgba(253, 224, 71, 0.42)', 'rgba(254, 249, 195, 0.85)');
+  } else {
+    drawFlame(14.5, 39, 'rgba(250, 204, 21, 0.34)', 'rgba(253, 224, 71, 0.82)');
+    drawFlame(10.5, 33, 'rgba(254, 249, 195, 0.4)', 'rgba(125, 211, 252, 0.72)');
+  }
+
+  ctx.restore();
+}
+
+/** Rayos bio-eléctricos cian-blancos estilo Majin Vegeta SSJ2 saltando en zigzag alrededor del cuerpo! */
+function drawDbzKiLightningFront(ctx: CanvasRenderingContext2D, isLegend: boolean): void {
+  const now = performance.now() / 1000;
+  const tick = Math.floor(now * 18); // parpadeo eléctrico rápido de anime!
+  ctx.save();
+
+  const boltCount = isLegend ? 3 : 2;
+  for (let b = 0; b < boltCount; b++) {
+    // Cada rayo aparece y cambia de posición bruscamente como electricidad real de DBZ
+    const phase = (tick + b * 5) % 4;
+    if (phase === 3) continue; // breve pausa de 1 tick para efecto chispa orgánica
+
+    const side = b === 0 ? -1 : b === 1 ? 1 : (tick % 2 === 0 ? -1 : 1);
+    const seed = tick * 13.7 + b * 7.3;
+    const x0 = side * (9 + (Math.sin(seed) * 3));
+    const y0 = -32 + Math.cos(seed * 1.3) * 4;
+    const x1 = side * (5 + Math.cos(seed * 1.9) * 4);
+    const y1 = -22 + Math.sin(seed * 2.1) * 3;
+    const x2 = side * (12 + Math.sin(seed * 2.7) * 3);
+    const y2 = -13 + Math.cos(seed * 1.5) * 3;
+    const x3 = side * (6 + Math.cos(seed * 3.1) * 4);
+    const y3 = -3;
+
+    // Resplandor cian/eléctrico exterior del rayo
+    ctx.strokeStyle = isLegend && b === 2 ? 'rgba(244, 114, 182, 0.85)' : 'rgba(56, 189, 248, 0.88)';
+    ctx.lineWidth = 2.4;
+    ctx.lineJoin = 'miter';
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.lineTo(x3, y3);
+    ctx.stroke();
+
+    // Núcleo blanco-dorado ultra brillante del rayo
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.05;
+    ctx.stroke();
+  }
+
+  ctx.restore();
 }
 
 /** Dibuja accesorios (corona, gorra, gafas, banda, moño) y barbas cel-shaded calibrados al píxel sobre el sprite 2D HD / Pixel-Art */
