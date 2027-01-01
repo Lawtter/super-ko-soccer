@@ -257,71 +257,354 @@ class RetroAudio {
     }
   }
 
-  /** Sonido cinematográfico de Súper Tiro: golpe de impacto + paso supersónico tipo avión (sin cornetica!) */
-  public playSuperShotMusic(_superType?: string): void {
+  /** Sonido temático de cada Súper Tiro (golpe de poder + sonido característico de cada tiro!) */
+  public playSuperShotMusic(superType?: string): void {
     const ctx = this.ensure();
     if (!ctx) return;
     const now = ctx.currentTime;
     this.bgmDuckUntil = now + 1.45;
 
-    // 1) GOLPE DE IMPACTO PROFUNDO (boom cinético al patear)
+    // Helper: crea ruido blanco de duración arbitraria
+    const makeNoise = (dur: number): AudioBufferSourceNode => {
+      const len = Math.max(1, Math.floor(ctx.sampleRate * dur));
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const ch = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      return src;
+    };
+
+    // 0) GOLPE DE IMPACTO CINÉTICO BASE (presente en todo Súper Tiro!)
     const punch = ctx.createOscillator();
     const punchGain = ctx.createGain();
     punch.type = 'sine';
-    punch.frequency.setValueAtTime(165, now);
-    punch.frequency.exponentialRampToValueAtTime(34, now + 0.24);
-    punchGain.gain.setValueAtTime(0.46, now);
-    punchGain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+    punch.frequency.setValueAtTime(160, now);
+    punch.frequency.exponentialRampToValueAtTime(36, now + 0.22);
+    punchGain.gain.setValueAtTime(0.42, now);
+    punchGain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
     punch.connect(punchGain);
     punchGain.connect(ctx.destination);
     punch.start(now);
-    punch.stop(now + 0.3);
+    punch.stop(now + 0.28);
 
-    // 2) RUGIDO / PASO DE AVIÓN SUPERSÓNICO (efecto Doppler con ruido filtrado barriendo de agudo a grave!)
-    const dur = 1.25;
-    const len = Math.floor(ctx.sampleRate * dur);
-    const jetBuf = ctx.createBuffer(1, len, ctx.sampleRate);
-    const ch = jetBuf.getChannelData(0);
-    for (let i = 0; i < len; i++) {
-      ch[i] = Math.random() * 2 - 1;
+    // 1) TIBURÓN / PULPO -> Olas del mar rompiendo fuerte contra las rocas + burbujas marinas!
+    if (superType === 'shark' || superType === 'octopus') {
+      const wave = makeNoise(1.35);
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'bandpass';
+      lp.Q.value = 1.1;
+      lp.frequency.setValueAtTime(220, now);
+      lp.frequency.exponentialRampToValueAtTime(1150, now + 0.32); // ola sube y rompe contra la roca!
+      lp.frequency.exponentialRampToValueAtTime(180, now + 1.3);   // espuma se retira
+      const wg = ctx.createGain();
+      wg.gain.setValueAtTime(0.04, now);
+      wg.gain.linearRampToValueAtTime(0.42, now + 0.28);
+      wg.gain.exponentialRampToValueAtTime(0.001, now + 1.34);
+      wave.connect(lp);
+      lp.connect(wg);
+      wg.connect(ctx.destination);
+      wave.start(now);
+      wave.stop(now + 1.36);
+
+      // Burbujas / salpicadura marina
+      [0.12, 0.24, 0.38, 0.54, 0.7].forEach((d, idx) => {
+        const f = 380 + idx * 120;
+        this.tone(f, f * 1.65, 0.08, 'sine', 0.1, d);
+      });
+      return;
     }
 
-    const noise = ctx.createBufferSource();
-    noise.buffer = jetBuf;
+    // 2) AVE FÉNIX -> Grito majestuoso de ave/águila + ráfaga de fuego!
+    if (superType === 'phoenix') {
+      const bird = ctx.createOscillator();
+      const vib = ctx.createOscillator();
+      const vibGain = ctx.createGain();
+      const bg = ctx.createGain();
+      bird.type = 'sawtooth';
+      bird.frequency.setValueAtTime(2650, now + 0.05);
+      bird.frequency.exponentialRampToValueAtTime(1950, now + 0.32);
+      bird.frequency.exponentialRampToValueAtTime(1150, now + 0.92);
+      vib.frequency.setValueAtTime(34, now);
+      vibGain.gain.setValueAtTime(140, now);
+      vib.connect(vibGain);
+      vibGain.connect(bird.frequency);
 
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(1900, now);
+      bp.Q.value = 3.2;
+      bg.gain.setValueAtTime(0.01, now + 0.05);
+      bg.gain.linearRampToValueAtTime(0.26, now + 0.14);
+      bg.gain.exponentialRampToValueAtTime(0.001, now + 0.98);
+
+      bird.connect(bp);
+      bp.connect(bg);
+      bg.connect(ctx.destination);
+      bird.start(now + 0.05);
+      vib.start(now + 0.05);
+      bird.stop(now + 1.0);
+      vib.stop(now + 1.0);
+
+      // Ráfaga de alas de fuego
+      const fire = makeNoise(1.0);
+      const flp = ctx.createBiquadFilter();
+      flp.type = 'lowpass';
+      flp.frequency.setValueAtTime(900, now);
+      flp.frequency.exponentialRampToValueAtTime(260, now + 0.95);
+      const fg = ctx.createGain();
+      fg.gain.setValueAtTime(0.22, now);
+      fg.gain.exponentialRampToValueAtTime(0.001, now + 0.98);
+      fire.connect(flp);
+      flp.connect(fg);
+      fg.connect(ctx.destination);
+      fire.start(now);
+      fire.stop(now + 1.0);
+      return;
+    }
+
+    // 3) DRAGÓN / T-REX / RINOCERONTE -> Rugido grave bestial + pisada pesada!
+    if (superType === 'dragon' || superType === 'trex' || superType === 'rhino') {
+      const roar = ctx.createOscillator();
+      const lfo = ctx.createOscillator();
+      const lfoG = ctx.createGain();
+      const rg = ctx.createGain();
+      roar.type = 'sawtooth';
+      const startF = superType === 'dragon' ? 155 : 120;
+      roar.frequency.setValueAtTime(startF, now + 0.04);
+      roar.frequency.exponentialRampToValueAtTime(52, now + 1.05);
+      lfo.frequency.setValueAtTime(26, now);
+      lfoG.gain.setValueAtTime(28, now);
+      lfo.connect(lfoG);
+      lfoG.connect(roar.frequency);
+
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(480, now);
+      bp.Q.value = 2.0;
+      rg.gain.setValueAtTime(0.32, now + 0.04);
+      rg.gain.exponentialRampToValueAtTime(0.001, now + 1.1);
+      roar.connect(bp);
+      bp.connect(rg);
+      rg.connect(ctx.destination);
+      roar.start(now + 0.04);
+      lfo.start(now + 0.04);
+      roar.stop(now + 1.12);
+      lfo.stop(now + 1.12);
+
+      // Aliento de fuego o tierra temblando
+      const breath = makeNoise(0.9);
+      const blp = ctx.createBiquadFilter();
+      blp.type = 'lowpass';
+      blp.frequency.setValueAtTime(superType === 'dragon' ? 1400 : 520, now);
+      const bg2 = ctx.createGain();
+      bg2.gain.setValueAtTime(0.24, now);
+      bg2.gain.exponentialRampToValueAtTime(0.001, now + 0.88);
+      breath.connect(blp);
+      blp.connect(bg2);
+      bg2.connect(ctx.destination);
+      breath.start(now);
+      breath.stop(now + 0.9);
+      return;
+    }
+
+    // 4) ENJAMBRE DE ABEJAS -> Zumbido rápido de abejas volando!
+    if (superType === 'bees') {
+      [182, 196, 212].forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const mod = ctx.createOscillator();
+        const modG = ctx.createGain();
+        const g = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(freq, now);
+        osc.frequency.linearRampToValueAtTime(freq + 35, now + 0.55);
+        osc.frequency.linearRampToValueAtTime(freq - 20, now + 1.15);
+        mod.frequency.setValueAtTime(14 + i * 5, now);
+        modG.gain.setValueAtTime(16, now);
+        mod.connect(modG);
+        modG.connect(osc.frequency);
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.value = 950;
+        bp.Q.value = 2.5;
+        g.gain.setValueAtTime(0.02, now);
+        g.gain.linearRampToValueAtTime(0.13, now + 0.15);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 1.18);
+        osc.connect(bp);
+        bp.connect(g);
+        g.connect(ctx.destination);
+        osc.start(now);
+        mod.start(now);
+        osc.stop(now + 1.2);
+        mod.stop(now + 1.2);
+      });
+      return;
+    }
+
+    // 5) CONGELADOR -> Cristales de hielo rompiéndose + viento ártico!
+    if (superType === 'freeze') {
+      [1480, 1975, 2349, 2793, 3135].forEach((f, idx) => {
+        this.tone(f, f * 1.04, 0.18, 'sine', 0.1, idx * 0.06);
+      });
+      const wind = makeNoise(1.0);
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.setValueAtTime(2800, now);
+      const wg = ctx.createGain();
+      wg.gain.setValueAtTime(0.18, now);
+      wg.gain.exponentialRampToValueAtTime(0.001, now + 0.98);
+      wind.connect(hp);
+      hp.connect(wg);
+      wg.connect(ctx.destination);
+      wind.start(now);
+      wind.stop(now + 1.0);
+      return;
+    }
+
+    // 6) TORNADO -> Remolino de viento aullando!
+    if (superType === 'tornado') {
+      const wind = makeNoise(1.3);
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.Q.value = 4.2;
+      bp.frequency.setValueAtTime(320, now);
+      bp.frequency.exponentialRampToValueAtTime(1400, now + 0.45);
+      bp.frequency.exponentialRampToValueAtTime(420, now + 0.85);
+      bp.frequency.exponentialRampToValueAtTime(1200, now + 1.25);
+      const wg = ctx.createGain();
+      wg.gain.setValueAtTime(0.04, now);
+      wg.gain.linearRampToValueAtTime(0.36, now + 0.25);
+      wg.gain.exponentialRampToValueAtTime(0.001, now + 1.28);
+      wind.connect(bp);
+      bp.connect(wg);
+      wg.connect(ctx.destination);
+      wind.start(now);
+      wind.stop(now + 1.3);
+      return;
+    }
+
+    // 7) OVNI / PORTAL -> Platillo volador / teletransporte espacial!
+    if (superType === 'ufo' || superType === 'portal') {
+      const osc = ctx.createOscillator();
+      const lfo = ctx.createOscillator();
+      const lfoG = ctx.createGain();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(superType === 'portal' ? 320 : 680, now);
+      osc.frequency.exponentialRampToValueAtTime(superType === 'portal' ? 1450 : 420, now + 1.1);
+      lfo.frequency.setValueAtTime(superType === 'portal' ? 18 : 9.5, now);
+      lfoG.gain.setValueAtTime(145, now);
+      lfo.connect(lfoG);
+      lfoG.connect(osc.frequency);
+      g.gain.setValueAtTime(0.24, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 1.15);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(now);
+      lfo.start(now);
+      osc.stop(now + 1.18);
+      lfo.stop(now + 1.18);
+      return;
+    }
+
+    // 8) CUBO DE RUBIK -> Clics mecánicos rápidos de cubo girando!
+    if (superType === 'rubik') {
+      [0.04, 0.11, 0.18, 0.26, 0.34, 0.43, 0.52, 0.62].forEach((d, i) => {
+        this.tone(900 + (i % 3) * 260, 420, 0.04, 'square', 0.12, d);
+      });
+      return;
+    }
+
+    // 9) CERVEZA -> Destape de botella "POP!" + espuma efervescente!
+    if (superType === 'beer') {
+      this.tone(260, 880, 0.07, 'sine', 0.32, 0.05); // ¡POP!
+      const fizz = makeNoise(1.0);
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.setValueAtTime(4200, now + 0.08);
+      const fg = ctx.createGain();
+      fg.gain.setValueAtTime(0.26, now + 0.08);
+      fg.gain.exponentialRampToValueAtTime(0.001, now + 1.05);
+      fizz.connect(hp);
+      hp.connect(fg);
+      fg.connect(ctx.destination);
+      fizz.start(now + 0.08);
+      fizz.stop(now + 1.08);
+      return;
+    }
+
+    // 10) CORAZÓN / UNICORNIO / DISCO -> Destellos cristalinos y brillos!
+    if (superType === 'heart' || superType === 'unicorn' || superType === 'disco') {
+      const notes =
+        superType === 'disco'
+          ? [330, 440, 554, 659, 880]
+          : [587, 740, 880, 1174, 1480, 1760];
+      notes.forEach((f, idx) => {
+        this.tone(f, f * 1.02, 0.16, 'sine', 0.11, idx * 0.07);
+      });
+      return;
+    }
+
+    // 11) BOMBA / APLANADORA -> Explosión pesada / choque metálico!
+    if (superType === 'bomb' || superType === 'bowling') {
+      const boom = makeNoise(1.1);
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(680, now);
+      lp.frequency.exponentialRampToValueAtTime(90, now + 1.0);
+      const bg = ctx.createGain();
+      bg.gain.setValueAtTime(0.45, now);
+      bg.gain.exponentialRampToValueAtTime(0.001, now + 1.08);
+      boom.connect(lp);
+      lp.connect(bg);
+      bg.connect(ctx.destination);
+      boom.start(now);
+      boom.stop(now + 1.1);
+      return;
+    }
+
+    // 12) CACTUS -> Latigazo y espinas silbando!
+    if (superType === 'cactus') {
+      [0.04, 0.14, 0.24, 0.36].forEach((d) => {
+        this.tone(1850, 420, 0.09, 'triangle', 0.14, d);
+      });
+      return;
+    }
+
+    // 13) FUEGO / METEORITO / COHETE / CLÁSICO / RELÁMPAGO -> Paso supersónico de avión / cometa de fuego!
+    const dur = 1.2;
+    const jet = makeNoise(dur);
     const bp = ctx.createBiquadFilter();
     bp.type = 'bandpass';
-    bp.Q.setValueAtTime(2.6, now);
-    // Barrido Doppler: sube rápido al acercarse y cae grave al pasar el avión!
-    bp.frequency.setValueAtTime(420, now);
-    bp.frequency.exponentialRampToValueAtTime(2400, now + 0.26);
-    bp.frequency.exponentialRampToValueAtTime(190, now + dur);
+    bp.Q.setValueAtTime(2.5, now);
+    bp.frequency.setValueAtTime(superType === 'fire' ? 320 : 420, now);
+    bp.frequency.exponentialRampToValueAtTime(superType === 'fire' ? 1900 : 2400, now + 0.26);
+    bp.frequency.exponentialRampToValueAtTime(175, now + dur);
 
     const jetGain = ctx.createGain();
     jetGain.gain.setValueAtTime(0.02, now);
     jetGain.gain.linearRampToValueAtTime(0.36, now + 0.24);
     jetGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
 
-    noise.connect(bp);
+    jet.connect(bp);
     bp.connect(jetGain);
     jetGain.connect(ctx.destination);
-    noise.start(now);
-    noise.stop(now + dur + 0.02);
+    jet.start(now);
+    jet.stop(now + dur + 0.02);
 
-    // 3) Turbina grave acompañando el paso del viento
     const turbine = ctx.createOscillator();
     const tGain = ctx.createGain();
     turbine.type = 'triangle';
     turbine.frequency.setValueAtTime(140, now + 0.04);
-    turbine.frequency.exponentialRampToValueAtTime(220, now + 0.28);
-    turbine.frequency.exponentialRampToValueAtTime(62, now + 1.05);
+    turbine.frequency.exponentialRampToValueAtTime(215, now + 0.28);
+    turbine.frequency.exponentialRampToValueAtTime(60, now + 1.0);
     tGain.gain.setValueAtTime(0.01, now + 0.04);
-    tGain.gain.linearRampToValueAtTime(0.16, now + 0.26);
-    tGain.gain.exponentialRampToValueAtTime(0.001, now + 1.1);
+    tGain.gain.linearRampToValueAtTime(0.15, now + 0.25);
+    tGain.gain.exponentialRampToValueAtTime(0.001, now + 1.05);
     turbine.connect(tGain);
     tGain.connect(ctx.destination);
     turbine.start(now + 0.04);
-    turbine.stop(now + 1.12);
+    turbine.stop(now + 1.08);
   }
 
   private tone(
