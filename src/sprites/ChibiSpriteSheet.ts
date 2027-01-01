@@ -900,8 +900,9 @@ function renderPlayerSpriteInternal(
   }
 
   // ¡Capa TRASERA del peinado (pelo largo, rastas, mullet) DETRÁS de la cara y hombros para que nunca tape el rostro!
+  const usingBaldRun8 = Boolean(baldSheet && run8Sheet && activeSheet === run8Sheet);
   if (baldSheet && p.cosmetics.hairStyle !== 'bald') {
-    drawIllustratedHairOverlay(ctx, p, isPixelMode, hairHex, 'back');
+    drawIllustratedHairOverlay(ctx, p, isPixelMode, hairHex, 'back', usingBaldRun8);
   }
 
   ctx.drawImage(
@@ -941,7 +942,7 @@ function renderPlayerSpriteInternal(
 
   // ¡PEINADO ILUSTRADO 2D HD / PIXEL-ART (capa frontal / flequillo) sobre la base calva!
   if (baldSheet && p.cosmetics.hairStyle !== 'bald') {
-    drawIllustratedHairOverlay(ctx, p, isPixelMode, hairHex, 'front');
+    drawIllustratedHairOverlay(ctx, p, isPixelMode, hairHex, 'front', usingBaldRun8);
   }
 
   // Accesorios (corona, gorra, gafas, banda, moño) y barbas 2D HD sobre la cabeza!
@@ -1455,7 +1456,8 @@ function drawIllustratedHairOverlay(
   p: RenderablePlayer,
   isPixelMode: boolean,
   hairHex: string,
-  layer: 'back' | 'front'
+  layer: 'back' | 'front',
+  usingBaldRun8 = false
 ): void {
   const isFemale = p.cosmetics.gender === 'female';
   const hairSheet = getHairOverlaySheet(isFemale, isPixelMode, hairHex);
@@ -1473,20 +1475,20 @@ function drawIllustratedHairOverlay(
     topClipRatio?: number;
   };
   const maleMap: Record<string, HairCell> = {
-    receding: { col: 0, row: 0, w: 18.8, h: 13.2, ox: 0.2, oy: -2.0 },
-    afro: { col: 1, row: 0, w: 20.8, h: 15.0, ox: 0.2, oy: -2.5 },
-    mohawk: { col: 2, row: 0, w: 19.0, h: 15.2, ox: 0.3, oy: -2.5 },
-    dreads: { col: 0, row: 1, w: 19.8, h: 16.2, ox: -0.5, oy: -0.3, splitBack: true, topClipRatio: 0.48 },
-    quiff: { col: 1, row: 1, w: 19.0, h: 13.5, ox: 0.7, oy: -2.2 },
-    mullet: { col: 2, row: 1, w: 20.4, h: 15.8, ox: -0.2, oy: -0.6, splitBack: true, topClipRatio: 0.52 },
+    receding: { col: 0, row: 0, w: 19.4, h: 13.8, ox: 0.4, oy: -2.4 },
+    afro: { col: 1, row: 0, w: 21.4, h: 15.6, ox: 0.3, oy: -2.8 },
+    mohawk: { col: 2, row: 0, w: 19.5, h: 15.8, ox: 0.4, oy: -2.8 },
+    dreads: { col: 0, row: 1, w: 20.4, h: 16.8, ox: -0.4, oy: -0.6, splitBack: true, topClipRatio: 0.48 },
+    quiff: { col: 1, row: 1, w: 19.4, h: 13.8, ox: 0.8, oy: -2.5 },
+    mullet: { col: 2, row: 1, w: 20.8, h: 16.2, ox: -0.1, oy: -0.8, splitBack: true, topClipRatio: 0.52 },
   };
   const femaleMap: Record<string, HairCell> = {
-    ponytail: { col: 0, row: 0, w: 25.0, h: 18.0, ox: -1.4, oy: -1.0 },
-    long: { col: 1, row: 0, w: 23.2, h: 18.8, ox: -0.4, oy: 0.6, splitBack: true, topClipRatio: 0.50 },
-    pigtails: { col: 2, row: 0, w: 23.8, h: 17.8, ox: -0.3, oy: 0.0, splitBack: true, topClipRatio: 0.50 },
-    bun: { col: 0, row: 1, w: 24.0, h: 18.2, ox: -0.8, oy: -0.6 },
-    braids: { col: 1, row: 1, w: 23.0, h: 19.2, ox: -0.2, oy: 0.8, splitBack: true, topClipRatio: 0.50 },
-    afro: { col: 2, row: 1, w: 22.8, h: 16.8, ox: 0.6, oy: -1.2 },
+    ponytail: { col: 0, row: 0, w: 25.4, h: 18.4, ox: -1.4, oy: -1.4 },
+    long: { col: 1, row: 0, w: 23.8, h: 19.4, ox: -0.3, oy: 0.2, splitBack: true, topClipRatio: 0.50 },
+    pigtails: { col: 2, row: 0, w: 24.4, h: 18.4, ox: -0.2, oy: -0.4, splitBack: true, topClipRatio: 0.50 },
+    bun: { col: 0, row: 1, w: 24.6, h: 18.8, ox: -0.8, oy: -1.0 },
+    braids: { col: 1, row: 1, w: 23.6, h: 19.8, ox: -0.1, oy: 0.4, splitBack: true, topClipRatio: 0.50 },
+    afro: { col: 2, row: 1, w: 23.2, h: 17.2, ox: 0.6, oy: -1.6 },
   };
 
   const cfg = isFemale ? femaleMap[p.cosmetics.hairStyle] : maleMap[p.cosmetics.hairStyle];
@@ -1495,11 +1497,15 @@ function drawIllustratedHairOverlay(
   // Si el peinado no usa capa trasera, saltamos el pase 'back'
   if (layer === 'back' && !cfg.splitBack) return;
 
-  // Posición exacta de la cabeza según pose en las hojas calvas 3x2 (100% pegado al cráneo sin flotar al saltar/bajar!)
+  // Posición exacta de la cabeza según pose (calibrado también para las tiras fluidas de 8 cuadros calvas de Google Flow!)
   let hx = 0.6;
   let hy = -23.4;
   let extraRot = 0;
-  if (p.state === 'run' || p.state === 'jump') {
+  if (usingBaldRun8) {
+    // En player_chibi_male_bald_run8.png y player_chibi_female_bald_run8.png (drawH = 38.2), calibrado al píxel sobre frente y coronilla!
+    hx = isFemale ? 1.7 : 2.0;
+    hy = isFemale ? -24.7 : -24.5;
+  } else if (p.state === 'run' || p.state === 'jump') {
     hx = isFemale ? 1.8 : 1.6;
     hy = isFemale ? -22.4 : -22.6;
   } else if (p.state === 'kick' || p.state === 'volley') {
