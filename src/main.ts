@@ -225,6 +225,9 @@ const lanLobby = new LanLobbyModal(lanClient, {
     lastReward = null;
     fulltimeElapsed = 0;
     wifiPostMatchOpened = false;
+    // Al iniciar el siguiente partido en Wi-Fi, alternamos la localidad (0 -> 1 -> 0) para ventaja de uniforme!
+    const nextHomeSide: 0 | 1 =
+      (room.matchesPlayed ?? 0) > 0 ? ((room.homeSide ?? 0) === 0 ? 1 : 0) : (room.homeSide ?? 0);
     engine = new GameEngine(
       TEAMS[room.team0Index],
       TEAMS[room.team1Index],
@@ -232,7 +235,8 @@ const lanLobby = new LanLobbyModal(lanClient, {
       PITCHES[room.pitchIndex].id,
       'normal',
       room.team0Division,
-      room.team1Division
+      room.team1Division,
+      nextHomeSide
     );
     engine.p2Controlled = true;
     hostSnapCount = 0;
@@ -837,10 +841,12 @@ function update(dt: number): void {
         }
       }
 
-      // En Wi-Fi 1 vs 1: abrir automáticamente el menú sincronizado de Revancha / Cambiar Equipos!
+      // En Wi-Fi 1 vs 1: registrar el ganador en la serie y abrir el menú sincronizado de Revancha / Cambiar Equipos!
       if (engine.p2Controlled) {
         if (fulltimeElapsed >= 1.2 && !wifiPostMatchOpened) {
           wifiPostMatchOpened = true;
+          const winnerSide: 0 | 1 = engine.score[0] >= engine.score[1] ? 0 : 1;
+          lanClient.reportMatchResult(winnerSide);
           sendHostSnapshot(dt, true);
           lanLobby.openPostMatch(engine.score, engine.teams[0].name, engine.teams[1].name);
         }

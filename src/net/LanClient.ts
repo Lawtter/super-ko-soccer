@@ -20,6 +20,9 @@ export interface LanRoomState {
   team1Index: number;
   team1Division: GenderDivision;
   pitchIndex: number;
+  homeSide?: 0 | 1;
+  seriesWins?: [number, number];
+  matchesPlayed?: number;
 }
 
 export type OpenLanRoom = LanRoomState;
@@ -273,6 +276,12 @@ export class LanClient {
 
   public returnToLobby(): void {
     this.send({ type: 'return_to_lobby' });
+  }
+
+  public reportMatchResult(winner: 0 | 1): void {
+    if (this.role === 'host') {
+      this.send({ type: 'report_match_result', winner });
+    }
   }
 
   public requestGuestAction(action: 'rematch' | 'lobby'): void {

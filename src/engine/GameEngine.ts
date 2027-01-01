@@ -142,6 +142,8 @@ export class GameEngine {
   public difficulty: DifficultyDef;
   public division: GenderDivision;
   public teamDivisions: [GenderDivision, GenderDivision];
+  /** Equipo que juega de LOCAL (0 = J1, 1 = J2/CPU): tiene la ventaja del uniforme en caso de choque de colores! */
+  public homeTeamIndex: 0 | 1 = 0;
   public tacticId: TacticId = 'balanced';
   public players: PlayerEntity[] = [];
   public ball: BallEntity;
@@ -183,7 +185,8 @@ export class GameEngine {
     pitchId: PitchId = 'grass',
     difficultyId: DifficultyId = 'normal',
     division: GenderDivision = 'male',
-    team1Division?: GenderDivision
+    team1Division?: GenderDivision,
+    homeTeamIndex: 0 | 1 = 0
   ) {
     this.teams = [userTeam, cpuTeam];
     this.pitch = getPitchById(pitchId);
@@ -195,6 +198,7 @@ export class GameEngine {
     this.difficulty = getDifficultyById(difficultyId);
     this.division = division;
     this.teamDivisions = [division, team1Division ?? division];
+    this.homeTeamIndex = homeTeamIndex;
     this.tacticId = tactic;
     this.ball = this.createBall();
     this.spawnTeams();
@@ -421,6 +425,36 @@ export class GameEngine {
         this.players.push(p);
       });
     });
+
+    // --- ANTI-CHOQUE DE UNIFORMES CON VENTAJA DEL LOCAL ---
+    // Si el uniforme del visitante es parecido al del local, el visitante usa automáticamente un uniforme alterno TODO CLARO o TODO OSCURO!
+    const awayIdx: 0 | 1 = this.homeTeamIndex === 0 ? 1 : 0;
+    const homeField = this.players.find((pl) => pl.teamIndex === this.homeTeamIndex && !pl.isKeeper);
+    const awayField = this.players.find((pl) => pl.teamIndex === awayIdx && !pl.isKeeper);
+    if (homeField && awayField) {
+      const parseHex = (h: string) => {
+        const c = h.replace('#', '').padEnd(6, '0');
+        const n = parseInt(c, 16);
+        return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+      };
+      const hc = parseHex(homeField.cosmetics.jerseyPrimary);
+      const ac = parseHex(awayField.cosmetics.jerseyPrimary);
+      const dist = Math.hypot(hc.r - ac.r, hc.g - ac.g, hc.b - ac.b);
+      if (dist < 120) {
+        const homeLum = hc.r * 0.299 + hc.g * 0.587 + hc.b * 0.114;
+        const altJersey = homeLum > 140 ? '#111827' : '#f8fafc';
+        const altShorts = homeLum > 140 ? '#1f2937' : '#e2e8f0';
+        for (const pl of this.players) {
+          if (pl.teamIndex === awayIdx && !pl.isKeeper) {
+            pl.cosmetics = {
+              ...pl.cosmetics,
+              jerseyPrimary: altJersey,
+              shortsColor: altShorts,
+            };
+          }
+        }
+      }
+    }
   }
 
   public getUserCaptain(): PlayerEntity {

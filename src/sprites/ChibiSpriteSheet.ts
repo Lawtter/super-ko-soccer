@@ -82,12 +82,16 @@ function buildRecoloredCanvas(
   slot: RawSheetData,
   jerseyHex: string,
   shortsHex: string,
+  skinHex: string,
+  hairHex: string,
   isKeeper: boolean
 ): HTMLCanvasElement | null {
   if (!slot.loaded || !slot.pixels) return null;
 
   const jerseyRgb = hexToRgb(jerseyHex);
   const shortsRgb = hexToRgb(shortsHex);
+  const skinRgb = hexToRgb(skinHex);
+  const hairRgb = hexToRgb(hairHex);
 
   const canvas = document.createElement('canvas');
   canvas.width = slot.w;
@@ -145,6 +149,20 @@ function buildRecoloredCanvas(
       let ng = g;
       let nb = b;
 
+      const isSkin =
+        r > 158 && g > 100 && g < 232 && b > 68 && b < 196 && r - b > 24 && r > g;
+      const isBrownHair =
+        relY < 0.58 &&
+        r > 52 &&
+        r < 178 &&
+        g > 24 &&
+        g < 122 &&
+        b > 8 &&
+        b < 88 &&
+        r - g > 12 &&
+        r - b > 24 &&
+        g >= b;
+
       // 2) Recolorear camiseta roja preservando pliegues y sombreado anime original
       if (r > 135 && r - g > 54 && r - b > 54 && g < 126 && b < 116) {
         const lum = Math.min(1.18, Math.max(0.42, (r * 0.65 + g * 0.25 + b * 0.1) / 192));
@@ -160,9 +178,7 @@ function buildRecoloredCanvas(
         nb = Math.min(255, Math.round(shortsRgb.b * lum));
       }
       // 4) ARQUERO PRO: Camisa MANGA LARGA + GUANTES BLANCOS/CELESTES + LICRA LARGA OSCURA!
-      else if (isKeeper) {
-        const isSkin =
-          r > 152 && g > 96 && g < 228 && b > 66 && b < 192 && r - b > 26 && r > g;
+      else if (isKeeper && (isSkin || (r > 188 && g > 188 && b > 188 && Math.abs(r - b) < 25)) && relY >= 0.48) {
         const isWhiteSock = r > 188 && g > 188 && b > 188 && Math.abs(r - b) < 25;
         const relX = (px % cellW) / cellW;
 
@@ -187,7 +203,26 @@ function buildRecoloredCanvas(
             ng = Math.min(255, Math.round(jerseyRgb.g * lum));
             nb = Math.min(255, Math.round(jerseyRgb.b * lum));
           }
+        } else if (isSkin) {
+          const lum = Math.min(1.16, Math.max(0.62, (r * 0.5 + g * 0.35 + b * 0.15) / 212));
+          nr = Math.min(255, Math.round(skinRgb.r * lum));
+          ng = Math.min(255, Math.round(skinRgb.g * lum));
+          nb = Math.min(255, Math.round(skinRgb.b * lum));
         }
+      }
+      // 5) Recolorear tono de PIEL (6 tonos del Avatar Maker y selecciones!)
+      else if (isSkin) {
+        const lum = Math.min(1.16, Math.max(0.62, (r * 0.5 + g * 0.35 + b * 0.15) / 212));
+        nr = Math.min(255, Math.round(skinRgb.r * lum));
+        ng = Math.min(255, Math.round(skinRgb.g * lum));
+        nb = Math.min(255, Math.round(skinRgb.b * lum));
+      }
+      // 6) Recolorear color de CABELLO (naturales + fantasía de la Tienda!)
+      else if (isBrownHair) {
+        const lum = Math.min(1.32, Math.max(0.42, (r * 0.55 + g * 0.3 + b * 0.15) / 96));
+        nr = Math.min(255, Math.round(hairRgb.r * lum));
+        ng = Math.min(255, Math.round(hairRgb.g * lum));
+        nb = Math.min(255, Math.round(hairRgb.b * lum));
       }
 
       dst[i] = nr;
@@ -201,98 +236,72 @@ function buildRecoloredCanvas(
   return canvas;
 }
 
-function getMainSheet(jerseyHex: string, shortsHex: string, isKeeper: boolean): HTMLCanvasElement | null {
-  if (!ensureSheetLoaded(mainRaw, './assets/player_chibi_sheet.jpg', 720)) return null;
-  const key = `${jerseyHex.toLowerCase()}|${shortsHex.toLowerCase()}|${isKeeper ? 'gk' : 'fp'}`;
-  let cached = mainSheetCache.get(key);
+function getCachedRecolor(
+  slot: RawSheetData,
+  cache: Map<string, HTMLCanvasElement>,
+  url: string,
+  targetW: number,
+  jerseyHex: string,
+  shortsHex: string,
+  skinHex: string,
+  hairHex: string,
+  isKeeper: boolean
+): HTMLCanvasElement | null {
+  if (!ensureSheetLoaded(slot, url, targetW)) return null;
+  const key = `${jerseyHex.toLowerCase()}|${shortsHex.toLowerCase()}|${skinHex.toLowerCase()}|${hairHex.toLowerCase()}|${isKeeper ? 'gk' : 'fp'}`;
+  let cached = cache.get(key);
   if (!cached) {
-    const built = buildRecoloredCanvas(mainRaw, jerseyHex, shortsHex, isKeeper);
+    if (cache.size > 140) cache.clear();
+    const built = buildRecoloredCanvas(slot, jerseyHex, shortsHex, skinHex, hairHex, isKeeper);
     if (!built) return null;
-    mainSheetCache.set(key, built);
+    cache.set(key, built);
     cached = built;
   }
   return cached;
+}
+
+function getMainSheet(jerseyHex: string, shortsHex: string, skinHex: string, hairHex: string, isKeeper: boolean): HTMLCanvasElement | null {
+  return getCachedRecolor(mainRaw, mainSheetCache, './assets/player_chibi_sheet.jpg', 720, jerseyHex, shortsHex, skinHex, hairHex, isKeeper);
 }
 
 function getRun8Sheet(
   isFemale: boolean,
   jerseyHex: string,
   shortsHex: string,
+  skinHex: string,
+  hairHex: string,
   isKeeper: boolean
 ): HTMLCanvasElement | null {
   const raw = isFemale ? femaleRun8Raw : run8Raw;
   const cache = isFemale ? femaleRun8SheetCache : run8SheetCache;
   const url = isFemale ? './assets/player_chibi_female_run8.png' : './assets/player_chibi_run8.png';
-  if (!ensureSheetLoaded(raw, url, 1120)) return null;
-  const key = `${jerseyHex.toLowerCase()}|${shortsHex.toLowerCase()}|${isKeeper ? 'gk' : 'fp'}`;
-  let cached = cache.get(key);
-  if (!cached) {
-    const built = buildRecoloredCanvas(raw, jerseyHex, shortsHex, isKeeper);
-    if (!built) return null;
-    cache.set(key, built);
-    cached = built;
-  }
-  return cached;
+  return getCachedRecolor(raw, cache, url, 1120, jerseyHex, shortsHex, skinHex, hairHex, isKeeper);
 }
 
-function getActionsSheet(jerseyHex: string, shortsHex: string, isKeeper: boolean): HTMLCanvasElement | null {
-  if (!ensureSheetLoaded(actionsRaw, './assets/player_chibi_actions_sheet.jpg', 720)) return null;
-  const key = `${jerseyHex.toLowerCase()}|${shortsHex.toLowerCase()}|${isKeeper ? 'gk' : 'fp'}`;
-  let cached = actionsSheetCache.get(key);
-  if (!cached) {
-    const built = buildRecoloredCanvas(actionsRaw, jerseyHex, shortsHex, isKeeper);
-    if (!built) return null;
-    actionsSheetCache.set(key, built);
-    cached = built;
-  }
-  return cached;
+function getActionsSheet(jerseyHex: string, shortsHex: string, skinHex: string, hairHex: string, isKeeper: boolean): HTMLCanvasElement | null {
+  return getCachedRecolor(actionsRaw, actionsSheetCache, './assets/player_chibi_actions_sheet.jpg', 720, jerseyHex, shortsHex, skinHex, hairHex, isKeeper);
 }
 
-function getFemaleSheet(jerseyHex: string, shortsHex: string, isKeeper: boolean): HTMLCanvasElement | null {
-  if (!ensureSheetLoaded(femaleRaw, './assets/player_chibi_female_sheet.jpg', 720)) return null;
-  const key = `${jerseyHex.toLowerCase()}|${shortsHex.toLowerCase()}|${isKeeper ? 'gk' : 'fp'}`;
-  let cached = femaleSheetCache.get(key);
-  if (!cached) {
-    const built = buildRecoloredCanvas(femaleRaw, jerseyHex, shortsHex, isKeeper);
-    if (!built) return null;
-    femaleSheetCache.set(key, built);
-    cached = built;
-  }
-  return cached;
+function getFemaleSheet(jerseyHex: string, shortsHex: string, skinHex: string, hairHex: string, isKeeper: boolean): HTMLCanvasElement | null {
+  return getCachedRecolor(femaleRaw, femaleSheetCache, './assets/player_chibi_female_sheet.jpg', 720, jerseyHex, shortsHex, skinHex, hairHex, isKeeper);
 }
 
-function getFemaleActionsSheet(jerseyHex: string, shortsHex: string, isKeeper: boolean): HTMLCanvasElement | null {
-  if (!ensureSheetLoaded(femaleActionsRaw, './assets/player_chibi_female_actions_sheet.jpg', 720)) return null;
-  const key = `${jerseyHex.toLowerCase()}|${shortsHex.toLowerCase()}|${isKeeper ? 'gk' : 'fp'}`;
-  let cached = femaleActionsSheetCache.get(key);
-  if (!cached) {
-    const built = buildRecoloredCanvas(femaleActionsRaw, jerseyHex, shortsHex, isKeeper);
-    if (!built) return null;
-    femaleActionsSheetCache.set(key, built);
-    cached = built;
-  }
-  return cached;
+function getFemaleActionsSheet(jerseyHex: string, shortsHex: string, skinHex: string, hairHex: string, isKeeper: boolean): HTMLCanvasElement | null {
+  return getCachedRecolor(femaleActionsRaw, femaleActionsSheetCache, './assets/player_chibi_female_actions_sheet.jpg', 720, jerseyHex, shortsHex, skinHex, hairHex, isKeeper);
 }
 
 function getPixelSheet(
   isFemale: boolean,
   jerseyHex: string,
   shortsHex: string,
+  skinHex: string,
+  hairHex: string,
   isKeeper: boolean
 ): HTMLCanvasElement | null {
   const raw = isFemale ? pixelFemaleRaw : pixelMaleRaw;
   const cache = isFemale ? pixelFemaleSheetCache : pixelMaleSheetCache;
   const url = isFemale ? './assets/player_pixel_female_sheet.png' : './assets/player_pixel_male_sheet.jpg';
-  if (!ensureSheetLoaded(raw, url, 720)) return null;
-  const key = `${jerseyHex.toLowerCase()}|${shortsHex.toLowerCase()}|${isKeeper ? 'gk' : 'fp'}`;
-  let cached = cache.get(key);
-  if (!cached) {
-    const built = buildRecoloredCanvas(raw, jerseyHex, shortsHex, isKeeper);
-    if (!built) return null;
-    cache.set(key, built);
-    cached = built;
-  }
-  return cached;
+  return getCachedRecolor(raw, cache, url, 720, jerseyHex, shortsHex, skinHex, hairHex, isKeeper);
 }
 
 /**
@@ -301,7 +310,9 @@ function getPixelSheet(
  */
 export function drawPixelArtSprite(ctx: CanvasRenderingContext2D, p: RenderablePlayer): boolean {
   const isFemale = p.cosmetics.gender === 'female';
-  const sheet = getPixelSheet(isFemale, p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, p.isKeeper);
+  const skinHex = p.cosmetics.skin || '#f1c27d';
+  const hairHex = p.cosmetics.hairColor || '#451a03';
+  const sheet = getPixelSheet(isFemale, p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper);
   if (!sheet) return false;
 
   const cellW = sheet.width / 3;
@@ -382,6 +393,7 @@ export function drawPixelArtSprite(ctx: CanvasRenderingContext2D, p: RenderableP
     drawW,
     drawH
   );
+  drawSpriteHeadCosmetics(ctx, p);
   ctx.restore();
   return true;
 }
@@ -395,13 +407,15 @@ export function drawPixelArtSprite(ctx: CanvasRenderingContext2D, p: RenderableP
  */
 export function drawChibiSprite(ctx: CanvasRenderingContext2D, p: RenderablePlayer): boolean {
   const isFemale = p.cosmetics.gender === 'female';
-  const mainSheet = getMainSheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, p.isKeeper);
-  const run8Sheet = getRun8Sheet(isFemale, p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, p.isKeeper);
+  const skinHex = p.cosmetics.skin || '#f1c27d';
+  const hairHex = p.cosmetics.hairColor || '#451a03';
+  const mainSheet = getMainSheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper);
+  const run8Sheet = getRun8Sheet(isFemale, p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper);
   const actionsSheet = isFemale
-    ? getFemaleActionsSheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, p.isKeeper)
-    : getActionsSheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, p.isKeeper);
+    ? getFemaleActionsSheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
+    : getActionsSheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper);
   const femaleSheet = isFemale
-    ? getFemaleSheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, p.isKeeper)
+    ? getFemaleSheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
     : null;
   if (!mainSheet) return false;
 
@@ -622,27 +636,90 @@ export function drawChibiSprite(ctx: CanvasRenderingContext2D, p: RenderablePlay
     ctx.stroke();
   }
 
-  // Banda roja ondeando para el Capitán masculino
-  if (
-    p.cosmetics.gender !== 'female' &&
-    p.cosmetics.accessory === 'headband' &&
-    p.state !== 'ko' &&
-    p.state !== 'thrown'
-  ) {
-    const wave = Math.sin(p.animTime * 12) * 1.4;
-    const bx = p.state === 'slide' ? -5.5 : -5.0;
-    const by = p.state === 'slide' ? -19.5 : -25.0;
-    ctx.strokeStyle = '#090d16';
-    ctx.lineWidth = 2.6;
-    ctx.beginPath();
-    ctx.moveTo(bx, by);
-    ctx.quadraticCurveTo(bx - 4, by - 1 + wave, bx - 7.5, by + 1.5 + wave);
-    ctx.stroke();
-    ctx.strokeStyle = p.cosmetics.accessoryColor || '#ef4444';
-    ctx.lineWidth = 1.4;
-    ctx.stroke();
-  }
+  // Accesorios (corona, gorra, gafas, banda, moño) y barbas 2D HD sobre la cabeza!
+  drawSpriteHeadCosmetics(ctx, p);
 
   ctx.restore();
   return true;
+}
+
+/** Dibuja accesorios (corona, gorra, gafas, banda, moño) y barbas cel-shaded sobre el sprite 2D HD / Pixel-Art */
+function drawSpriteHeadCosmetics(ctx: CanvasRenderingContext2D, p: RenderablePlayer): void {
+  if (p.state === 'ko' || p.state === 'thrown' || p.state === 'bicycle') return;
+  const hx = p.state === 'slide' ? -1.5 : p.state === 'header' ? 3 : 0.5;
+  const hy = p.state === 'slide' ? -20 : p.state === 'hurt' || p.state === 'recover' ? -19 : -25;
+  const wave = Math.sin(p.animTime * 12) * 1.4;
+  const accColor = p.cosmetics.accessoryColor || '#facc15';
+
+  // Barba (solo masculino)
+  if (p.cosmetics.gender !== 'female' && p.cosmetics.beard && p.cosmetics.beard !== 'none') {
+    ctx.fillStyle = p.cosmetics.hairColor || '#1e1b18';
+    if (p.cosmetics.beard === 'full') {
+      ctx.beginPath();
+      ctx.arc(hx + 2.2, hy + 6.8, 3.2, 0.1, Math.PI - 0.1);
+      ctx.fill();
+    } else if (p.cosmetics.beard === 'goatee') {
+      ctx.fillRect(hx + 1.5, hy + 7.2, 2.4, 2.2);
+    } else if (p.cosmetics.beard === 'stubble') {
+      ctx.globalAlpha = 0.55;
+      ctx.fillRect(hx + 0.8, hy + 7.4, 3.4, 1.3);
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  // Accesorios de cabeza
+  const acc = p.cosmetics.accessory;
+  if (acc === 'crown') {
+    ctx.fillStyle = '#facc15';
+    ctx.strokeStyle = '#78350f';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(hx - 4.5, hy - 3.5);
+    ctx.lineTo(hx - 5.2, hy - 8.2);
+    ctx.lineTo(hx - 2, hy - 5.6);
+    ctx.lineTo(hx, hy - 9.2);
+    ctx.lineTo(hx + 2.2, hy - 5.6);
+    ctx.lineTo(hx + 5.2, hy - 8.2);
+    ctx.lineTo(hx + 4.5, hy - 3.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  } else if (acc === 'cap') {
+    ctx.fillStyle = accColor;
+    ctx.strokeStyle = '#090d16';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.arc(hx, hy - 3.5, 5.8, Math.PI, 0);
+    ctx.lineTo(hx + 8.5, hy - 3.2);
+    ctx.lineTo(hx + 8.2, hy - 1.8);
+    ctx.lineTo(hx - 5.8, hy - 2.4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  } else if (acc === 'shades') {
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(hx - 0.5, hy + 1.2, 6.2, 2.6);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(hx + 0.3, hy + 1.6, 2.0, 1.4);
+    ctx.fillRect(hx + 3.2, hy + 1.6, 2.0, 1.4);
+  } else if (acc === 'bow') {
+    ctx.fillStyle = accColor;
+    ctx.strokeStyle = '#090d16';
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.ellipse(hx - 4.2, hy - 3.2, 2.6, 1.6, -0.4, 0, Math.PI * 2);
+    ctx.ellipse(hx - 1.2, hy - 4.6, 2.6, 1.6, 0.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  } else if (acc === 'headband') {
+    ctx.strokeStyle = '#090d16';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(hx - 5.2, hy - 0.5);
+    ctx.quadraticCurveTo(hx - 9, hy - 1.5 + wave, hx - 12.5, hy + 1 + wave);
+    ctx.stroke();
+    ctx.strokeStyle = accColor;
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+  }
 }

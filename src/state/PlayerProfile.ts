@@ -21,6 +21,11 @@ export interface PlayerProfileData {
     skinColor: string;
     hairColorId: string;
   };
+  customKit?: {
+    enabled: boolean;
+    jerseyPrimary: string;
+    shortsColor: string;
+  };
   stats: {
     matchesPlayed: number;
     matchesWon: number;
@@ -216,7 +221,11 @@ class PlayerProfileStore {
     }
 
     const kitItem = this.getEquippedItem('kit');
-    if (kitItem?.kitOverride) {
+    if (this.data.customKit?.enabled) {
+      out.jerseyPrimary = this.data.customKit.jerseyPrimary;
+      out.jerseyAccent = this.data.customKit.shortsColor;
+      out.shortsColor = this.data.customKit.shortsColor;
+    } else if (kitItem?.kitOverride) {
       out.jerseyPrimary = kitItem.kitOverride.jerseyPrimary;
       out.jerseyAccent = kitItem.kitOverride.jerseyAccent;
       out.shortsColor = kitItem.kitOverride.shortsColor;
@@ -225,6 +234,17 @@ class PlayerProfileStore {
     }
 
     return out;
+  }
+
+  public setCustomKit(jerseyPrimary: string, shortsColor: string, enabled = true): void {
+    this.data.customKit = { enabled, jerseyPrimary, shortsColor };
+    this.save();
+  }
+
+  public toggleCustomKit(enabled: boolean): void {
+    const cur = this.data.customKit ?? { enabled: false, jerseyPrimary: '#facc15', shortsColor: '#1d4ed8' };
+    this.data.customKit = { ...cur, enabled };
+    this.save();
   }
 
   /** Aplica el uniforme personalizado (camiseta, pantaloneta, medias, guayos) y el estilo de skin (2D HD / Pixelado) al RESTO de tu equipo! */
@@ -237,7 +257,11 @@ class PlayerProfileStore {
     }
     if (!isKeeper) {
       const kitItem = this.getEquippedItem('kit');
-      if (kitItem?.kitOverride) {
+      if (this.data.customKit?.enabled) {
+        out.jerseyPrimary = this.data.customKit.jerseyPrimary;
+        out.jerseyAccent = this.data.customKit.shortsColor;
+        out.shortsColor = this.data.customKit.shortsColor;
+      } else if (kitItem?.kitOverride) {
         out.jerseyPrimary = kitItem.kitOverride.jerseyPrimary;
         out.jerseyAccent = kitItem.kitOverride.jerseyAccent;
         out.shortsColor = kitItem.kitOverride.shortsColor;

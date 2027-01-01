@@ -157,6 +157,18 @@ export class LanLobbyModal {
               : `🏆 GANÓ ${room?.guestName || 'JUGADOR 2'}`
             : '🤝 ¡EMPATE!';
 
+      const wins = room?.seriesWins ?? [0, 0];
+      const totalMatches = room?.matchesPlayed ?? (wins[0] + wins[1]);
+      const p1Name = room?.hostName || 'Jugador 1';
+      const p2Name = room?.guestName || 'Jugador 2';
+      const nextHome = (room?.homeSide ?? 0) === 0 ? p2Name : p1Name;
+      const seriesLeader =
+        wins[0] > wins[1]
+          ? `👑 Lidera ${p1Name}`
+          : wins[1] > wins[0]
+            ? `👑 Lidera ${p2Name}`
+            : '⚖️ Serie empatada';
+
       bodyHtml = `
         <div class="lan-card lan-postmatch">
           <h2 class="lan-pm-title">${titleText}</h2>
@@ -164,6 +176,10 @@ export class LanLobbyModal {
             <span>${team0Name}</span>
             <strong>${score[0]} - ${score[1]}</strong>
             <span>${team1Name}</span>
+          </div>
+          <div class="lan-pm-series" style="background:#0b1220;border:1px solid #334155;border-radius:10px;padding:8px 12px;margin:8px 0;text-align:center;font-size:13px;">
+            <div style="color:#fde047;font-weight:900;">🏆 SERIE (${totalMatches} ${totalMatches === 1 ? 'partido' : 'partidos'}): ${p1Name} ${wins[0]} - ${wins[1]} ${p2Name}</div>
+            <div style="color:#94a3b8;font-size:11px;margin-top:3px;">${seriesLeader} · Próximo Local (uniforme): 🏠 ${nextHome}</div>
           </div>
           <p class="lan-hint">
             ${
@@ -188,13 +204,21 @@ export class LanLobbyModal {
     } else if (role === 'host' || role === 'guest') {
       const isHost = role === 'host';
       const hasGuest = Boolean(room?.guestName || this.client.peerName);
-      const p1Label = `🟡 J1 · ${room?.hostName || this.playerName}`;
-      const p2Label = `🔵 J2 · ${room?.guestName || (hasGuest ? this.client.peerName : 'Esperando...')}`;
+      const homeSide = room?.homeSide ?? 0;
+      const wins = room?.seriesWins ?? [0, 0];
+      const p1HomeTag = homeSide === 0 ? ' · 🏠 LOCAL' : '';
+      const p2HomeTag = homeSide === 1 ? ' · 🏠 LOCAL' : '';
+      const p1Label = `🟡 J1 · ${room?.hostName || this.playerName}${p1HomeTag}`;
+      const p2Label = `🔵 J2 · ${room?.guestName || (hasGuest ? this.client.peerName : 'Esperando...')}${p2HomeTag}`;
+      const seriesTag =
+        wins[0] + wins[1] > 0
+          ? ` · 🏆 Serie ${wins[0]}-${wins[1]}`
+          : '';
 
       bodyHtml = `
         <div class="lan-room-top">
           <div class="lan-badge ${isHost ? '' : 'guest'}">
-            ${isHost ? `SALA ${this.client.roomCode} · ERES JUGADOR 1` : `SALA ${this.client.roomCode} · ERES JUGADOR 2`}
+            ${isHost ? `SALA ${this.client.roomCode} · ERES JUGADOR 1` : `SALA ${this.client.roomCode} · ERES JUGADOR 2`}${seriesTag}
           </div>
           <div class="lan-peer-inline ${hasGuest ? 'ready' : ''}">
             ${hasGuest ? '✅ 2/2 Listos en Wi-Fi' : '⏳ Esperando a J2 en Wi-Fi...'}

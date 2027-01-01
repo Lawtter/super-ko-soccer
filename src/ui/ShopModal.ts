@@ -217,6 +217,70 @@ export class ShopModal {
       hRow.appendChild(sw);
     });
     this.avatarControlsEl.appendChild(hRow);
+
+    // 4) Diseñador de Uniforme Propio para TODO tu equipo (Camiseta + Pantaloneta)
+    const kitColors = [
+      '#facc15', '#ef4444', '#2563eb', '#16a34a', '#ffffff', '#111827',
+      '#f97316', '#a855f7', '#ec4899', '#06b6d4',
+    ];
+    const ck = playerProfile.data.customKit ?? {
+      enabled: false,
+      jerseyPrimary: '#facc15',
+      shortsColor: '#2563eb',
+    };
+
+    const jRow = document.createElement('div');
+    jRow.className = 'av-row';
+    jRow.innerHTML = `<span class="av-label">Camisa:</span>`;
+    kitColors.forEach((col) => {
+      const sw = document.createElement('button');
+      sw.type = 'button';
+      sw.title = `Camiseta ${col}`;
+      sw.className = `swatch${ck.enabled && ck.jerseyPrimary === col ? ' active' : ''}`;
+      sw.style.background = col;
+      sw.addEventListener('click', () => {
+        playerProfile.setCustomKit(col, ck.shortsColor, true);
+        this.feedbackEl.textContent = '👕 ¡Uniforme personalizado aplicado a todo tu equipo!';
+        this.feedbackEl.className = 'shop-feedback ok';
+        audio.blip();
+        this.refresh();
+      });
+      jRow.appendChild(sw);
+    });
+    this.avatarControlsEl.appendChild(jRow);
+
+    const shRow = document.createElement('div');
+    shRow.className = 'av-row';
+    shRow.innerHTML = `<span class="av-label">Short:</span>`;
+    kitColors.forEach((col) => {
+      const sw = document.createElement('button');
+      sw.type = 'button';
+      sw.title = `Pantaloneta ${col}`;
+      sw.className = `swatch${ck.enabled && ck.shortsColor === col ? ' active' : ''}`;
+      sw.style.background = col;
+      sw.addEventListener('click', () => {
+        playerProfile.setCustomKit(ck.jerseyPrimary, col, true);
+        this.feedbackEl.textContent = '🩳 ¡Uniforme personalizado aplicado a todo tu equipo!';
+        this.feedbackEl.className = 'shop-feedback ok';
+        audio.blip();
+        this.refresh();
+      });
+      shRow.appendChild(sw);
+    });
+    if (ck.enabled) {
+      const resetBtn = document.createElement('button');
+      resetBtn.type = 'button';
+      resetBtn.className = 'av-pill';
+      resetBtn.textContent = '↺ Selección';
+      resetBtn.title = 'Volver al uniforme original de tu selección';
+      resetBtn.addEventListener('click', () => {
+        playerProfile.toggleCustomKit(false);
+        audio.blip();
+        this.refresh();
+      });
+      shRow.appendChild(resetBtn);
+    }
+    this.avatarControlsEl.appendChild(shRow);
   }
 
   private refresh(): void {

@@ -15,6 +15,11 @@ interface Room {
   team1Division: GenderDiv;
   pitchIndex: number;
   started: boolean;
+  /** Localía alternada por partido: 0 = J1 Local, 1 = J2 Local (ventaja de uniforme!) */
+  homeSide: 0 | 1;
+  /** Marcador acumulado de partidos ganados en la serie [J1, J2] */
+  seriesWins: [number, number];
+  matchesPlayed: number;
 }
 
 function attachLanRelay(
@@ -39,6 +44,9 @@ function attachLanRelay(
     team1Index: r.team1Index,
     team1Division: r.team1Division,
     pitchIndex: r.pitchIndex,
+    homeSide: r.homeSide,
+    seriesWins: [r.seriesWins[0], r.seriesWins[1]],
+    matchesPlayed: r.matchesPlayed,
   });
 
   const getOpenRooms = () =>
@@ -125,6 +133,9 @@ function attachLanRelay(
           team1Division: msg.team1Division === 'female' ? 'female' : 'male',
           pitchIndex: Number(msg.pitchIndex ?? 0),
           started: false,
+          homeSide: 0,
+          seriesWins: [0, 0],
+          matchesPlayed: 0,
         };
         rooms.set(code, room);
         clientRoom.set(ws, { code, role: 'host' });
@@ -194,11 +205,22 @@ function attachLanRelay(
             room.team1Division = msg.team1Division;
           }
           if (msg.pitchIndex !== undefined) room.pitchIndex = Number(msg.pitchIndex);
+          // Turnar la localidad automáticamente en cada partido siguiente!
+          if (room.matchesPlayed > 0) {
+            room.homeSide = room.homeSide === 0 ? 1 : 0;
+          }
           room.started = true;
+          const roomData = serializeRoom(room);
+          safeSend(room.host, { type: 'room_updated', room: roomData });
           safeSend(room.guest, {
             type: 'start_match',
-            room: serializeRoom(room),
+            room: roomData,
           });
+        } else if (type === 'report_match_result') {
+          const winner = msg.winner === 1 ? 1 : 0;
+          room.seriesWins[winner] += 1;
+          room.matchesPlayed += 1;
+          syncRoomToBoth(room);
         } else if (type === 'return_to_lobby') {
           room.started = false;
           safeSend(room.guest, {
