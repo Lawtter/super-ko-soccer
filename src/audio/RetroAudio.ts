@@ -11,7 +11,7 @@ class RetroAudio {
   private noiseBuf: AudioBuffer | null = null;
   private beesAudioEl: HTMLAudioElement | null = null;
   private stompTimer: number | null = null;
-  private quakeNodes: { sources: AudioScheduledSourceNode[]; gain: GainNode; crackTimer: number } | null = null;
+  private quakeAudioEl: HTMLAudioElement | null = null;
   private sampleCache = new Map<string, HTMLAudioElement>();
 
   /** Reproduce un archivo de audio real (.mp3/.wav) desde ./assets/ respetando el botón de silencio */
@@ -95,107 +95,26 @@ class RetroAudio {
     this.stopQuakeLoop();
   }
 
-  /** Inicia estruendo tectónico continuo de tierra abriéndose y rocas quebrándose hasta que termine el Tiro Terremoto */
+  /** Inicia el audio real de terremoto (en loop) hasta que termine el Tiro Terremoto */
   public startQuakeLoop(): void {
-    const ctx = this.ensure();
-    if (!ctx) return;
+    if (this.muted || typeof Audio === 'undefined') return;
     this.stopQuakeLoop();
-    const now = ctx.currentTime;
-
-    const master = ctx.createGain();
-    master.gain.setValueAtTime(0.02, now);
-    master.gain.linearRampToValueAtTime(0.56, now + 0.18);
-    master.connect(ctx.destination);
-
-    // 1) Estruendo tectónico profundo continuo (tierra rasgándose!)
-    const len = Math.floor(ctx.sampleRate * 2.0);
-    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-    const ch = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
-    const rumble = ctx.createBufferSource();
-    rumble.buffer = buf;
-    rumble.loop = true;
-
-    const dist = ctx.createWaveShaper();
-    dist.curve = this.makeDistortionCurve(55);
-
-    const lp = ctx.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(165, now);
-
-    const lfo = ctx.createOscillator();
-    const lfoG = ctx.createGain();
-    lfo.frequency.value = 6.5;
-    lfoG.gain.value = 55;
-    lfo.connect(lfoG);
-    lfoG.connect(lp.frequency);
-
-    rumble.connect(dist);
-    dist.connect(lp);
-    lp.connect(master);
-
-    // Sub-vibración sísmica (44 Hz)
-    const sub = ctx.createOscillator();
-    const subG = ctx.createGain();
-    sub.type = 'sine';
-    sub.frequency.setValueAtTime(44, now);
-    subG.gain.value = 0.42;
-    sub.connect(subG);
-    subG.connect(master);
-
-    rumble.start(now);
-    lfo.start(now);
-    sub.start(now);
-
-    // 2) Grietas y rocas quebrándose continuamente mientras se abre la fisura hacia el arco!
-    const crackTimer = window.setInterval(() => {
-      if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
-      const c = this.ctx;
-      const t = c.currentTime;
-      if (this.noiseBuf) {
-        const src = c.createBufferSource();
-        src.buffer = this.noiseBuf;
-        const bp = c.createBiquadFilter();
-        bp.type = 'bandpass';
-        bp.frequency.setValueAtTime(420 + Math.random() * 900, t);
-        bp.Q.value = 1.6;
-        const cg = c.createGain();
-        cg.gain.setValueAtTime(0.32 + Math.random() * 0.16, t);
-        cg.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
-        src.connect(bp);
-        bp.connect(cg);
-        cg.connect(c.destination);
-        src.start(t);
-        src.stop(t + 0.12);
-      }
-      this.tone(115 + Math.random() * 45, 38, 0.11, 'triangle', 0.22, 0);
-    }, 155);
-
-    this.quakeNodes = { sources: [rumble, lfo, sub], gain: master, crackTimer };
+    const el = new Audio('./assets/sfx_quake_rumble.mp3');
+    el.loop = true;
+    el.volume = 0.94;
+    this.quakeAudioEl = el;
+    el.play().catch(() => {});
   }
 
   public stopQuakeLoop(): void {
-    if (!this.quakeNodes) return;
-    const { sources, gain, crackTimer } = this.quakeNodes;
-    this.quakeNodes = null;
-    window.clearInterval(crackTimer);
-    const ctx = this.ctx;
-    if (!ctx) return;
-    const now = ctx.currentTime;
+    if (!this.quakeAudioEl) return;
     try {
-      gain.gain.cancelScheduledValues(now);
-      gain.gain.setValueAtTime(Math.max(0.001, gain.gain.value), now);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
-      sources.forEach((s) => {
-        try {
-          s.stop(now + 0.2);
-        } catch {
-          // ignore
-        }
-      });
+      this.quakeAudioEl.pause();
+      this.quakeAudioEl.currentTime = 0;
     } catch {
       // ignore
     }
+    this.quakeAudioEl = null;
   }
 
   /** Inicia pisadas rítmicas continuas de Rinoceronte o T-Rex (más graves y fuertes!) hasta que termine el tiro */
