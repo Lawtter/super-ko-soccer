@@ -199,7 +199,7 @@ export function drawTitleScreen(ctx: CanvasRenderingContext2D, time: number): vo
     ctx.fillRect(0, 152, W, 2);
   }
 
-  // Balones, Diamantes y Copas ganadas arriba izquierda — cápsula Liquid Glass
+  // Monedas, Diamantes y Copas ganadas arriba izquierda — cápsula Liquid Glass
   drawLiquidGlassRect(ctx, 6, 5, 134, 16, 8, {
     tint: 'rgba(15, 23, 42, 0.52)',
     border: 'rgba(255, 255, 255, 0.28)',
@@ -208,7 +208,7 @@ export function drawTitleScreen(ctx: CanvasRenderingContext2D, time: number): vo
   ctx.fillStyle = '#fef9c3';
   ctx.font = '700 8px "Segoe UI", system-ui, sans-serif';
   ctx.fillText(
-    `⚽ ${playerProfile.data.coins}   💎 ${playerProfile.data.diamonds}   🏆 ${playerProfile.data.stats.cupsWon}`,
+    `🪙 ${playerProfile.data.coins}   💎 ${playerProfile.data.diamonds}   🏆 ${playerProfile.data.stats.cupsWon}`,
     12,
     15.5
   );
@@ -402,7 +402,7 @@ export function drawSelectScreen(
   ctx.textAlign = 'center';
   ctx.fillStyle = '#fef9c3';
   ctx.font = '700 7.5px -apple-system, "Segoe UI", system-ui, sans-serif';
-  ctx.fillText(`⚽ ${playerProfile.data.coins}   💎 ${playerProfile.data.diamonds}`, 58, 213.5);
+  ctx.fillText(`🪙 ${playerProfile.data.coins}   💎 ${playerProfile.data.diamonds}`, 58, 213.5);
 
   ctx.textAlign = 'center';
   ctx.fillStyle = 'rgba(148, 163, 184, 0.85)';
@@ -537,11 +537,7 @@ function drawTeamCard(
     (rawCustomShot === 'beer' && division !== 'male')
       ? null
       : rawCustomShot;
-  const shotLabel = customShot
-    ? SUPER_SHOT_NAMES[customShot]
-    : team.superShot === 'classic' && division === 'male'
-      ? SUPER_SHOT_NAMES.fire
-      : team.superShotName;
+  const shotLabel = customShot ? SUPER_SHOT_NAMES[customShot] : team.superShotName;
 
   // Etiqueta del Súper Tiro en cápsula Liquid Glass sutil
   drawLiquidGlassRect(ctx, x + 8, y + 86, w - 74, 20, 10, {
@@ -999,13 +995,13 @@ export function drawOverlayModal(
       ctx.fillStyle = '#fde047';
       ctx.font = 'bold 10px monospace';
       const diamondText = reward.totalDiamonds > 0 ? `   +💎 ${reward.totalDiamonds}` : '';
-      ctx.fillText(`+⚽ ${reward.totalCoins} BALONES${diamondText}`, W / 2, y + 95);
+      ctx.fillText(`+🪙 ${reward.totalCoins} MONEDAS${diamondText}`, W / 2, y + 95);
       ctx.fillStyle = reward.streakDiamonds > 0 ? '#38bdf8' : '#94a3b8';
       ctx.font = '7.5px monospace';
       const detail =
         reward.streakDiamonds > 0
           ? `🔥 ¡5 VICTORIAS SEGUIDAS! (+3 💎 DIAMANTES)`
-          : `Partido:+${reward.matchCoins}⚽  Bono:+${reward.bonusCoins}⚽`;
+          : `Partido:+${reward.matchCoins}🪙  Bono:+${reward.bonusCoins}🪙  Racha: ${reward.winStreak % 5}/5`;
       ctx.fillText(detail, W / 2, y + 109);
     }
 
