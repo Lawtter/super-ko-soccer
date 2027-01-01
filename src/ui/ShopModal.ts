@@ -59,7 +59,7 @@ export class ShopModal {
           </div>
           <div class="shop-header-right">
             <button type="button" class="av-chip" id="shop-test-unlock" title="Desbloquear todo gratis para pruebas">🧪 Todo</button>
-            <span class="coin-pill">🪙 <span id="shop-coins">0</span></span>
+            <span class="coin-pill">⚽ <span id="shop-coins">0</span></span>
             <span class="diamond-pill">💎 <span id="shop-diamonds">0</span></span>
             <button type="button" class="shop-close" id="shop-close-btn">✕ Cerrar</button>
           </div>
@@ -112,7 +112,7 @@ export class ShopModal {
     });
     this.overlay.querySelector('#shop-test-unlock')!.addEventListener('click', () => {
       playerProfile.unlockAllForTesting();
-      this.feedbackEl.textContent = '🧪 ¡Modo Pruebas activado! Todo desbloqueado gratis (999 🪙 y 99 💎).';
+      this.feedbackEl.textContent = '🧪 ¡Modo Pruebas activado! Todo desbloqueado gratis (999 ⚽ y 99 💎).';
       this.feedbackEl.className = 'shop-feedback ok';
       audio.goal();
       this.refresh();
@@ -214,11 +214,11 @@ export class ShopModal {
       const owned = playerProfile.data.ownedHairColors.includes(hc.id) || hc.price === 0;
       const sw = document.createElement('button');
       sw.type = 'button';
-      const priceHint = owned ? 'Gratis / Tuyo' : `${hc.price} ${hc.currency === 'diamonds' ? '💎' : '🪙'}`;
+      const priceHint = owned ? 'Gratis / Tuyo' : `${hc.price} ${hc.currency === 'diamonds' ? '💎' : '⚽'}`;
       sw.title = `${hc.name} (${priceHint})`;
       sw.className = `swatch${av.hairColorId === hc.id ? ' active' : ''}${!owned ? ' locked' : ''}`;
       sw.style.background = hc.color;
-      if (!owned) sw.textContent = hc.currency === 'diamonds' ? '💎' : '🪙';
+      if (!owned) sw.textContent = hc.currency === 'diamonds' ? '💎' : '⚽';
       sw.addEventListener('click', () => {
         const res = playerProfile.buyOrEquipHairColor(hc.id);
         if (res === 'bought') {
@@ -228,7 +228,7 @@ export class ShopModal {
         } else if (res === 'equipped') {
           audio.blip();
         } else {
-          const unit = hc.currency === 'diamonds' ? '💎 diamantes' : '🪙 monedas';
+          const unit = hc.currency === 'diamonds' ? '💎 diamantes' : '⚽ balones';
           this.feedbackEl.textContent = `Necesitas ${hc.price} ${unit} para ${hc.name}.`;
           this.feedbackEl.className = 'shop-feedback warn';
           audio.tackle();
@@ -331,7 +331,7 @@ export class ShopModal {
           ? 'EQUIPAR'
           : isDiamond
             ? `💎 ${item.price}`
-            : `🪙 ${item.price}`;
+            : `⚽ ${item.price}`;
 
       const actionCls = equipped
         ? 'is-equipped'
@@ -348,7 +348,7 @@ export class ShopModal {
           ? owned
             ? isUpgraded
               ? `<div class="item-upgrade-badge">★ MEJORADO: ${upgradeDef.effectTitle}</div>`
-              : `<div class="item-upgrade-btn" data-upgrade-shot="${upgradeDef.shot}" title="${upgradeDef.effectDesc}">⬆ Mejorar (${upgradeDef.currency === 'diamonds' ? '💎' : '🪙'} ${upgradeDef.price}) · ${upgradeDef.effectTitle}</div>`
+              : `<div class="item-upgrade-btn" data-upgrade-shot="${upgradeDef.shot}" title="${upgradeDef.effectDesc}">⬆ Mejorar (${upgradeDef.currency === 'diamonds' ? '💎' : '⚽'} ${upgradeDef.price}) · ${upgradeDef.effectTitle}</div>`
             : `<div class="item-upgrade-hint">⬆ Mejora Nv.2: ${upgradeDef.effectDesc}</div>`
           : '';
 
@@ -384,7 +384,7 @@ export class ShopModal {
             this.feedbackEl.className = 'shop-feedback ok';
             audio.goal();
           } else if (upRes === 'insufficient') {
-            const unit = upgradeDef.currency === 'diamonds' ? '💎' : '🪙';
+            const unit = upgradeDef.currency === 'diamonds' ? '💎' : '⚽';
             this.feedbackEl.textContent = `Necesitas ${upgradeDef.price} ${unit} para mejorar ${item.name}.`;
             this.feedbackEl.className = 'shop-feedback warn';
             audio.tackle();
@@ -430,7 +430,7 @@ export class ShopModal {
           if (isDiamond) {
             this.feedbackEl.textContent = `Te faltan ${item.price - playerProfile.data.diamonds} 💎. ¡Gana 5 partidos seguidos (+3 💎) o la Copa (+5 💎)!`;
           } else {
-            this.feedbackEl.textContent = `Te faltan ${item.price - playerProfile.data.coins} 🪙. ¡Juega partidos (+5 🪙 c/u)!`;
+            this.feedbackEl.textContent = `Te faltan ${item.price - playerProfile.data.coins} ⚽. ¡Juega partidos (+5 ⚽ c/u)!`;
           }
           this.feedbackEl.className = 'shop-feedback warn';
           audio.tackle();
