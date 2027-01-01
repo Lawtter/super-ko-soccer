@@ -1681,11 +1681,12 @@ export class GameEngine {
       this.ball.superBaseDirX = dirX;
       this.ball.superBaseDirY = dirY;
       this.ball.superTimer = 0;
-      // El Tiro Fénix aguanta 4 puntos; los demás 3 puntos + cargas acumuladas de Batidora (hasta +3 MAX)!
+      // El Tiro Fénix aguanta 4 puntos; los demás 3 puntos. ¡Al completar las 3 cargas MAX de Batidora suma +1 punto adicional de daño!
       const bonusPts = this.superPowerBonus[shooter.teamIndex];
       this.superPowerBonus[shooter.teamIndex] = 0;
       this.ball.superBonusLevel = bonusPts;
-      this.ball.superHitsRemaining = (superType === 'phoenix' ? 4 : 3) + bonusPts;
+      const extraDamagePt = bonusPts >= 3 ? 1 : 0;
+      this.ball.superHitsRemaining = (superType === 'phoenix' ? 4 : 3) + extraDamagePt;
       this.ball.portalUsed = false;
       if (superType === 'phoenix') {
         this.ball.z = 2;
