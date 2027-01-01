@@ -901,6 +901,16 @@ function update(dt: number): void {
   }
 
   if (screen === 'match' && engine) {
+    // ¡Congelar 100% el partido (saque, cronómetro e IA rival) mientras esté visible el consejo inicial, Guía, Pausa o Tienda!
+    if (
+      loadingTipOverlay?.classList.contains('open') ||
+      helpOverlay?.classList.contains('open') ||
+      gameMenuOpen ||
+      shopModal.openState
+    ) {
+      return;
+    }
+
     if (engine.phase === 'paused') {
       if (inp.startJustPressed || inp.aJustPressed) {
         engine.phase = 'playing';
