@@ -760,22 +760,43 @@ function drawSpriteHeadCosmetics(ctx: CanvasRenderingContext2D, p: RenderablePla
     ctx.stroke();
     ctx.restore();
   } else if (acc === 'shades') {
-    // Gafas de sol deportivas calibradas EXACTAMENTE sobre los dos ojos!
-    ctx.fillStyle = '#090d16';
-    ctx.beginPath();
-    ctx.roundRect(hx - 2.0, hy + 0.1, 6.2, 2.4, 0.7);
-    ctx.fill();
+    // Gafas de sol deportivas anime curvas (lentes oscuros ahumados con brillo diagonal, cubriendo AMBOS ojos!)
+    const gx = isRun ? hx - 2.4 : hx - 2.8;
+    const gy = isRun ? hy + 0.7 : hy + 1.1;
     // Patilla hacia la oreja
     ctx.strokeStyle = '#090d16';
-    ctx.lineWidth = 0.9;
+    ctx.lineWidth = 1.0;
     ctx.beginPath();
-    ctx.moveTo(hx - 2.0, hy + 0.9);
-    ctx.lineTo(hx - 4.4, hy + 1.5);
+    ctx.moveTo(gx, gy + 0.9);
+    ctx.lineTo(gx - 2.6, gy + 1.3);
     ctx.stroke();
-    // Cristales con brillo celeste sobre ojo izquierdo y derecho
-    ctx.fillStyle = '#38bdf8';
-    ctx.fillRect(hx - 1.4, hy + 0.5, 2.2, 1.4);
-    ctx.fillRect(hx + 1.4, hy + 0.5, 2.2, 1.4);
+
+    // Lente izquierdo (más grande por perspectiva 3/4) y lente derecho
+    ctx.fillStyle = '#090d16';
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 0.6;
+    // Puente superior
+    ctx.fillRect(gx + 2.8, gy + 0.3, 1.4, 0.8);
+    // Lente izquierdo
+    ctx.beginPath();
+    ctx.roundRect(gx, gy, 3.3, 2.9, [0.8, 0.8, 1.3, 1.3]);
+    ctx.fill();
+    ctx.stroke();
+    // Lente derecho
+    ctx.beginPath();
+    ctx.roundRect(gx + 3.9, gy, 3.0, 2.8, [0.8, 0.8, 1.3, 1.3]);
+    ctx.fill();
+    ctx.stroke();
+
+    // Brillo diagonal estilo anime en ambos lentes
+    ctx.strokeStyle = 'rgba(186, 230, 253, 0.85)';
+    ctx.lineWidth = 0.75;
+    ctx.beginPath();
+    ctx.moveTo(gx + 0.7, gy + 2.1);
+    ctx.lineTo(gx + 2.0, gy + 0.6);
+    ctx.moveTo(gx + 4.5, gy + 2.0);
+    ctx.lineTo(gx + 5.7, gy + 0.6);
+    ctx.stroke();
   } else if (acc === 'bow') {
     // Moño delicado atado en la nuca / base de la coleta!
     const bx = hx - 4.6;
