@@ -289,7 +289,10 @@ export class ShopModal {
     this.streakEl.textContent = String(playerProfile.data.winStreak % 5);
     this.renderAvatarQuickControls();
 
-    const items = SHOP_CATALOG.filter((i) => i.category === this.activeCategory);
+    const curGender = playerProfile.data.avatar.gender;
+    const items = SHOP_CATALOG.filter(
+      (i) => i.category === this.activeCategory && (!i.genderOnly || i.genderOnly === curGender)
+    );
 
     this.gridEl.innerHTML = '';
     items.forEach((item) => {

@@ -12,6 +12,7 @@ export interface ShopItem {
   currency: CurrencyType;
   rarity: 'comun' | 'epico' | 'legendario';
   badge: string;
+  genderOnly?: 'male' | 'female';
   skinStyle?: SkinStyle;
   hairStyle?: HairStyle;
   beard?: BeardStyle;
@@ -102,6 +103,7 @@ export const SHOP_CATALOG: ShopItem[] = [
     currency: 'coins',
     rarity: 'comun',
     badge: '🎀',
+    genderOnly: 'female',
     hairStyle: 'ponytail',
   },
   {
@@ -113,6 +115,7 @@ export const SHOP_CATALOG: ShopItem[] = [
     currency: 'coins',
     rarity: 'epico',
     badge: '💇‍♀️',
+    genderOnly: 'female',
     hairStyle: 'long',
   },
   {
@@ -124,6 +127,7 @@ export const SHOP_CATALOG: ShopItem[] = [
     currency: 'coins',
     rarity: 'epico',
     badge: '🌟',
+    genderOnly: 'female',
     hairStyle: 'pigtails',
   },
   {
@@ -135,6 +139,7 @@ export const SHOP_CATALOG: ShopItem[] = [
     currency: 'coins',
     rarity: 'comun',
     badge: '✨',
+    genderOnly: 'female',
     hairStyle: 'bun',
   },
   {
@@ -146,6 +151,7 @@ export const SHOP_CATALOG: ShopItem[] = [
     currency: 'diamonds',
     rarity: 'legendario',
     badge: '💎',
+    genderOnly: 'female',
     hairStyle: 'braids',
   },
   {
@@ -157,6 +163,7 @@ export const SHOP_CATALOG: ShopItem[] = [
     currency: 'coins',
     rarity: 'epico',
     badge: '🔥',
+    genderOnly: 'male',
     hairStyle: 'receding',
   },
   {
@@ -168,6 +175,7 @@ export const SHOP_CATALOG: ShopItem[] = [
     currency: 'coins',
     rarity: 'comun',
     badge: '😎',
+    genderOnly: 'male',
     hairStyle: 'bald',
   },
   {
@@ -190,6 +198,7 @@ export const SHOP_CATALOG: ShopItem[] = [
     currency: 'coins',
     rarity: 'epico',
     badge: '⚡',
+    genderOnly: 'male',
     hairStyle: 'mohawk',
   },
   {
