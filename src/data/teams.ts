@@ -544,6 +544,6 @@ export function buildPlayerCosmetics(
     bootsColor: team.kit.bootsColor,
     accessory: isCaptain ? (isFemale ? 'bow' : team.kit.captainAccessory) : 'none',
     accessoryColor: team.kit.captainAccessoryColor,
-    skinStyle: 'hd',
+    skinStyle: '8bit',
   };
 }

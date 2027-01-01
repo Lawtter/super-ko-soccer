@@ -428,8 +428,9 @@ export function drawChibiSprite(ctx: CanvasRenderingContext2D, p: RenderablePlay
     : null;
   if (!mainSheet) return false;
 
-  // ¡KI ELÉCTRICO ESTILO DRAGON BALL Z (Majin Vegeta SSJ2) detrás del jugador en Skin Épico (hd) y Legendario (hd_legend)!
+  // ¡KI ELÉCTRICO ESTILO DRAGON BALL Z (Majin Vegeta SSJ2) exclusivo para TU capitán cuando equipa Skin Épico (hd) o Legendario (hd_legend)!
   const showDbzKi =
+    p.isUserTeam &&
     p.isCaptain &&
     p.state !== 'ko' &&
     p.state !== 'thrown' &&
