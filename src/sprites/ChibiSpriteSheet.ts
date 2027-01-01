@@ -23,6 +23,15 @@ function hexToRgb(hex: string): RGB {
   };
 }
 
+interface HeadAnchor {
+  /** Centro horizontal normalizado del cráneo dentro de la celda (0..1) */
+  cxNorm: number;
+  /** Borde superior exacto (coronilla) normalizado del cráneo dentro de la celda (0..1) */
+  topYNorm: number;
+  /** Ancho normalizado del cráneo dentro de la celda (0..1) */
+  headWNorm: number;
+}
+
 interface RawSheetData {
   img: HTMLImageElement | null;
   loaded: boolean;
@@ -32,6 +41,8 @@ interface RawSheetData {
   cols: number;
   rows: number;
   chroma: 'magenta' | 'green';
+  /** Anclajes automáticos del cráneo calculados al cargar cada celda (col + row * cols) */
+  headAnchors?: Array<HeadAnchor | null>;
 }
 
 const mainRaw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 3, rows: 2, chroma: 'magenta' };
@@ -120,11 +131,119 @@ function ensureSheetLoaded(
       slot.pixels = octx.getImageData(0, 0, w, h);
       slot.w = w;
       slot.h = h;
+      slot.headAnchors = computeSheetHeadAnchors(slot);
       slot.loaded = true;
     };
     slot.img.src = srcUrl;
   }
   return false;
+}
+
+/**
+ * Escanea los píxeles de piel del cráneo en cada celda (col, row) de la hoja al cargarla
+ * para detectar con precisión matemática la coronilla (topY) y centro horizontal (cx) exactos
+ * de CADA pose (quieto, 8 cuadros de carrera, barredora, patada, rodilla, KO).
+ */
+function computeSheetHeadAnchors(slot: RawSheetData): Array<HeadAnchor | null> {
+  const res: Array<HeadAnchor | null> = [];
+  if (!slot.pixels) return res;
+  const { w, h, cols, rows } = slot;
+  const data = slot.pixels.data;
+  const cw = w / cols;
+  const ch = h / rows;
+
+  const isSkinPx = (r: number, g: number, b: number): boolean =>
+    r > 160 && g > 100 && b > 65 && r > g + 10 && g >= b - 10 && r - b > 20;
+
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0; col < cols; col++) {
+      const x0 = Math.floor(col * cw);
+      const x1 = Math.min(w - 1, Math.floor((col + 1) * cw) - 1);
+      const y0 = Math.floor(row * ch);
+      const y1 = Math.min(h - 1, Math.floor((row + 1) * ch) - 1);
+
+      // 1. Buscar la primera línea horizontal con una franja ancha de piel (>= 8% del ancho de celda) -> ¡coronilla real!
+      const minDomeW = Math.max(3, Math.floor(cw * 0.08));
+      let skullTopY = -1;
+      let domeLeft = x1;
+      let domeRight = x0;
+
+      for (let y = y0; y <= y1; y++) {
+        let runStart = -1;
+        let bestLen = 0;
+        let bestL = 0;
+        let bestR = 0;
+        for (let x = x0; x <= x1; x++) {
+          const idx = (y * w + x) * 4;
+          if (isSkinPx(data[idx], data[idx + 1], data[idx + 2])) {
+            if (runStart < 0) runStart = x;
+            const len = x - runStart + 1;
+            if (len > bestLen) {
+              bestLen = len;
+              bestL = runStart;
+              bestR = x;
+            }
+          } else {
+            runStart = -1;
+          }
+        }
+        if (bestLen >= minDomeW) {
+          skullTopY = y;
+          domeLeft = bestL;
+          domeRight = bestR;
+          break;
+        }
+      }
+
+      if (skullTopY < 0) {
+        res.push(null);
+        continue;
+      }
+
+      // 2. Medir el ancho real del cráneo unos píxeles debajo de la coronilla (en la frente, lejos de brazos/pies)
+      const bandEnd = Math.min(y1, skullTopY + Math.max(4, Math.round(ch * 0.14)));
+      let sumCx = 0;
+      let sumW = 0;
+      let count = 0;
+      const domeMid = (domeLeft + domeRight) * 0.5;
+      const maxDev = cw * 0.28;
+
+      for (let y = skullTopY; y <= bandEnd; y++) {
+        let bestLen = 0;
+        let bestL = 0;
+        let bestR = 0;
+        let runStart = -1;
+        for (let x = Math.max(x0, Math.floor(domeMid - maxDev)); x <= Math.min(x1, Math.ceil(domeMid + maxDev)); x++) {
+          const idx = (y * w + x) * 4;
+          if (isSkinPx(data[idx], data[idx + 1], data[idx + 2])) {
+            if (runStart < 0) runStart = x;
+            const len = x - runStart + 1;
+            if (len > bestLen) {
+              bestLen = len;
+              bestL = runStart;
+              bestR = x;
+            }
+          } else {
+            runStart = -1;
+          }
+        }
+        if (bestLen >= minDomeW) {
+          sumCx += (bestL + bestR) * 0.5;
+          sumW += bestLen;
+          count++;
+        }
+      }
+
+      const cx = count > 0 ? sumCx / count : domeMid;
+      const headW = count > 0 ? sumW / count : domeRight - domeLeft + 1;
+      res.push({
+        cxNorm: (cx - x0) / cw,
+        topYNorm: (skullTopY - y0) / ch,
+        headWNorm: headW / cw,
+      });
+    }
+  }
+  return res;
 }
 
 function buildRecoloredCanvas(
@@ -899,10 +1018,39 @@ function renderPlayerSpriteInternal(
     );
   }
 
+  // ¡AUTO-HEAD ANCHOR: obtenemos las coordenadas EXACTAS del cráneo real de la celda actual (col, row)!
+  const activeRawSlot: RawSheetData | null = (() => {
+    if (baldSheet) {
+      if (run8Sheet && activeSheet === run8Sheet) {
+        return isFemale
+          ? isPixelMode ? pixelFemaleBaldRun8Raw : femaleBaldRun8Raw
+          : isPixelMode ? pixelMaleBaldRun8Raw : maleBaldRun8Raw;
+      }
+      if (hurricane8Sheet && activeSheet === hurricane8Sheet) {
+        return isFemale
+          ? isPixelMode ? pixelFemaleBaldHurricane8Raw : femaleBaldHurricane8Raw
+          : isPixelMode ? pixelMaleBaldHurricane8Raw : maleBaldHurricane8Raw;
+      }
+      return isFemale
+        ? isPixelMode ? pixelFemaleBaldRaw : femaleBaldRaw
+        : isPixelMode ? pixelMaleBaldRaw : maleBaldRaw;
+    }
+    return null;
+  })();
+
+  const cellAnchor = activeRawSlot?.headAnchors?.[row * activeRawSlot.cols + col] ?? null;
+  const autoHead = cellAnchor
+    ? {
+        skullX: -drawW / 2 + cellAnchor.cxNorm * drawW,
+        skullTopY: -drawH + 2 + cellAnchor.topYNorm * drawH,
+        headW: cellAnchor.headWNorm * drawW,
+      }
+    : null;
+
   // ¡Capa TRASERA del peinado (pelo largo, rastas, mullet) DETRÁS de la cara y hombros para que nunca tape el rostro!
   const usingBaldRun8 = Boolean(baldSheet && run8Sheet && activeSheet === run8Sheet);
   if (baldSheet && p.cosmetics.hairStyle !== 'bald') {
-    drawIllustratedHairOverlay(ctx, p, isPixelMode, hairHex, 'back', usingBaldRun8);
+    drawIllustratedHairOverlay(ctx, p, isPixelMode, hairHex, 'back', usingBaldRun8, autoHead);
   }
 
   ctx.drawImage(
@@ -942,11 +1090,11 @@ function renderPlayerSpriteInternal(
 
   // ¡PEINADO ILUSTRADO 2D HD / PIXEL-ART (capa frontal / flequillo) sobre la base calva!
   if (baldSheet && p.cosmetics.hairStyle !== 'bald') {
-    drawIllustratedHairOverlay(ctx, p, isPixelMode, hairHex, 'front', usingBaldRun8);
+    drawIllustratedHairOverlay(ctx, p, isPixelMode, hairHex, 'front', usingBaldRun8, autoHead);
   }
 
   // Accesorios (corona, gorra, gafas, banda, moño) y barbas 2D HD sobre la cabeza!
-  drawSpriteHeadCosmetics(ctx, p);
+  drawSpriteHeadCosmetics(ctx, p, autoHead);
 
   ctx.restore();
 
@@ -1450,14 +1598,21 @@ function drawDbzKiLightningFront(ctx: CanvasRenderingContext2D, isLegend: boolea
   ctx.restore();
 }
 
-/** Dibuja el peinado ilustrado 2D HD (o pixel-art) recortado de las hojas de Nano Banana y anclado a la cabeza calva */
+interface AutoHeadBox {
+  skullX: number;
+  skullTopY: number;
+  headW: number;
+}
+
+/** Dibuja el peinado ilustrado 2D HD (o pixel-art) anclado AUTOMÁTICAMENTE a la coronilla real del cráneo de cada cuadro! */
 function drawIllustratedHairOverlay(
   ctx: CanvasRenderingContext2D,
   p: RenderablePlayer,
   isPixelMode: boolean,
   hairHex: string,
   layer: 'back' | 'front',
-  usingBaldRun8 = false
+  usingBaldRun8 = false,
+  autoHead: AutoHeadBox | null = null
 ): void {
   const isFemale = p.cosmetics.gender === 'female';
   const hairSheet = getHairOverlaySheet(isFemale, isPixelMode, hairHex);
@@ -1468,66 +1623,62 @@ function drawIllustratedHairOverlay(
     row: number;
     w: number;
     h: number;
+    /** Desplazamiento horizontal desde el centro real del cráneo (skullX) */
     ox: number;
-    oy: number;
-    /** Si true, la melena trasera va detrás del cuerpo y solo el flequillo superior (topClip) va por delante de la frente */
+    /** Desplazamiento vertical del centro del peinado respecto a la coronilla real (skullTopY) */
+    oyFromTop: number;
     splitBack?: boolean;
     topClipRatio?: number;
   };
   const maleMap: Record<string, HairCell> = {
-    receding: { col: 0, row: 0, w: 19.4, h: 13.8, ox: 0.4, oy: -2.4 },
-    afro: { col: 1, row: 0, w: 21.4, h: 15.6, ox: 0.3, oy: -2.8 },
-    mohawk: { col: 2, row: 0, w: 19.5, h: 15.8, ox: 0.4, oy: -2.8 },
-    dreads: { col: 0, row: 1, w: 20.4, h: 16.8, ox: -0.4, oy: -0.6, splitBack: true, topClipRatio: 0.48 },
-    quiff: { col: 1, row: 1, w: 19.4, h: 13.8, ox: 0.8, oy: -2.5 },
-    mullet: { col: 2, row: 1, w: 20.8, h: 16.2, ox: -0.1, oy: -0.8, splitBack: true, topClipRatio: 0.52 },
+    receding: { col: 0, row: 0, w: 19.6, h: 14.0, ox: -0.2, oyFromTop: 3.4 },
+    afro: { col: 1, row: 0, w: 21.8, h: 16.0, ox: -0.3, oyFromTop: 3.0 },
+    mohawk: { col: 2, row: 0, w: 19.8, h: 16.0, ox: -0.2, oyFromTop: 2.8 },
+    dreads: { col: 0, row: 1, w: 20.6, h: 17.0, ox: -0.9, oyFromTop: 5.2, splitBack: true, topClipRatio: 0.48 },
+    quiff: { col: 1, row: 1, w: 19.6, h: 14.0, ox: 0.2, oyFromTop: 3.2 },
+    mullet: { col: 2, row: 1, w: 21.0, h: 16.4, ox: -0.6, oyFromTop: 4.8, splitBack: true, topClipRatio: 0.52 },
   };
   const femaleMap: Record<string, HairCell> = {
-    ponytail: { col: 0, row: 0, w: 25.4, h: 18.4, ox: -1.4, oy: -1.4 },
-    long: { col: 1, row: 0, w: 23.8, h: 19.4, ox: -0.3, oy: 0.2, splitBack: true, topClipRatio: 0.50 },
-    pigtails: { col: 2, row: 0, w: 24.4, h: 18.4, ox: -0.2, oy: -0.4, splitBack: true, topClipRatio: 0.50 },
-    bun: { col: 0, row: 1, w: 24.6, h: 18.8, ox: -0.8, oy: -1.0 },
-    braids: { col: 1, row: 1, w: 23.6, h: 19.8, ox: -0.1, oy: 0.4, splitBack: true, topClipRatio: 0.50 },
-    afro: { col: 2, row: 1, w: 23.2, h: 17.2, ox: 0.6, oy: -1.6 },
+    ponytail: { col: 0, row: 0, w: 25.8, h: 18.8, ox: -2.0, oyFromTop: 4.6 },
+    long: { col: 1, row: 0, w: 24.2, h: 19.8, ox: -0.8, oyFromTop: 6.2, splitBack: true, topClipRatio: 0.50 },
+    pigtails: { col: 2, row: 0, w: 24.8, h: 18.8, ox: -0.7, oyFromTop: 5.6, splitBack: true, topClipRatio: 0.50 },
+    bun: { col: 0, row: 1, w: 24.8, h: 19.0, ox: -1.4, oyFromTop: 5.0 },
+    braids: { col: 1, row: 1, w: 24.0, h: 20.2, ox: -0.6, oyFromTop: 6.4, splitBack: true, topClipRatio: 0.50 },
+    afro: { col: 2, row: 1, w: 23.6, h: 17.6, ox: 0.1, oyFromTop: 4.4 },
   };
 
   const cfg = isFemale ? femaleMap[p.cosmetics.hairStyle] : maleMap[p.cosmetics.hairStyle];
   if (!cfg) return;
 
-  // Si el peinado no usa capa trasera, saltamos el pase 'back'
   if (layer === 'back' && !cfg.splitBack) return;
 
-  // Posición exacta de la cabeza según pose (calibrado también para las tiras fluidas de 8 cuadros calvas de Google Flow!)
-  let hx = 0.6;
-  let hy = -23.4;
-  let extraRot = 0;
-  if (usingBaldRun8) {
-    // En player_chibi_male_bald_run8.png y player_chibi_female_bald_run8.png (drawH = 38.2), calibrado al píxel sobre frente y coronilla!
-    hx = isFemale ? 1.7 : 2.0;
-    hy = isFemale ? -24.7 : -24.5;
-  } else if (p.state === 'run' || p.state === 'jump') {
-    hx = isFemale ? 1.8 : 1.6;
-    hy = isFemale ? -22.4 : -22.6;
-  } else if (p.state === 'kick' || p.state === 'volley') {
-    hx = isFemale ? 2.2 : -0.4;
-    hy = isFemale ? -22.0 : -22.2;
-  } else if (p.state === 'slide') {
-    hx = isFemale ? -1.4 : -2.6;
-    hy = isFemale ? -19.0 : -18.0;
-    extraRot = -0.06;
-  } else if (p.state === 'hurt' || p.state === 'recover' || p.state === 'grabbed') {
-    hx = isFemale ? 0.8 : -2.4;
-    hy = isFemale ? -18.6 : -18.0;
-  } else if (p.state === 'hurricane') {
-    // Durante la batidora 360° calva, mostrar peinado solo en cuadros frontales (0..5) para no tapar la espalda
+  // Durante la batidora 360° calva, ocultar peinado en los cuadros de espalda (6..7)
+  if (p.state === 'hurricane') {
     const spinFrame = Math.floor(p.animTime * 22) % 8;
     if (spinFrame >= 6) return;
-    hx = 0.6;
-    hy = -22.2;
+  }
+
+  // ¡ANCLAJE AUTOMÁTICO AL CRÁNEO REAL DEL CUADRO ACTUAL! (Cero desfase en barredora, salto, patada o los 8 cuadros de carrera!)
+  let skullX = 0.6;
+  let skullTopY = -29.2;
+  let extraRot = 0;
+
+  if (autoHead) {
+    skullX = autoHead.skullX;
+    skullTopY = autoHead.skullTopY;
+    if (p.state === 'ko' || p.state === 'thrown') extraRot = -0.22;
+    else if (p.state === 'slide') extraRot = -0.05;
+  } else if (usingBaldRun8) {
+    skullX = isFemale ? 1.7 : 2.0;
+    skullTopY = isFemale ? -30.5 : -30.3;
+  } else if (p.state === 'slide') {
+    skullX = isFemale ? -1.4 : -2.6;
+    skullTopY = isFemale ? -24.8 : -23.8;
+    extraRot = -0.05;
   } else if (p.state === 'ko' || p.state === 'thrown') {
-    hx = -3.8;
-    hy = -17.4;
-    extraRot = -0.25;
+    skullX = -3.8;
+    skullTopY = -23.2;
+    extraRot = -0.22;
   }
 
   const cw = hairSheet.width / 3;
@@ -1535,12 +1686,12 @@ function drawIllustratedHairOverlay(
 
   ctx.save();
   ctx.imageSmoothingEnabled = !isPixelMode;
-  ctx.translate(hx + cfg.ox, hy + cfg.oy);
+  ctx.translate(skullX + cfg.ox, skullTopY + cfg.oyFromTop);
   if (extraRot !== 0) ctx.rotate(extraRot);
 
   if (layer === 'front' && cfg.splitBack) {
     // En el pase frontal, recortamos solo el flequillo superior para que la melena quede detrás de la cara y hombros!
-    const clipH = cfg.h * (cfg.topClipRatio ?? 0.46);
+    const clipH = cfg.h * (cfg.topClipRatio ?? 0.48);
     ctx.beginPath();
     ctx.rect(-cfg.w / 2, -cfg.h / 2, cfg.w, clipH);
     ctx.clip();
@@ -1561,11 +1712,29 @@ function drawIllustratedHairOverlay(
 }
 
 /** Dibuja accesorios (corona, gorra, gafas, banda, moño) y barbas cel-shaded calibrados al píxel sobre el sprite 2D HD / Pixel-Art */
-function drawSpriteHeadCosmetics(ctx: CanvasRenderingContext2D, p: RenderablePlayer): void {
+function drawSpriteHeadCosmetics(
+  ctx: CanvasRenderingContext2D,
+  p: RenderablePlayer,
+  autoHead: AutoHeadBox | null = null
+): void {
   if (p.state === 'ko' || p.state === 'thrown' || p.state === 'bicycle' || p.state === 'hurricane') return;
   const isRun = p.state === 'run';
-  const hx = p.state === 'slide' ? -1.2 : p.state === 'header' ? 3.2 : isRun ? 1.4 : 0.6;
-  const hy = p.state === 'slide' ? -19.5 : p.state === 'hurt' || p.state === 'recover' ? -18.5 : -23.5;
+  const hx = autoHead
+    ? autoHead.skullX
+    : p.state === 'slide'
+      ? -1.2
+      : p.state === 'header'
+        ? 3.2
+        : isRun
+          ? 1.4
+          : 0.6;
+  const hy = autoHead
+    ? autoHead.skullTopY + 5.6
+    : p.state === 'slide'
+      ? -19.5
+      : p.state === 'hurt' || p.state === 'recover'
+        ? -18.5
+        : -23.5;
   const wave = Math.sin(p.animTime * 12) * 1.1;
   const accColor = p.cosmetics.accessoryColor || '#facc15';
   const hairCol = p.cosmetics.hairColor || '#1e1b18';
