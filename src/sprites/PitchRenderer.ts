@@ -135,22 +135,55 @@ export function drawPitch(
   const boxW = 74;
   const boxH = 124;
   const boxTop = midY - Math.floor(boxH / 2);
+  const penSpotOffset = 14; // Distancia del punto penal al borde del área grande
+  const penArcR = 26;
+  // Ángulo exacto donde el círculo de radio 26 intercepta la línea vertical del área (cos(θ) = 14/26) — cero puntas salidas!
+  const penArcAngle = Math.acos(penSpotOffset / penArcR);
+
+  ctx.save();
+  ctx.lineCap = 'butt';
+  ctx.lineJoin = 'miter';
+
   ctx.strokeRect(L, boxTop, boxW, boxH);
   // Área chica izquierda
   ctx.strokeRect(L, midY - 40, 26, 80);
-  // Semicírculo área izquierda
+  // Punto penal izquierdo
   ctx.beginPath();
-  ctx.arc(L + boxW - 14, midY, 26, -Math.PI * 0.36, Math.PI * 0.36);
+  ctx.arc(L + boxW - penSpotOffset, midY, 1.6, 0, Math.PI * 2);
+  ctx.fill();
+  // Semicírculo área izquierda (exactamente al ras de la línea del área)
+  ctx.beginPath();
+  ctx.arc(L + boxW - penSpotOffset, midY, penArcR, -penArcAngle, penArcAngle);
   ctx.stroke();
 
   // Área grande derecha
   ctx.strokeRect(R - boxW, boxTop, boxW, boxH);
   // Área chica derecha
   ctx.strokeRect(R - 26, midY - 40, 26, 80);
-  // Semicírculo área derecha
+  // Punto penal derecho
   ctx.beginPath();
-  ctx.arc(R - boxW + 14, midY, 26, Math.PI - Math.PI * 0.36, Math.PI + Math.PI * 0.36);
+  ctx.arc(R - boxW + penSpotOffset, midY, 1.6, 0, Math.PI * 2);
+  ctx.fill();
+  // Semicírculo área derecha (exactamente al ras de la línea del área)
+  ctx.beginPath();
+  ctx.arc(R - boxW + penSpotOffset, midY, penArcR, Math.PI - penArcAngle, Math.PI + penArcAngle);
   ctx.stroke();
+
+  // Arcos de tiro de esquina en las 4 esquinas
+  const cornerR = 9;
+  ctx.beginPath();
+  ctx.arc(L, T, cornerR, 0, Math.PI * 0.5);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(R, T, cornerR, Math.PI * 0.5, Math.PI);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(R, B, cornerR, Math.PI, Math.PI * 1.5);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(L, B, cornerR, Math.PI * 1.5, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
 
   // Charcos ORGÁNICOS grandes de lluvia (~70% de la cancha) con reflejos y chisporroteo eléctrico!
   if (activePuddles && activePuddles.length > 0) {
