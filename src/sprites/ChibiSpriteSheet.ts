@@ -637,41 +637,19 @@ export function drawChibiSprite(ctx: CanvasRenderingContext2D, p: RenderablePlay
     ctx.translate(0, drawH * 0.45);
   }
 
-  // ¡Aura pegada EXACTAMENTE a la silueta real del personaje (cabeza, brazos, piernas) para Épico 2 (Morado) y Épico 3 (Rojo y Negro)!
+  // ¡Aura pegada EXACTAMENTE a la silueta real del personaje (cabeza, brazos, piernas) para Épico 2 (Morado Claro) y Épico 3 (Rojo y Negro)!
   if (showDbzKi && (isEgoKi || isCrimsonKi)) {
-    const now = performance.now() / 1000;
-    const flick = Math.sin(now * 18) * 0.5;
-    ctx.save();
-    // Capa exterior de llama siguiendo el contorno del sprite
-    ctx.shadowColor = isEgoKi ? '#d946ef' : '#dc2626';
-    ctx.shadowBlur = 9 + flick * 2;
-    ctx.globalAlpha = 0.92;
-    ctx.drawImage(
+    drawTintedSilhouetteAura(
+      ctx,
       activeSheet,
       col * cellW,
       row * cellH,
       cellW,
       cellH,
-      -drawW / 2 - 0.8,
-      -drawH + 1.2 + flick * 0.4,
-      drawW + 1.6,
-      drawH + 1.2
-    );
-    // Capa interior incandescente pegada al cuerpo (fucsia-blanco en Épico 2 / rojo-amarillo en Épico 3)
-    ctx.shadowColor = isEgoKi ? '#f5d0fe' : '#fb7185';
-    ctx.shadowBlur = 4.5;
-    ctx.drawImage(
-      activeSheet,
-      col * cellW,
-      row * cellH,
-      cellW,
-      cellH,
-      -drawW / 2,
-      -drawH + 2,
       drawW,
-      drawH
+      drawH,
+      isEgoKi ? 'purple' : 'crimson'
     );
-    ctx.restore();
   }
 
   ctx.drawImage(
@@ -726,6 +704,73 @@ export function drawChibiSprite(ctx: CanvasRenderingContext2D, p: RenderablePlay
   }
 
   return true;
+}
+
+let auraMaskCanvas: HTMLCanvasElement | null = null;
+let auraMaskCtx: CanvasRenderingContext2D | null = null;
+
+/**
+ * Dibuja un aura brillante que rodea y sigue EXACTAMENTE la silueta real del cuerpo del personaje
+ * (cabeza, cabello, brazos y piernas en movimiento — nunca un círculo!).
+ */
+function drawTintedSilhouetteAura(
+  ctx: CanvasRenderingContext2D,
+  sheet: HTMLCanvasElement,
+  sx: number,
+  sy: number,
+  sw: number,
+  sh: number,
+  drawW: number,
+  drawH: number,
+  tone: 'purple' | 'crimson'
+): void {
+  if (!auraMaskCanvas) {
+    auraMaskCanvas = document.createElement('canvas');
+    auraMaskCanvas.width = 96;
+    auraMaskCanvas.height = 96;
+    auraMaskCtx = auraMaskCanvas.getContext('2d');
+  }
+  if (!auraMaskCtx || !auraMaskCanvas) return;
+
+  const now = performance.now() / 1000;
+  const pulse = 1 + Math.sin(now * 10) * 0.03;
+  const mw = auraMaskCanvas.width;
+  const mh = auraMaskCanvas.height;
+
+  // 1. Extraer la silueta exacta del frame actual y teñirla de morado claro (o rojo ardiente)
+  auraMaskCtx.clearRect(0, 0, mw, mh);
+  auraMaskCtx.globalCompositeOperation = 'source-over';
+  auraMaskCtx.drawImage(sheet, sx, sy, sw, sh, 0, 0, mw, mh);
+  auraMaskCtx.globalCompositeOperation = 'source-in';
+  auraMaskCtx.fillStyle = tone === 'purple' ? '#e9d5ff' : '#fca5a5';
+  auraMaskCtx.fillRect(0, 0, mw, mh);
+  auraMaskCtx.globalCompositeOperation = 'source-over';
+
+  const outerGlow = tone === 'purple' ? '#c084fc' : '#ef4444';
+  const innerGlow = tone === 'purple' ? '#f5d0fe' : '#fef08a';
+
+  ctx.save();
+  // Capa exterior suave morado claro rodeando toda la figura (sin formar círculo!)
+  const outerScaleX = 1.24 * pulse;
+  const outerScaleY = 1.18 * pulse;
+  const ow = drawW * outerScaleX;
+  const oh = drawH * outerScaleY;
+  const cy = -drawH * 0.48 + 2;
+  ctx.shadowColor = outerGlow;
+  ctx.shadowBlur = 11;
+  ctx.globalAlpha = 0.72;
+  ctx.drawImage(auraMaskCanvas, 0, 0, mw, mh, -ow / 2, cy - oh / 2, ow, oh);
+
+  // Capa intermedia intensa pegada al contorno del cuerpo (cabeza, brazos y piernas)
+  const midScaleX = 1.13 * pulse;
+  const midScaleY = 1.09 * pulse;
+  const midW = drawW * midScaleX;
+  const midH = drawH * midScaleY;
+  ctx.shadowColor = innerGlow;
+  ctx.shadowBlur = 5.5;
+  ctx.globalAlpha = 0.88;
+  ctx.drawImage(auraMaskCanvas, 0, 0, mw, mh, -midW / 2, cy - midH / 2, midW, midH);
+  ctx.restore();
 }
 
 /** Dibuja 4 variantes distintas de llamas tribales curvas con puntas afiladas (estilo Ultra Ego!) */
