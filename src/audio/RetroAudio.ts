@@ -529,10 +529,9 @@ class RetroAudio {
       return;
     }
 
-    // 3) AVE FÉNIX -> Audio real de Ave Fénix en llamas!
+    // 3) AVE FÉNIX -> En el despegue del huevo solo chispazo/fuego suave; el grito real del Fénix suena al eclosionar arriba rumbo al arco!
     if (superType === 'phoenix') {
-      this.bgmDuckUntil = now + 2.8;
-      this.playSample('./assets/sfx_phoenix.mp3', 0.94);
+      this.tone(180, 420, 0.28, 'triangle', 0.14, 0);
       return;
     }
 

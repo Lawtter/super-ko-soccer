@@ -1028,6 +1028,7 @@ function update(dt: number): void {
           spawnBurst(ball.x, ball.y, ball.z, '#fde047', 16);
           spawnBurst(ball.x, ball.y, ball.z, '#f97316', 18);
           audio.superShot();
+          audio.playSample('./assets/sfx_phoenix.mp3', 0.94);
         }
         ball.vx = 250;
         ball.x += 250 * dt;

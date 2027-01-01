@@ -3714,6 +3714,7 @@ export class GameEngine {
             this.shakeTimer = Math.max(this.shakeTimer, 0.24);
             this.spawnImpact(this.ball.x, this.ball.y, this.ball.z, '#f97316', '#fde047', 1.4, '¡FÉNIX!', 0.06);
             audio.superShot();
+            audio.playSample('./assets/sfx_phoenix.mp3', 0.94);
           }
           const targetGoalX = this.getTargetGoalX(this.ball.lastTouchTeam);
           const distG = Math.abs(targetGoalX - this.ball.x);
