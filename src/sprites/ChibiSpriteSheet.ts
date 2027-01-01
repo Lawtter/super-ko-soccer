@@ -669,100 +669,119 @@ export function drawChibiSprite(ctx: CanvasRenderingContext2D, p: RenderablePlay
   return true;
 }
 
-/** Llama de Ki puntiaguda estilo Dragon Ball Z (Majin Vegeta SSJ2) flameando detrás del personaje */
+/** Aura estilo Majin Vegeta (DBZ SSJ2): cintas doradas-crema subiendo en espiral desde los pies (sin mancha opaca!) */
 function drawDbzKiBack(ctx: CanvasRenderingContext2D, isLegend: boolean): void {
   const now = performance.now() / 1000;
-  const f1 = Math.sin(now * 28) * 2.2;
-  const f2 = Math.cos(now * 23) * 2.0;
-
   ctx.save();
 
-  // Halo energético base
-  const glow = ctx.createRadialGradient(0, -16, 3, 0, -17, isLegend ? 26 : 22);
-  if (isLegend) {
-    glow.addColorStop(0, 'rgba(254, 240, 138, 0.72)');
-    glow.addColorStop(0.5, 'rgba(192, 132, 252, 0.36)');
-    glow.addColorStop(1, 'rgba(168, 85, 247, 0)');
-  } else {
-    glow.addColorStop(0, 'rgba(254, 240, 138, 0.65)');
-    glow.addColorStop(0.5, 'rgba(250, 204, 21, 0.3)');
-    glow.addColorStop(1, 'rgba(56, 189, 248, 0)');
-  }
-  ctx.fillStyle = glow;
+  // 1. Llamarada dorada-crema en la base de los pies (como en la referencia de Majin Vegeta!)
+  const footGrad = ctx.createRadialGradient(0, -2, 2, 0, -4, 18);
+  footGrad.addColorStop(0, 'rgba(254, 249, 195, 0.85)');
+  footGrad.addColorStop(0.5, isLegend ? 'rgba(192, 132, 252, 0.42)' : 'rgba(250, 204, 21, 0.48)');
+  footGrad.addColorStop(1, 'rgba(250, 204, 21, 0)');
+  ctx.fillStyle = footGrad;
   ctx.beginPath();
-  ctx.ellipse(0, -16, isLegend ? 22 : 19, isLegend ? 26 : 23, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, -2, 18, 8, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Llama exterior puntiaguda DBZ (5 lenguas de fuego/ki subiendo rápido)
-  const drawFlame = (w: number, h: number, fill: string, stroke: string) => {
-    ctx.fillStyle = fill;
-    ctx.strokeStyle = stroke;
-    ctx.lineWidth = 1.1;
-    ctx.beginPath();
-    ctx.moveTo(-w, 0);
-    ctx.lineTo(-w * 1.18, -h * 0.42 + f1 * 0.5);
-    ctx.lineTo(-w * 0.72, -h * 0.56);
-    ctx.lineTo(-w * 0.82, -h * 0.86 + f2);
-    ctx.lineTo(-w * 0.3, -h * 0.78);
-    ctx.lineTo(0, -h - f1);
-    ctx.lineTo(w * 0.3, -h * 0.78);
-    ctx.lineTo(w * 0.82, -h * 0.86 - f2);
-    ctx.lineTo(w * 0.72, -h * 0.56);
-    ctx.lineTo(w * 1.18, -h * 0.42 - f1 * 0.5);
-    ctx.lineTo(w, 0);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-  };
+  // 2. Cintas de Ki doradas-blancas curvadas subiendo desde los pies alrededor del cuerpo!
+  const ribbonCount = isLegend ? 4 : 3;
+  for (let i = 0; i < ribbonCount; i++) {
+    const phase = (now * 2.6 + i / ribbonCount) % 1;
+    const side = i % 2 === 0 ? -1 : 1;
+    const alpha = Math.sin(phase * Math.PI) * 0.85;
+    const yStart = 2 - phase * 10;
+    const yMid = -12 - phase * 14;
+    const yEnd = -24 - phase * 16;
+    const xStart = side * (12 - phase * 3);
+    const xCtrl = side * (19 + Math.sin(now * 14 + i) * 3);
+    const xEnd = side * (6 + phase * 8);
 
-  if (isLegend) {
-    drawFlame(15.5, 42, 'rgba(192, 132, 252, 0.36)', 'rgba(244, 114, 182, 0.75)');
-    drawFlame(11.5, 36, 'rgba(253, 224, 71, 0.42)', 'rgba(254, 249, 195, 0.85)');
-  } else {
-    drawFlame(14.5, 39, 'rgba(250, 204, 21, 0.34)', 'rgba(253, 224, 71, 0.82)');
-    drawFlame(10.5, 33, 'rgba(254, 249, 195, 0.4)', 'rgba(125, 211, 252, 0.72)');
+    // Halo dorado suave de la cinta
+    ctx.strokeStyle = isLegend && i === 3
+      ? `rgba(216, 180, 254, ${alpha * 0.7})`
+      : `rgba(253, 224, 71, ${alpha * 0.72})`;
+    ctx.lineWidth = 3.2 * (1 - phase * 0.45);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(xStart, yStart);
+    ctx.quadraticCurveTo(xCtrl, yMid, xEnd, yEnd);
+    ctx.stroke();
+
+    // Filo crema-blanco interior afilado
+    ctx.strokeStyle = `rgba(254, 252, 232, ${alpha})`;
+    ctx.lineWidth = 1.15 * (1 - phase * 0.4);
+    ctx.stroke();
   }
 
   ctx.restore();
 }
 
-/** Rayos bio-eléctricos cian-blancos estilo Majin Vegeta SSJ2 saltando en zigzag alrededor del cuerpo! */
+/** Rayos bio-eléctricos cian-blancos ramificados en arco estilo Majin Vegeta SSJ2! */
 function drawDbzKiLightningFront(ctx: CanvasRenderingContext2D, isLegend: boolean): void {
   const now = performance.now() / 1000;
-  const tick = Math.floor(now * 18); // parpadeo eléctrico rápido de anime!
+  const tick = Math.floor(now * 16);
   ctx.save();
 
-  const boltCount = isLegend ? 3 : 2;
-  for (let b = 0; b < boltCount; b++) {
-    // Cada rayo aparece y cambia de posición bruscamente como electricidad real de DBZ
-    const phase = (tick + b * 5) % 4;
-    if (phase === 3) continue; // breve pausa de 1 tick para efecto chispa orgánica
+  // Arcos eléctricos finos y quebrados saltando alrededor de hombros, cabeza y piernas (exacto a Majin Vegeta!)
+  const arcCount = isLegend ? 4 : 3;
+  for (let b = 0; b < arcCount; b++) {
+    const cycle = (tick + b * 3) % 5;
+    if (cycle === 4) continue; // micro-parpadeo orgánico de chispa
 
-    const side = b === 0 ? -1 : b === 1 ? 1 : (tick % 2 === 0 ? -1 : 1);
-    const seed = tick * 13.7 + b * 7.3;
-    const x0 = side * (9 + (Math.sin(seed) * 3));
-    const y0 = -32 + Math.cos(seed * 1.3) * 4;
-    const x1 = side * (5 + Math.cos(seed * 1.9) * 4);
-    const y1 = -22 + Math.sin(seed * 2.1) * 3;
-    const x2 = side * (12 + Math.sin(seed * 2.7) * 3);
-    const y2 = -13 + Math.cos(seed * 1.5) * 3;
-    const x3 = side * (6 + Math.cos(seed * 3.1) * 4);
-    const y3 = -3;
+    const seed = tick * 17.3 + b * 11.1;
+    const baseAngle = (b / arcCount) * Math.PI * 2 + Math.sin(seed * 0.3) * 0.9;
+    const cx = 0;
+    const cy = -18;
+    const r0 = 10 + (Math.abs(Math.sin(seed)) * 4);
+    const r1 = r0 + 5 + Math.abs(Math.cos(seed * 1.4)) * 4;
+    const span = 0.85 + Math.abs(Math.sin(seed * 1.9)) * 0.6;
 
-    // Resplandor cian/eléctrico exterior del rayo
-    ctx.strokeStyle = isLegend && b === 2 ? 'rgba(244, 114, 182, 0.85)' : 'rgba(56, 189, 248, 0.88)';
-    ctx.lineWidth = 2.4;
+    // 4 segmentos quebrados en arco alrededor del cuerpo
+    const pts: Array<{ x: number; y: number }> = [];
+    for (let s = 0; s <= 4; s++) {
+      const t = s / 4;
+      const a = baseAngle + t * span;
+      const jitterR = s === 0 || s === 4 ? 0 : Math.sin(seed * 2.7 + s * 4.1) * 4.2;
+      const rad = r0 + (r1 - r0) * Math.sin(t * Math.PI) + jitterR;
+      pts.push({
+        x: cx + Math.cos(a) * rad * 1.05,
+        y: cy + Math.sin(a) * rad * 1.25,
+      });
+    }
+
+    // Resplandor eléctrico azul celeste intenso
+    ctx.strokeStyle = isLegend && b === 3 ? 'rgba(216, 180, 254, 0.9)' : 'rgba(56, 189, 248, 0.92)';
+    ctx.lineWidth = 2.3;
     ctx.lineJoin = 'miter';
+    ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(x0, y0);
-    ctx.lineTo(x1, y1);
-    ctx.lineTo(x2, y2);
-    ctx.lineTo(x3, y3);
+    pts.forEach((pt, idx) => {
+      if (idx === 0) ctx.moveTo(pt.x, pt.y);
+      else ctx.lineTo(pt.x, pt.y);
+    });
     ctx.stroke();
 
-    // Núcleo blanco-dorado ultra brillante del rayo
+    // Ramita secundaria bifurcada (detalle clásico de rayos de Majin Vegeta!)
+    const mid = pts[2];
+    const forkX = mid.x + Math.cos(baseAngle + 0.5) * 6.5;
+    const forkY = mid.y + Math.sin(baseAngle + 0.5) * 6.5;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(mid.x, mid.y);
+    ctx.lineTo(forkX, forkY);
+    ctx.stroke();
+
+    // Núcleo blanco puro ultra afilado
     ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 1.05;
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    pts.forEach((pt, idx) => {
+      if (idx === 0) ctx.moveTo(pt.x, pt.y);
+      else ctx.lineTo(pt.x, pt.y);
+    });
+    ctx.moveTo(mid.x, mid.y);
+    ctx.lineTo(forkX, forkY);
     ctx.stroke();
   }
 
