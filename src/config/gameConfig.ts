@@ -32,11 +32,11 @@ export const GAME_CONFIG = {
 
   // Física 2.5D
   GRAVITY: 400,
-  PLAYER_JUMP_VEL: 78, // Salto atlético realista (~12.5px de altura, sin flotar demasiado arriba)
-  PLAYER_JUMP_BALL_VEL: 82, // Salto con balón (~13.5px)
-  PLAYER_JUMP_GRAVITY: 270, // Caída más natural y ágil
-  PLAYER_JUMP_APEX_THRESHOLD: 26, // Rango corto cerca de la cima
-  PLAYER_JUMP_APEX_MULT: 0.65, // Pequeña pausa en la cima para conectar batidora/chilena sin flotar de más
+  PLAYER_JUMP_VEL: 88, // Punto dulce: un poco más alto (~18px) y cómodo para batidora/chilena
+  PLAYER_JUMP_BALL_VEL: 92, // Salto con balón (~19.5px)
+  PLAYER_JUMP_GRAVITY: 230, // Caída suave para buen control aéreo
+  PLAYER_JUMP_APEX_THRESHOLD: 40, // Ventana amplia sostenida en la cima del salto
+  PLAYER_JUMP_APEX_MULT: 0.42, // Más tiempo flotando en la cima para activar fácil la Batidora o golpe aéreo!
   BALL_RADIUS: 4.5,
   BALL_GROUND_FRICTION: 0.978,
   BALL_AIR_DRAG: 0.994,
