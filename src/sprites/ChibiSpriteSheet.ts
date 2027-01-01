@@ -329,7 +329,9 @@ export function drawPixelArtSprite(ctx: CanvasRenderingContext2D, p: RenderableP
   let offsetY = 0;
   let scaleX = 1;
   let scaleY = 1;
-  const drawH = 34;
+  // La hoja pixel masculina tiene un poco más de margen verde interno -> compensamos drawH para que mida EXACTO igual que HD y Femenino!
+  const drawH = isFemale ? 34 : 38.5;
+  const footAdjustY = isFemale ? 0 : 2.2;
 
   if (p.state === 'ko' || p.state === 'thrown') {
     col = 2;
@@ -381,7 +383,7 @@ export function drawPixelArtSprite(ctx: CanvasRenderingContext2D, p: RenderableP
   const drawW = drawH * (cellW / cellH);
   ctx.save();
   ctx.imageSmoothingEnabled = false;
-  ctx.translate(0, offsetY);
+  ctx.translate(0, offsetY + footAdjustY);
   ctx.scale(scaleX, scaleY);
   if (rot !== 0) {
     ctx.translate(0, -drawH * 0.45);
@@ -488,7 +490,7 @@ export function drawChibiSprite(ctx: CanvasRenderingContext2D, p: RenderablePlay
     cellH = hurricane8Sheet.height;
     col = Math.floor(p.animTime * 22) % 8;
     row = 0;
-    drawH = 36;
+    drawH = 34;
     offsetY = -2;
   } else if (p.state === 'hurricane' && actionsSheet) {
     // ¡ANIMACIÓN GIRATORIA 360° DE BATIDORA CON ESTELA DE VIENTO!
@@ -572,7 +574,7 @@ export function drawChibiSprite(ctx: CanvasRenderingContext2D, p: RenderablePlay
         : Math.floor(p.animTime * 11) % 8;
     row = 0;
     const isJogging = (p.moveSpeed ?? 65) < 44;
-    drawH = 35;
+    drawH = 34;
     offsetY = isJogging ? 0 : -0.5;
     rot = isJogging ? -0.04 : 0.03;
   } else if (p.state === 'run' || p.state === 'jump') {
