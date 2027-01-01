@@ -50,6 +50,8 @@ export class InputManager {
   private pendingB = 0;
   private pendingC = 0;
   private pendingCTapMs = 0;
+  private recentATapMs = 0;
+  private recentBTapMs = 0;
   private cHoldMs = 0;
   private cHoldFired = false;
   private suppressReleaseChord = false;
@@ -357,7 +359,12 @@ export class InputManager {
     const rawAEdge = aHeld && !this.prevA;
     const rawBEdge = bHeld && !this.prevB;
     const rawCEdge = cHeld && !this.prevJump;
+    const rawARelease = !aHeld && this.prevA;
+    const rawBRelease = !bHeld && this.prevB;
     const rawCRelease = !cHeld && this.prevJump;
+
+    if (this.recentATapMs > 0) this.recentATapMs = Math.max(0, this.recentATapMs - elapsedMs);
+    if (this.recentBTapMs > 0) this.recentBTapMs = Math.max(0, this.recentBTapMs - elapsedMs);
 
     if (heldCount < 2) {
       this.suppressReleaseChord = false;
@@ -391,8 +398,14 @@ export class InputManager {
           this.pendingC = 0;
           this.cHoldFired = true;
           this.suppressReleaseChord = true;
+        } else if (this.pendingA > 0 || this.recentATapMs > 0) {
+          // ¡DOBLE TOQUE RÁPIDO EN A -> BARRIDA INSTANTÁNEA (0 ms de espera)!
+          this.pendingA = 0;
+          this.recentATapMs = 0;
+          aJustPressed = true;
         } else {
           this.pendingA = CHORD_WINDOW_MS;
+          this.recentATapMs = 240;
         }
       }
       if (rawBEdge && !abJustPressed) {
@@ -403,9 +416,25 @@ export class InputManager {
           this.pendingC = 0;
           this.cHoldFired = true;
           this.suppressReleaseChord = true;
+        } else if (this.pendingB > 0 || this.recentBTapMs > 0) {
+          // ¡DOBLE TOQUE RÁPIDO EN B -> AGARRE / TIRO INSTANTÁNEO (0 ms de espera)!
+          this.pendingB = 0;
+          this.recentBTapMs = 0;
+          bJustPressed = true;
         } else {
           this.pendingB = CHORD_WINDOW_MS;
+          this.recentBTapMs = 240;
         }
+      }
+
+      // Si suelta rápido A o B sin arrastrar (toque limpio), dispara de inmediato sin esperar el resto de la ventana!
+      if (!abJustPressed && rawARelease && this.pendingA > 0) {
+        this.pendingA = 0;
+        aJustPressed = true;
+      }
+      if (!abJustPressed && rawBRelease && this.pendingB > 0) {
+        this.pendingB = 0;
+        bJustPressed = true;
       }
       if (rawCEdge && !abJustPressed) {
         if (this.pendingA > 0 || this.pendingB > 0 || aHeld || bHeld) {
