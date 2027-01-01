@@ -12,6 +12,21 @@ class RetroAudio {
   private beesNodes: { sources: AudioScheduledSourceNode[]; gain: GainNode } | null = null;
   private stompTimer: number | null = null;
   private quakeNodes: { sources: AudioScheduledSourceNode[]; gain: GainNode; crackTimer: number } | null = null;
+  private sampleCache = new Map<string, HTMLAudioElement>();
+
+  /** Reproduce un archivo de audio real (.mp3/.wav) desde ./assets/ respetando el botón de silencio */
+  public playSample(url: string, volume = 0.85): void {
+    if (this.muted || typeof Audio === 'undefined') return;
+    let base = this.sampleCache.get(url);
+    if (!base) {
+      base = new Audio(url);
+      base.preload = 'auto';
+      this.sampleCache.set(url, base);
+    }
+    const inst = base.cloneNode(true) as HTMLAudioElement;
+    inst.volume = Math.max(0, Math.min(1, volume));
+    inst.play().catch(() => {});
+  }
 
   private ensure(): AudioContext | null {
     if (this.muted) return null;
@@ -652,83 +667,11 @@ class RetroAudio {
     punch.start(now);
     punch.stop(now + 0.28);
 
-    // 1) T-REX -> ¡RUGIDO DE CAZA ATERRADOR + CHILLIDO JURÁSICO + PISADAS GIGANTES CONTINUAS!
+    // 1) T-REX -> ¡AUDIO REAL DE RUGIDO T-REX + PISADAS GIGANTES CONTINUAS!
     if (superType === 'trex') {
+      this.bgmDuckUntil = now + 3.2;
       this.startStompLoop('trex');
-      const dist = ctx.createWaveShaper();
-      dist.curve = this.makeDistortionCurve(85);
-
-      // Gruñido inicial de acecho/caza (0.0s..0.22s) -> ¡estalla en chillido depredador aterrador!
-      const hunt = ctx.createOscillator();
-      const shriek = ctx.createOscillator();
-      const vib = ctx.createOscillator();
-      const vibG = ctx.createGain();
-
-      hunt.type = 'sawtooth';
-      hunt.frequency.setValueAtTime(140, now);
-      hunt.frequency.exponentialRampToValueAtTime(240, now + 0.18);
-      hunt.frequency.exponentialRampToValueAtTime(72, now + 1.35);
-
-      shriek.type = 'sawtooth';
-      shriek.frequency.setValueAtTime(480, now + 0.12);
-      shriek.frequency.exponentialRampToValueAtTime(1480, now + 0.26); // ¡Chillido de caza desgarrador!
-      shriek.frequency.exponentialRampToValueAtTime(980, now + 0.72);
-      shriek.frequency.exponentialRampToValueAtTime(320, now + 1.35);
-
-      vib.frequency.setValueAtTime(38, now);
-      vibG.gain.setValueAtTime(145, now);
-      vib.connect(vibG);
-      vibG.connect(shriek.frequency);
-
-      const formant = ctx.createBiquadFilter();
-      formant.type = 'bandpass';
-      formant.frequency.setValueAtTime(1350, now + 0.12);
-      formant.frequency.exponentialRampToValueAtTime(520, now + 1.32);
-      formant.Q.value = 2.6;
-
-      const sg = ctx.createGain();
-      sg.gain.setValueAtTime(0.02, now + 0.12);
-      sg.gain.linearRampToValueAtTime(0.42, now + 0.24);
-      sg.gain.setValueAtTime(0.36, now + 0.75);
-      sg.gain.exponentialRampToValueAtTime(0.001, now + 1.42);
-
-      shriek.connect(dist);
-      dist.connect(formant);
-      formant.connect(sg);
-      sg.connect(ctx.destination);
-      shriek.start(now + 0.12);
-      vib.start(now + 0.12);
-      shriek.stop(now + 1.44);
-      vib.stop(now + 1.44);
-
-      const hg = ctx.createGain();
-      hg.gain.setValueAtTime(0.36, now);
-      hg.gain.exponentialRampToValueAtTime(0.001, now + 1.38);
-      const hlp = ctx.createBiquadFilter();
-      hlp.type = 'lowpass';
-      hlp.frequency.value = 460;
-      hunt.connect(hlp);
-      hlp.connect(hg);
-      hg.connect(ctx.destination);
-      hunt.start(now);
-      hunt.stop(now + 1.4);
-
-      // Aliento salvaje de depredador
-      const breath = makeNoise(1.3);
-      const bbp = ctx.createBiquadFilter();
-      bbp.type = 'bandpass';
-      bbp.frequency.setValueAtTime(1100, now + 0.12);
-      bbp.frequency.exponentialRampToValueAtTime(340, now + 1.3);
-      bbp.Q.value = 1.4;
-      const bg = ctx.createGain();
-      bg.gain.setValueAtTime(0.02, now + 0.12);
-      bg.gain.linearRampToValueAtTime(0.32, now + 0.24);
-      bg.gain.exponentialRampToValueAtTime(0.001, now + 1.35);
-      breath.connect(bbp);
-      bbp.connect(bg);
-      bg.connect(ctx.destination);
-      breath.start(now + 0.12);
-      breath.stop(now + 1.38);
+      this.playSample('./assets/sfx_trex_roar.mp3', 0.92);
       return;
     }
 
