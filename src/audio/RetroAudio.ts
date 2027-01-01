@@ -882,7 +882,82 @@ class RetroAudio {
       return;
     }
 
-    // 15) FUEGO / METEORITO / COHETE / CLÁSICO / RELÁMPAGO -> Paso supersónico de avión / cometa en llamas!
+    // 14B) COHETE -> Fase 1: Despegue de cohete rugiendo -> Fase 2: ¡RUPTURA DE LA BARRERA DEL SONIDO + paso supersónico!
+    if (superType === 'rocket') {
+      this.bgmDuckUntil = now + 1.85;
+
+      // FASE 1 (0.0s..0.60s): Encendido y despegue de cohete espacial (turbinas + estruendo grave creciente)
+      const liftoff = makeNoise(0.66);
+      const liftDist = ctx.createWaveShaper();
+      liftDist.curve = this.makeDistortionCurve(35);
+      const liftLp = ctx.createBiquadFilter();
+      liftLp.type = 'lowpass';
+      liftLp.frequency.setValueAtTime(190, now);
+      liftLp.frequency.exponentialRampToValueAtTime(1150, now + 0.52);
+      const liftG = ctx.createGain();
+      liftG.gain.setValueAtTime(0.05, now);
+      liftG.gain.linearRampToValueAtTime(0.46, now + 0.48);
+      liftG.gain.exponentialRampToValueAtTime(0.06, now + 0.64);
+      liftoff.connect(liftDist);
+      liftDist.connect(liftLp);
+      liftLp.connect(liftG);
+      liftG.connect(ctx.destination);
+      liftoff.start(now);
+      liftoff.stop(now + 0.66);
+
+      // Vibración grave del propulsor al despegar
+      const thrust = ctx.createOscillator();
+      const thrustG = ctx.createGain();
+      thrust.type = 'sawtooth';
+      thrust.frequency.setValueAtTime(52, now);
+      thrust.frequency.exponentialRampToValueAtTime(118, now + 0.54);
+      const tlp = ctx.createBiquadFilter();
+      tlp.type = 'lowpass';
+      tlp.frequency.value = 220;
+      thrustG.gain.setValueAtTime(0.28, now);
+      thrustG.gain.exponentialRampToValueAtTime(0.001, now + 0.58);
+      thrust.connect(tlp);
+      tlp.connect(thrustG);
+      thrustG.connect(ctx.destination);
+      thrust.start(now);
+      thrust.stop(now + 0.6);
+
+      // FASE 2 (0.56s): ¡RUPTURA DE LA BARRERA DEL SONIDO (doble estallido supersónico "CRACK-BOOM!")!
+      const boomT = now + 0.56;
+      [0, 0.055].forEach((offset, idx) => {
+        const sb = ctx.createOscillator();
+        const sbG = ctx.createGain();
+        sb.type = 'sine';
+        sb.frequency.setValueAtTime(idx === 0 ? 185 : 135, boomT + offset);
+        sb.frequency.exponentialRampToValueAtTime(22, boomT + offset + 0.34);
+        sbG.gain.setValueAtTime(idx === 0 ? 0.62 : 0.48, boomT + offset);
+        sbG.gain.exponentialRampToValueAtTime(0.001, boomT + offset + 0.42);
+        sb.connect(sbG);
+        sbG.connect(ctx.destination);
+        sb.start(boomT + offset);
+        sb.stop(boomT + offset + 0.45);
+      });
+
+      // Estela de desplazamiento supersónico (avión rompiendo el aire tras el boom!)
+      const passDur = 1.18;
+      const jet = makeNoise(passDur);
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.Q.value = 2.2;
+      bp.frequency.setValueAtTime(3400, boomT);
+      bp.frequency.exponentialRampToValueAtTime(190, boomT + passDur);
+      const jg = ctx.createGain();
+      jg.gain.setValueAtTime(0.5, boomT);
+      jg.gain.exponentialRampToValueAtTime(0.001, boomT + passDur);
+      jet.connect(bp);
+      bp.connect(jg);
+      jg.connect(ctx.destination);
+      jet.start(boomT);
+      jet.stop(boomT + passDur + 0.02);
+      return;
+    }
+
+    // 15) FUEGO / METEORITO / CLÁSICO / RELÁMPAGO -> Paso supersónico de avión / cometa en llamas!
     const dur = 1.25;
     const jet = makeNoise(dur);
     const bp = ctx.createBiquadFilter();
