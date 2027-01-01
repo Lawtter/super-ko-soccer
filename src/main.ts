@@ -349,6 +349,8 @@ const PRO_LOADING_TIPS: string[] = [
   '📍 Toca 1 vez sobre un compañero aliado en la cancha y luego toca cualquier punto del césped para enviarlo a correr y desmarcarse.',
   '🛡️ Un Súper Tiro gasta 3 puntos: si el arquero tiene toda su vida queda en 1 raya y tarda 25s en recuperar cada raya.',
   '💥 Si estrellas a un rival agarrado contra el muro o contra otro jugador, quedará 2 segundos extra fuera de combate.',
+  '❄️ Pista de Hielo: ¡Las barredoras y los agarres tienen mayor alcance porque te deslizas sobre el hielo!',
+  '⭐ Compra jugadores estrella en la Tienda (con habilidad y Súper Tiro propio) y cámbialos de posición en el Entretiempo.',
 ];
 
 let loadingTipTimer: number | null = null;

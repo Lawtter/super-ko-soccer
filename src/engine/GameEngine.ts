@@ -957,8 +957,8 @@ export class GameEngine {
         if (p.z > 2 || p.koTimer > 0) continue;
         const spd = Math.hypot(p.vx, p.vy);
         if (spd < 32) continue;
-        const isSlide = p.state === 'slide';
-        const chance = isSlide ? 0.55 : 0.14;
+        const isSlide = p.state === 'slide' || (this.pitch.id === 'ice' && p.state === 'shoulder');
+        const chance = isSlide ? (this.pitch.id === 'ice' ? 0.8 : 0.55) : 0.14;
         if (Math.random() > chance) continue;
 
         if (this.pitch.id === 'storm' && this.isOnWetPuddle(p.x, p.y)) {
