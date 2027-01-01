@@ -713,10 +713,6 @@ function drawDbzKiBack(ctx: CanvasRenderingContext2D, isLegend: boolean): void {
   ctx.fillStyle = flameGrad;
   ctx.fill();
 
-  ctx.strokeStyle = isLegend ? 'rgba(253, 224, 71, 0.72)' : 'rgba(254, 240, 138, 0.68)';
-  ctx.lineWidth = 1.4;
-  ctx.stroke();
-
   // 3. Base luminosa constante en los pies
   const footGrad = ctx.createRadialGradient(0, -1, 2, 0, -2, 16);
   footGrad.addColorStop(0, 'rgba(254, 249, 195, 0.75)');
