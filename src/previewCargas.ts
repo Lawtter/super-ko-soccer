@@ -10,9 +10,9 @@ interface SlotItem {
 
 const LEVELS = [
   { level: 0, title: '0 Cargas (Base)', sub: 'Sin carga de batidora', cls: '' },
-  { level: 1, title: '⚡ +1 Carga', sub: 'Anillo dorado + 1 orbe en piso', cls: 'lvl1' },
-  { level: 2, title: '⚡ +2 Cargas', sub: 'Doble anillo cian + 2 orbes (Tiro arco a arco)', cls: 'lvl2' },
-  { level: 3, title: '👑 +3 MAX', sub: 'Anillo carmesí-dorado + 3 orbes (Overdrive)', cls: 'lvl3' },
+  { level: 1, title: '⚡ +1 Carga', sub: '🟡 1 bola electrificada amarilla', cls: 'lvl1' },
+  { level: 2, title: '⚡ +2 Cargas', sub: '🟡 Amarilla + 🔵 Azul Claro (arco a arco)', cls: 'lvl2' },
+  { level: 3, title: '👑 +3 MAX', sub: '🟡 Amarilla + 🔵 Azul Claro + 🟣 Morado Oscuro', cls: 'lvl3' },
 ];
 
 const slots: SlotItem[] = [];

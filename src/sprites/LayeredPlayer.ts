@@ -1645,18 +1645,20 @@ function drawPlayerOverdriveBack(
     ctx.arc(ox, oy, orbR, 0, Math.PI * 2);
     ctx.fill();
 
-    // Chispitas eléctricas crepitando alrededor de cada bola!
-    for (let s = 0; s < 3; s++) {
-      const sa = (tick * 1.9 + i * 2.3 + s * 2.1) % (Math.PI * 2);
-      const x1 = ox + Math.cos(sa) * (orbR - 0.3);
-      const y1 = oy + Math.sin(sa) * (orbR - 0.3);
-      const xm = ox + Math.cos(sa + 0.35) * (orbR + 2.1);
-      const ym = oy + Math.sin(sa + 0.35) * (orbR + 2.1);
-      const x2 = ox + Math.cos(sa - 0.15) * (orbR + 3.4);
-      const y2 = oy + Math.sin(sa - 0.15) * (orbR + 3.4);
+    // Pequeñas chispas eléctricas finas + punticos brillantes saltando alrededor de cada bola!
+    for (let s = 0; s < 4; s++) {
+      const sparkOn = (tick + i * 2 + s) % 3 !== 0;
+      if (!sparkOn) continue;
+      const sa = (tick * 1.7 + i * 2.3 + s * 1.57) % (Math.PI * 2);
+      const x1 = ox + Math.cos(sa) * (orbR - 0.2);
+      const y1 = oy + Math.sin(sa) * (orbR - 0.2);
+      const xm = ox + Math.cos(sa + 0.28) * (orbR + 1.5);
+      const ym = oy + Math.sin(sa + 0.28) * (orbR + 1.5);
+      const x2 = ox + Math.cos(sa - 0.12) * (orbR + 2.5);
+      const y2 = oy + Math.sin(sa - 0.12) * (orbR + 2.5);
 
       ctx.strokeStyle = pal.spark;
-      ctx.lineWidth = 1.25;
+      ctx.lineWidth = 0.95;
       ctx.beginPath();
       ctx.moveTo(x1, y1);
       ctx.lineTo(xm, ym);
@@ -1664,8 +1666,16 @@ function drawPlayerOverdriveBack(
       ctx.stroke();
 
       ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 0.6;
+      ctx.lineWidth = 0.45;
       ctx.stroke();
+
+      // Puntico de chispa desprendiéndose de la bola
+      const dotX = ox + Math.cos(sa + 0.45) * (orbR + 2.9);
+      const dotY = oy + Math.sin(sa + 0.45) * (orbR + 2.9);
+      ctx.fillStyle = s % 2 === 0 ? '#ffffff' : pal.spark;
+      ctx.beginPath();
+      ctx.arc(dotX, dotY, 0.7, 0, Math.PI * 2);
+      ctx.fill();
     }
   }
 
