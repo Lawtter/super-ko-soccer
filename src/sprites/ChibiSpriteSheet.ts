@@ -662,83 +662,159 @@ export function drawChibiSprite(ctx: CanvasRenderingContext2D, p: RenderablePlay
   return true;
 }
 
-/** Dibuja accesorios (corona, gorra, gafas, banda, moño) y barbas cel-shaded sobre el sprite 2D HD / Pixel-Art */
+/** Dibuja accesorios (corona, gorra, gafas, banda, moño) y barbas cel-shaded calibrados al píxel sobre el sprite 2D HD / Pixel-Art */
 function drawSpriteHeadCosmetics(ctx: CanvasRenderingContext2D, p: RenderablePlayer): void {
-  if (p.state === 'ko' || p.state === 'thrown' || p.state === 'bicycle') return;
-  const hx = p.state === 'slide' ? -1.5 : p.state === 'header' ? 3 : 0.5;
-  const hy = p.state === 'slide' ? -20 : p.state === 'hurt' || p.state === 'recover' ? -19 : -25;
-  const wave = Math.sin(p.animTime * 12) * 1.4;
+  if (p.state === 'ko' || p.state === 'thrown' || p.state === 'bicycle' || p.state === 'hurricane') return;
+  const isRun = p.state === 'run';
+  const hx = p.state === 'slide' ? -1.2 : p.state === 'header' ? 3.2 : isRun ? 1.4 : 0.6;
+  const hy = p.state === 'slide' ? -19.5 : p.state === 'hurt' || p.state === 'recover' ? -18.5 : -23.5;
+  const wave = Math.sin(p.animTime * 12) * 1.1;
   const accColor = p.cosmetics.accessoryColor || '#facc15';
+  const hairCol = p.cosmetics.hairColor || '#1e1b18';
 
-  // Barba (solo masculino)
+  ctx.save();
+
+  // 1) Barba pegada a la línea real de la mandíbula (solo masculino)
   if (p.cosmetics.gender !== 'female' && p.cosmetics.beard && p.cosmetics.beard !== 'none') {
-    ctx.fillStyle = p.cosmetics.hairColor || '#1e1b18';
+    ctx.fillStyle = hairCol;
+    ctx.strokeStyle = 'rgba(9, 13, 22, 0.78)';
+    ctx.lineWidth = 0.65;
     if (p.cosmetics.beard === 'full') {
+      // Barba completa perfilada pegada a la línea real de la mandíbula (sin tapar la mejilla!)
       ctx.beginPath();
-      ctx.arc(hx + 2.2, hy + 6.8, 3.2, 0.1, Math.PI - 0.1);
+      ctx.moveTo(hx - 2.2, hy + 4.0);
+      ctx.quadraticCurveTo(hx - 1.2, hy + 6.6, hx + 1.4, hy + 6.8);
+      ctx.quadraticCurveTo(hx + 3.4, hy + 6.5, hx + 3.8, hy + 4.7);
+      ctx.lineTo(hx + 2.9, hy + 4.8);
+      ctx.quadraticCurveTo(hx + 1.4, hy + 5.7, hx - 1.0, hy + 4.6);
+      ctx.closePath();
       ctx.fill();
+      ctx.stroke();
     } else if (p.cosmetics.beard === 'goatee') {
-      ctx.fillRect(hx + 1.5, hy + 7.2, 2.4, 2.2);
+      // Candado limpio en el mentón
+      ctx.beginPath();
+      ctx.roundRect(hx + 0.5, hy + 5.3, 2.0, 1.5, 0.7);
+      ctx.fill();
+      ctx.stroke();
     } else if (p.cosmetics.beard === 'stubble') {
-      ctx.globalAlpha = 0.55;
-      ctx.fillRect(hx + 0.8, hy + 7.4, 3.4, 1.3);
+      // Barba corta sutil
+      ctx.globalAlpha = 0.45;
+      ctx.beginPath();
+      ctx.moveTo(hx - 1.6, hy + 4.8);
+      ctx.quadraticCurveTo(hx + 1.2, hy + 6.6, hx + 3.5, hy + 5.2);
+      ctx.lineTo(hx + 3.0, hy + 4.7);
+      ctx.quadraticCurveTo(hx + 1.2, hy + 5.7, hx - 0.8, hy + 4.5);
+      ctx.closePath();
+      ctx.fill();
       ctx.globalAlpha = 1;
     }
   }
 
-  // Accesorios de cabeza
+  // 2) Accesorios de cabeza calibrados sobre ojos, frente, coronilla y nuca
   const acc = p.cosmetics.accessory;
   if (acc === 'crown') {
+    // Corona dorada elegante inclinada en la coronilla
+    ctx.save();
+    ctx.translate(hx - 0.2, hy - 5.2);
+    ctx.rotate(-0.08);
     ctx.fillStyle = '#facc15';
     ctx.strokeStyle = '#78350f';
-    ctx.lineWidth = 1;
+    ctx.lineWidth = 0.85;
     ctx.beginPath();
-    ctx.moveTo(hx - 4.5, hy - 3.5);
-    ctx.lineTo(hx - 5.2, hy - 8.2);
-    ctx.lineTo(hx - 2, hy - 5.6);
-    ctx.lineTo(hx, hy - 9.2);
-    ctx.lineTo(hx + 2.2, hy - 5.6);
-    ctx.lineTo(hx + 5.2, hy - 8.2);
-    ctx.lineTo(hx + 4.5, hy - 3.5);
+    ctx.moveTo(-3.4, 0.6);
+    ctx.lineTo(-4.0, -3.2);
+    ctx.lineTo(-1.5, -1.2);
+    ctx.lineTo(0, -4.0);
+    ctx.lineTo(1.6, -1.2);
+    ctx.lineTo(4.0, -3.2);
+    ctx.lineTo(3.4, 0.6);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
+    // Joyita roja central
+    ctx.fillStyle = '#ef4444';
+    ctx.beginPath();
+    ctx.arc(0, -0.7, 0.85, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   } else if (acc === 'cap') {
+    // Gorra deportiva ajustada al cráneo con visera hacia adelante
+    ctx.save();
+    ctx.translate(hx - 0.4, hy - 1.8);
     ctx.fillStyle = accColor;
     ctx.strokeStyle = '#090d16';
-    ctx.lineWidth = 1.1;
+    ctx.lineWidth = 0.95;
+    // Copa de la gorra
     ctx.beginPath();
-    ctx.arc(hx, hy - 3.5, 5.8, Math.PI, 0);
-    ctx.lineTo(hx + 8.5, hy - 3.2);
-    ctx.lineTo(hx + 8.2, hy - 1.8);
-    ctx.lineTo(hx - 5.8, hy - 2.4);
+    ctx.arc(0, 0, 5.4, Math.PI * 1.05, -0.05);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
+    // Visera limpia al frente
+    ctx.beginPath();
+    ctx.moveTo(2.4, -0.8);
+    ctx.quadraticCurveTo(6.4, -1.0, 8.4, 0.4);
+    ctx.quadraticCurveTo(5.6, 0.9, 2.2, 0.3);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
   } else if (acc === 'shades') {
+    // Gafas de sol deportivas calibradas EXACTAMENTE sobre los dos ojos!
     ctx.fillStyle = '#090d16';
-    ctx.fillRect(hx - 0.5, hy + 1.2, 6.2, 2.6);
-    ctx.fillStyle = '#38bdf8';
-    ctx.fillRect(hx + 0.3, hy + 1.6, 2.0, 1.4);
-    ctx.fillRect(hx + 3.2, hy + 1.6, 2.0, 1.4);
-  } else if (acc === 'bow') {
-    ctx.fillStyle = accColor;
+    ctx.beginPath();
+    ctx.roundRect(hx - 2.0, hy + 0.1, 6.2, 2.4, 0.7);
+    ctx.fill();
+    // Patilla hacia la oreja
     ctx.strokeStyle = '#090d16';
     ctx.lineWidth = 0.9;
     ctx.beginPath();
-    ctx.ellipse(hx - 4.2, hy - 3.2, 2.6, 1.6, -0.4, 0, Math.PI * 2);
-    ctx.ellipse(hx - 1.2, hy - 4.6, 2.6, 1.6, 0.4, 0, Math.PI * 2);
+    ctx.moveTo(hx - 2.0, hy + 0.9);
+    ctx.lineTo(hx - 4.4, hy + 1.5);
+    ctx.stroke();
+    // Cristales con brillo celeste sobre ojo izquierdo y derecho
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(hx - 1.4, hy + 0.5, 2.2, 1.4);
+    ctx.fillRect(hx + 1.4, hy + 0.5, 2.2, 1.4);
+  } else if (acc === 'bow') {
+    // Moño delicado atado en la nuca / base de la coleta!
+    const bx = hx - 4.6;
+    const by = hy - 2.6;
+    ctx.fillStyle = accColor;
+    ctx.strokeStyle = '#090d16';
+    ctx.lineWidth = 0.85;
+    ctx.beginPath();
+    ctx.ellipse(bx - 1.6, by - 0.7, 1.9, 1.1, -0.45, 0, Math.PI * 2);
+    ctx.ellipse(bx + 0.8, by - 1.5, 1.9, 1.1, 0.45, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(bx - 0.3, by - 1.0, 1.0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
   } else if (acc === 'headband') {
+    // Banda deportiva pegada a la frente + tiras cortas ondeando detrás
     ctx.strokeStyle = '#090d16';
-    ctx.lineWidth = 2.6;
+    ctx.lineWidth = 2.4;
     ctx.beginPath();
-    ctx.moveTo(hx - 5.2, hy - 0.5);
-    ctx.quadraticCurveTo(hx - 9, hy - 1.5 + wave, hx - 12.5, hy + 1 + wave);
+    ctx.moveTo(hx - 4.4, hy - 1.2);
+    ctx.quadraticCurveTo(hx + 0.6, hy - 2.1, hx + 4.4, hy - 1.1);
     ctx.stroke();
     ctx.strokeStyle = accColor;
-    ctx.lineWidth = 1.4;
+    ctx.lineWidth = 1.3;
+    ctx.stroke();
+
+    // Tiras ondeando atrás
+    ctx.strokeStyle = '#090d16';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(hx - 4.4, hy - 1.2);
+    ctx.quadraticCurveTo(hx - 7.5, hy - 1.8 + wave, hx - 10.2, hy + 0.4 + wave);
+    ctx.stroke();
+    ctx.strokeStyle = accColor;
+    ctx.lineWidth = 1.2;
     ctx.stroke();
   }
+
+  ctx.restore();
 }
