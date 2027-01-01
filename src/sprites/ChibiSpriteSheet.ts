@@ -673,50 +673,59 @@ export function drawChibiSprite(ctx: CanvasRenderingContext2D, p: RenderablePlay
   return true;
 }
 
-/** Aura estilo Majin Vegeta (DBZ SSJ2): cintas doradas-crema subiendo en espiral desde los pies (sin mancha opaca!) */
+/** Aura constante amarilla dorada estilo Super Saiyajin (DBZ) envolviendo al personaje! */
 function drawDbzKiBack(ctx: CanvasRenderingContext2D, isLegend: boolean): void {
   const now = performance.now() / 1000;
+  const pulse = 1 + Math.sin(now * 9) * 0.045;
   ctx.save();
 
-  // 1. Llamarada dorada-crema en la base de los pies (como en la referencia de Majin Vegeta!)
-  const footGrad = ctx.createRadialGradient(0, -2, 2, 0, -4, 18);
-  footGrad.addColorStop(0, 'rgba(254, 249, 195, 0.85)');
-  footGrad.addColorStop(0.5, isLegend ? 'rgba(192, 132, 252, 0.42)' : 'rgba(250, 204, 21, 0.48)');
+  // 1. Resplandor constante amarillo-dorado envolviendo todo el cuerpo (de pies a cabeza)
+  ctx.save();
+  ctx.translate(0, -16);
+  ctx.scale(1, 1.38);
+  const bodyAura = ctx.createRadialGradient(0, 0, 3, 0, 0, 17.5 * pulse);
+  bodyAura.addColorStop(0, 'rgba(254, 249, 195, 0.78)');
+  bodyAura.addColorStop(0.42, 'rgba(250, 204, 21, 0.56)');
+  bodyAura.addColorStop(0.75, isLegend ? 'rgba(192, 132, 252, 0.34)' : 'rgba(234, 179, 8, 0.28)');
+  bodyAura.addColorStop(1, 'rgba(250, 204, 21, 0)');
+  ctx.fillStyle = bodyAura;
+  ctx.beginPath();
+  ctx.arc(0, 0, 17.5 * pulse, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // 2. Silueta continua de llama de Ki amarilla con borde vibrante constante alrededor del cuerpo
+  const flicker = Math.sin(now * 16) * 0.9;
+  const w = 13.5 * pulse;
+  const topY = -36 - flicker;
+  ctx.beginPath();
+  ctx.moveTo(0, 3);
+  ctx.bezierCurveTo(-w * 1.25, 0, -w * 1.15, -18, -w * 0.55, -30);
+  ctx.quadraticCurveTo(-w * 0.25, topY + 2, 0, topY - 2);
+  ctx.quadraticCurveTo(w * 0.25, topY + 2, w * 0.55, -30);
+  ctx.bezierCurveTo(w * 1.15, -18, w * 1.25, 0, 0, 3);
+  ctx.closePath();
+
+  const flameGrad = ctx.createLinearGradient(0, 3, 0, topY);
+  flameGrad.addColorStop(0, 'rgba(254, 240, 138, 0.58)');
+  flameGrad.addColorStop(0.55, 'rgba(250, 204, 21, 0.36)');
+  flameGrad.addColorStop(1, isLegend ? 'rgba(216, 180, 254, 0.22)' : 'rgba(253, 224, 71, 0.14)');
+  ctx.fillStyle = flameGrad;
+  ctx.fill();
+
+  ctx.strokeStyle = isLegend ? 'rgba(253, 224, 71, 0.72)' : 'rgba(254, 240, 138, 0.68)';
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+
+  // 3. Base luminosa constante en los pies
+  const footGrad = ctx.createRadialGradient(0, -1, 2, 0, -2, 16);
+  footGrad.addColorStop(0, 'rgba(254, 249, 195, 0.75)');
+  footGrad.addColorStop(0.55, 'rgba(250, 204, 21, 0.38)');
   footGrad.addColorStop(1, 'rgba(250, 204, 21, 0)');
   ctx.fillStyle = footGrad;
   ctx.beginPath();
-  ctx.ellipse(0, -2, 18, 8, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, -1, 16, 6.5, 0, 0, Math.PI * 2);
   ctx.fill();
-
-  // 2. Cintas de Ki doradas-blancas curvadas subiendo desde los pies alrededor del cuerpo!
-  const ribbonCount = isLegend ? 4 : 3;
-  for (let i = 0; i < ribbonCount; i++) {
-    const phase = (now * 2.6 + i / ribbonCount) % 1;
-    const side = i % 2 === 0 ? -1 : 1;
-    const alpha = Math.sin(phase * Math.PI) * 0.85;
-    const yStart = 2 - phase * 10;
-    const yMid = -12 - phase * 14;
-    const yEnd = -24 - phase * 16;
-    const xStart = side * (12 - phase * 3);
-    const xCtrl = side * (19 + Math.sin(now * 14 + i) * 3);
-    const xEnd = side * (6 + phase * 8);
-
-    // Halo dorado suave de la cinta
-    ctx.strokeStyle = isLegend && i === 3
-      ? `rgba(216, 180, 254, ${alpha * 0.7})`
-      : `rgba(253, 224, 71, ${alpha * 0.72})`;
-    ctx.lineWidth = 3.2 * (1 - phase * 0.45);
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(xStart, yStart);
-    ctx.quadraticCurveTo(xCtrl, yMid, xEnd, yEnd);
-    ctx.stroke();
-
-    // Filo crema-blanco interior afilado
-    ctx.strokeStyle = `rgba(254, 252, 232, ${alpha})`;
-    ctx.lineWidth = 1.15 * (1 - phase * 0.4);
-    ctx.stroke();
-  }
 
   ctx.restore();
 }
