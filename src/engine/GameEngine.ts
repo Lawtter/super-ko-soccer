@@ -1284,7 +1284,13 @@ export class GameEngine {
       cap.state === 'kick' ||
       cap.state === 'volley' ||
       (this.ball.pickupCooldown > 0 && this.ball.lastTouchTeam === teamIndex);
-    if (!justPassedOrKicked && cap.koTimer <= 0 && cap.z <= 0.5 && cap.state !== 'slide') {
+    if (
+      !justPassedOrKicked &&
+      cap.koTimer <= 0 &&
+      cap.z <= 0.5 &&
+      cap.state !== 'slide' &&
+      cap.state !== 'shoulder'
+    ) {
       if (input.aJustPressed) {
         this.startSlideTackle(cap, input.dx, input.dy);
         this.commandNearestTeammatePress();
@@ -2775,6 +2781,10 @@ export class GameEngine {
         const isHurricane = p.state === 'hurricane';
         const isSlide = p.state === 'slide';
         const isDive = p.state === 'dive';
+        // ¡Una Barrida o Agarrón que YA conectó un golpe NO puede volver a golpear en el mismo deslizamiento!
+        if ((isSlide || p.state === 'shoulder') && p.tackleConnected) {
+          continue;
+        }
         const hitRadius = isHurricane ? 24 : isDive ? 18 : 15;
         const zTolerance = isHurricane ? 42 : isDive ? 28 : isSlide ? 2 : 10;
         for (const other of this.players) {
@@ -2995,7 +3005,7 @@ export class GameEngine {
     const len = Math.hypot(dirX, dirY) || 1;
     target.vx = (dirX / len) * 140;
     target.vy = (dirY / len) * 140;
-    target.flashTimer = 0.35;
+    target.flashTimer = 0.65;
     this.shakeTimer = Math.max(this.shakeTimer, 0.14);
 
     if (target.hp <= 0) {
