@@ -38,6 +38,7 @@ const mainRaw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h:
 const run8Raw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 8, rows: 1, chroma: 'magenta' };
 const actionsRaw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 3, rows: 2, chroma: 'green' };
 const femaleRaw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 3, rows: 2, chroma: 'green' };
+const femaleRun8Raw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 8, rows: 1, chroma: 'green' };
 const femaleActionsRaw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 3, rows: 2, chroma: 'green' };
 const pixelMaleRaw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 3, rows: 2, chroma: 'green' };
 const pixelFemaleRaw: RawSheetData = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: 3, rows: 2, chroma: 'green' };
@@ -47,6 +48,7 @@ const mainSheetCache = new Map<string, HTMLCanvasElement>();
 const run8SheetCache = new Map<string, HTMLCanvasElement>();
 const actionsSheetCache = new Map<string, HTMLCanvasElement>();
 const femaleSheetCache = new Map<string, HTMLCanvasElement>();
+const femaleRun8SheetCache = new Map<string, HTMLCanvasElement>();
 const femaleActionsSheetCache = new Map<string, HTMLCanvasElement>();
 const pixelMaleSheetCache = new Map<string, HTMLCanvasElement>();
 const pixelFemaleSheetCache = new Map<string, HTMLCanvasElement>();
@@ -212,14 +214,22 @@ function getMainSheet(jerseyHex: string, shortsHex: string, isKeeper: boolean): 
   return cached;
 }
 
-function getRun8Sheet(jerseyHex: string, shortsHex: string, isKeeper: boolean): HTMLCanvasElement | null {
-  if (!ensureSheetLoaded(run8Raw, './assets/player_chibi_run8.png', 1120)) return null;
+function getRun8Sheet(
+  isFemale: boolean,
+  jerseyHex: string,
+  shortsHex: string,
+  isKeeper: boolean
+): HTMLCanvasElement | null {
+  const raw = isFemale ? femaleRun8Raw : run8Raw;
+  const cache = isFemale ? femaleRun8SheetCache : run8SheetCache;
+  const url = isFemale ? './assets/player_chibi_female_run8.png' : './assets/player_chibi_run8.png';
+  if (!ensureSheetLoaded(raw, url, 1120)) return null;
   const key = `${jerseyHex.toLowerCase()}|${shortsHex.toLowerCase()}|${isKeeper ? 'gk' : 'fp'}`;
-  let cached = run8SheetCache.get(key);
+  let cached = cache.get(key);
   if (!cached) {
-    const built = buildRecoloredCanvas(run8Raw, jerseyHex, shortsHex, isKeeper);
+    const built = buildRecoloredCanvas(raw, jerseyHex, shortsHex, isKeeper);
     if (!built) return null;
-    run8SheetCache.set(key, built);
+    cache.set(key, built);
     cached = built;
   }
   return cached;
@@ -386,7 +396,7 @@ export function drawPixelArtSprite(ctx: CanvasRenderingContext2D, p: RenderableP
 export function drawChibiSprite(ctx: CanvasRenderingContext2D, p: RenderablePlayer): boolean {
   const isFemale = p.cosmetics.gender === 'female';
   const mainSheet = getMainSheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, p.isKeeper);
-  const run8Sheet = getRun8Sheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, p.isKeeper);
+  const run8Sheet = getRun8Sheet(isFemale, p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, p.isKeeper);
   const actionsSheet = isFemale
     ? getFemaleActionsSheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, p.isKeeper)
     : getActionsSheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, p.isKeeper);
@@ -516,10 +526,10 @@ export function drawChibiSprite(ctx: CanvasRenderingContext2D, p: RenderablePlay
     row = 1;
     rot = -0.22;
     offsetY = -4;
-  } else if (p.state === 'run' && run8Sheet && !isFemale) {
-    // ¡SECUENCIA FLUIDA REAL DE 8 CUADROS CON VELOCIDAD PROPORCIONAL (caminar/trotar vs correr rápido)!
+  } else if (p.state === 'run' && run8Sheet) {
+    // ¡SECUENCIA FLUIDA REAL DE 8 CUADROS PARA HOMBRES Y MUJERES CON VELOCIDAD PROPORCIONAL (caminar/trotar vs correr rápido)!
     activeSheet = run8Sheet;
-    usedFemaleSheet = false;
+    usedFemaleSheet = isFemale;
     cellW = run8Sheet.width / 8;
     cellH = run8Sheet.height;
     col =
