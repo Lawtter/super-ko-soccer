@@ -23,6 +23,7 @@ export class InputManager {
   private touchA = false;
   private touchB = false;
   private touchJump = false;
+  private touchSwipeJumpQueued = false;
 
   private prevA = false;
   private prevB = false;
@@ -137,22 +138,63 @@ export class InputManager {
       dpad.addEventListener('pointercancel', resetStick);
     }
 
-    const actionButtons = document.querySelectorAll<HTMLButtonElement>('[data-action]');
+    const actionButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-action]'));
+    const pointerOrigins = new Map<
+      number,
+      { startBtn: HTMLButtonElement; startAction: string; slidToOther: HTMLButtonElement | null }
+    >();
+
+    const setActionState = (action: string | undefined, btn: HTMLButtonElement, pressed: boolean) => {
+      btn.classList.toggle('pressed', pressed);
+      if (action === 'a') this.touchA = pressed;
+      if (action === 'b') this.touchB = pressed;
+      if (action === 'jump') this.touchJump = pressed;
+    };
+
     actionButtons.forEach((btn) => {
-      const action = btn.dataset.action;
-      const setState = (pressed: boolean) => {
-        btn.classList.toggle('pressed', pressed);
-        if (action === 'a') this.touchA = pressed;
-        if (action === 'b') this.touchB = pressed;
-        if (action === 'jump') this.touchJump = pressed;
-      };
+      const action = btn.dataset.action ?? '';
+
       btn.addEventListener('pointerdown', (e) => {
         e.preventDefault();
         btn.setPointerCapture(e.pointerId);
-        setState(true);
+        pointerOrigins.set(e.pointerId, { startBtn: btn, startAction: action, slidToOther: null });
+        setActionState(action, btn, true);
       });
-      btn.addEventListener('pointerup', () => setState(false));
-      btn.addEventListener('pointercancel', () => setState(false));
+
+      btn.addEventListener('pointermove', (e) => {
+        const origin = pointerOrigins.get(e.pointerId);
+        if (!origin || origin.slidToOther) return;
+
+        // Si el jugador arrastra la yema desde este botón hacia CUALQUIER otro botón (A↔B, B↔C, A↔C) -> ¡SALTA AL INSTANTE!
+        for (const other of actionButtons) {
+          if (other === origin.startBtn) continue;
+          const r = other.getBoundingClientRect();
+          const pad = 10; // margen cómodo para el pulgar en celular
+          if (
+            e.clientX >= r.left - pad &&
+            e.clientX <= r.right + pad &&
+            e.clientY >= r.top - pad &&
+            e.clientY <= r.bottom + pad
+          ) {
+            origin.slidToOther = other;
+            other.classList.add('pressed');
+            this.touchSwipeJumpQueued = true;
+            break;
+          }
+        }
+      });
+
+      const releasePointer = (e: PointerEvent) => {
+        const origin = pointerOrigins.get(e.pointerId);
+        if (origin?.slidToOther) {
+          origin.slidToOther.classList.remove('pressed');
+        }
+        pointerOrigins.delete(e.pointerId);
+        setActionState(action, btn, false);
+      };
+
+      btn.addEventListener('pointerup', releasePointer);
+      btn.addEventListener('pointercancel', releasePointer);
     });
   }
 
@@ -206,12 +248,15 @@ export class InputManager {
     let cTapJustPressed = false;
     let cHighJustPressed = false;
 
-    // Presionar 2 botones cualesquiera juntos (A+B, A+C o B+C) -> ¡SALTAR (con o sin balón)!
-    if ((twoButtonsHeld && !this.prevAB) || (spaceJump && !this.prevAB)) {
+    // Presionar 2 botones juntos (A+B, A+C, B+C), arrastrar la yema de un botón a otro en celular, o Espacio -> ¡SALTAR!
+    const swipeJump = this.touchSwipeJumpQueued;
+    this.touchSwipeJumpQueued = false;
+    if (swipeJump || (twoButtonsHeld && !this.prevAB) || (spaceJump && !this.prevAB)) {
       abJustPressed = true;
       this.pendingA = 0;
       this.pendingB = 0;
       this.pendingC = 0;
+      this.pendingCTapMs = 0;
       this.cHoldMs = 0;
       this.cHoldFired = true; // evita que al soltar C del salto haga un pase accidental
       this.suppressReleaseChord = true;
