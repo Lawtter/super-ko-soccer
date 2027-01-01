@@ -47,20 +47,19 @@ export class ShopModal {
     this.overlay.innerHTML = `
       <div class="shop-panel">
         <div class="shop-header">
-          <div class="shop-title">🎨 AVATAR MAKER &amp; TIENDA <span>· LAW GAMES</span></div>
+          <div class="shop-header-left">
+            <div class="shop-title">TIENDA</div>
+            <div class="shop-gender-segmented" title="1. Selecciona el sexo del personaje">
+              <button type="button" class="shop-gender-btn" id="shop-gender-male">♂ Masc</button>
+              <button type="button" class="shop-gender-btn female" id="shop-gender-female">♀ Fem</button>
+            </div>
+          </div>
           <div class="shop-header-right">
-            <button type="button" class="av-chip" id="shop-test-unlock" title="Desbloquear todo gratis para pruebas">🧪 Probar Todo</button>
+            <button type="button" class="av-chip" id="shop-test-unlock" title="Desbloquear todo gratis para pruebas">🧪 Todo</button>
             <span class="streak-pill" title="Gana 5 partidos seguidos para recibir +3 diamantes">🔥 <span id="shop-streak">0</span>/5</span>
             <span class="coin-pill">🪙 <span id="shop-coins">0</span></span>
             <span class="diamond-pill">💎 <span id="shop-diamonds">0</span></span>
             <button type="button" class="shop-close" id="shop-close-btn">✕ Cerrar</button>
-          </div>
-        </div>
-        <div class="shop-gender-bar" id="shop-gender-bar">
-          <span class="shop-gender-label">1. SELECCIONA EL SEXO:</span>
-          <div class="shop-gender-segmented">
-            <button type="button" class="shop-gender-btn" id="shop-gender-male">♂ Masculino</button>
-            <button type="button" class="shop-gender-btn female" id="shop-gender-female">♀ Femenino</button>
           </div>
         </div>
         <div class="shop-tabs" id="shop-tabs"></div>
