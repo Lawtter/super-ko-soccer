@@ -24,6 +24,8 @@ import { HalftimeModal } from './ui/HalftimeModal';
 import { WorldCupModal } from './ui/WorldCupModal';
 import { worldCupManager } from './state/WorldCupManager';
 import { LanClient, type LanRoomState, type NetMatchSnapshot } from './net/LanClient';
+import { cloudAuth } from './net/CloudAuthClient';
+import { ALL_ACHIEVEMENTS, type AchievementTab } from './data/achievements';
 import { LanLobbyModal } from './ui/LanLobbyModal';
 import { type InputSnapshot } from './engine/InputManager';
 import { playerProfile, type MatchRewardBreakdown } from './state/PlayerProfile';
@@ -247,6 +249,8 @@ const lanLobby = new LanLobbyModal(lanClient, {
       room.team1Division,
       nextHomeSide
     );
+    engine.isOnlineClubMatch = true;
+    engine.applyUserLineupChanges();
     engine.p2Controlled = true;
     hostSnapCount = 0;
     screen = 'match';
@@ -666,6 +670,11 @@ const PROFILE_LOGOS = [
   { id: 'trophy', emoji: '🏆', name: 'Campeón', bg: 'linear-gradient(135deg,#a16207,#fde047)' },
 ];
 
+let activeProfileTab: 'profile' | 'achievements' | 'cloud' | 'leaderboard' = 'profile';
+let activeAchTab: AchievementTab = 'cups';
+let cloudStatusMsg = '';
+let cloudStatusKind: 'ok' | 'warn' = 'ok';
+
 function renderProfileModal(): void {
   if (!profileBodyEl) return;
   const nick = playerProfile.getNickname();
@@ -673,38 +682,164 @@ function renderProfileModal(): void {
   const curLogo = PROFILE_LOGOS.find((l) => l.id === logoId) ?? PROFILE_LOGOS[0];
   const rank = playerProfile.getCompetitiveRank();
   const st = playerProfile.data.stats;
-  const club = playerProfile.getCustomTeamName();
+  const club = playerProfile.getCustomTeamName() || `${nick.toUpperCase()} FC`;
+  const onlineClubStats = playerProfile.getOnlineClubStats(playerProfile.data.avatar.gender);
+  const claimableAch = playerProfile.hasClaimableAchievement();
 
-  profileBodyEl.innerHTML = `
-    <div class="profile-hero-card">
-      <div class="profile-logo-big" style="background:${curLogo.bg}">${curLogo.emoji}</div>
-      <div style="flex:1;">
-        <input id="profile-nick-input" class="profile-nick-input" type="text" maxlength="14" value="${nick}" placeholder="Tu Apodo Online" />
-        <div class="profile-rank-pill" style="color:${rank.color};">
-          <span>${rank.badge} RANGO ${rank.name}</span>
-          <span>· ${rank.points} PTS</span>
-          ${club ? `<span>· 🏟️ ${club}</span>` : ''}
-        </div>
-      </div>
-    </div>
-    <div class="profile-stats-row">
-      <div class="profile-stat-box"><strong>${st.matchesWon}</strong><span>Victorias</span></div>
-      <div class="profile-stat-box"><strong>${st.totalGoals}</strong><span>Goles</span></div>
-      <div class="profile-stat-box"><strong>${st.totalKOs}</strong><span>KOs</span></div>
-      <div class="profile-stat-box"><strong>${st.cupsWon}</strong><span>🏆 Copas</span></div>
-    </div>
-    <div style="font-size:11px;font-weight:900;color:#94a3b8;letter-spacing:0.06em;">ELIGE TU LOGO / ESCUDO DE PERFIL</div>
-    <div class="profile-logos-grid">
-      ${PROFILE_LOGOS.map(
-        (l) => `
-        <button type="button" class="profile-logo-opt${l.id === logoId ? ' active' : ''}" data-logo-id="${l.id}">
-          <span class="pl-ico">${l.emoji}</span>
-          <span>${l.name}</span>
-        </button>`
-      ).join('')}
+  const tabsHtml = `
+    <div class="prof-tabs-bar">
+      <button type="button" class="prof-tab-btn${activeProfileTab === 'profile' ? ' active' : ''}" data-ptab="profile">🪪 Perfil</button>
+      <button type="button" class="prof-tab-btn${activeProfileTab === 'achievements' ? ' active' : ''}" data-ptab="achievements">🏆 Logros${claimableAch ? ' 🔴' : ''}</button>
+      <button type="button" class="prof-tab-btn${activeProfileTab === 'cloud' ? ' active' : ''}" data-ptab="cloud">☁️ Cuenta Online</button>
+      <button type="button" class="prof-tab-btn${activeProfileTab === 'leaderboard' ? ' active' : ''}" data-ptab="leaderboard">🌍 Top Mundial</button>
     </div>
   `;
 
+  let contentHtml = '';
+
+  if (activeProfileTab === 'profile') {
+    contentHtml = `
+      <div class="profile-hero-card">
+        <div class="profile-logo-big" style="background:${curLogo.bg}">${curLogo.emoji}</div>
+        <div style="flex:1;">
+          <input id="profile-nick-input" class="profile-nick-input" type="text" maxlength="14" value="${nick}" placeholder="Tu Apodo Online" />
+          <div class="profile-rank-pill" style="color:${rank.color};">
+            <span>${rank.badge} RANGO ${rank.name}</span>
+            <span>· ${rank.points} PTS</span>
+            <span>· 🏟️ ${club} (${onlineClubStats.speed}/${onlineClubStats.power}/${onlineClubStats.toughness})</span>
+          </div>
+        </div>
+      </div>
+      <div class="profile-stats-row">
+        <div class="profile-stat-box"><strong>${st.matchesWon}</strong><span>Victorias</span></div>
+        <div class="profile-stat-box"><strong>${st.totalGoals}</strong><span>Goles</span></div>
+        <div class="profile-stat-box"><strong>${st.totalGrabs ?? 0}</strong><span>Agarrones</span></div>
+        <div class="profile-stat-box"><strong>${st.cupsWon}</strong><span>🏆 Copas</span></div>
+      </div>
+      <div style="font-size:11px;font-weight:900;color:#94a3b8;letter-spacing:0.06em;">ELIGE TU LOGO / ESCUDO DE PERFIL</div>
+      <div class="profile-logos-grid">
+        ${PROFILE_LOGOS.map(
+          (l) => `
+          <button type="button" class="profile-logo-opt${l.id === logoId ? ' active' : ''}" data-logo-id="${l.id}">
+            <span class="pl-ico">${l.emoji}</span>
+            <span>${l.name}</span>
+          </button>`
+        ).join('')}
+      </div>
+    `;
+  } else if (activeProfileTab === 'achievements') {
+    const list = ALL_ACHIEVEMENTS.filter((a) => a.tab === activeAchTab);
+    const doneCount = list.filter((a) => playerProfile.getAchievementProgress(a) >= a.target).length;
+    contentHtml = `
+      <div class="ach-subtabs">
+        <button type="button" class="ach-sub-btn${activeAchTab === 'cups' ? ' active' : ''}" data-achtab="cups">🏆 Copas por Selección</button>
+        <button type="button" class="ach-sub-btn${activeAchTab === 'offline' ? ' active' : ''}" data-achtab="offline">⚽ Hitos Offline</button>
+        <button type="button" class="ach-sub-btn${activeAchTab === 'online' ? ' active' : ''}" data-achtab="online">🌐 Hitos Online</button>
+      </div>
+      <div class="ach-summary">Completados en esta categoría: <strong>${doneCount} / ${list.length}</strong></div>
+      <div class="ach-list">
+        ${list
+          .map((a) => {
+            const prog = Math.min(a.target, playerProfile.getAchievementProgress(a));
+            const pct = Math.min(100, Math.round((prog / a.target) * 100));
+            const unlocked = prog >= a.target;
+            const claimed = playerProfile.isAchievementClaimed(a.id);
+            const btnHtml = claimed
+              ? `<span class="ach-badge claimed">✓ COBRADO</span>`
+              : unlocked
+                ? `<button type="button" class="ach-claim-btn" data-claim-ach="${a.id}">Cobrar +${a.rewardCoins} ⚽</button>`
+                : `<span class="ach-badge locked">+${a.rewardCoins} ⚽</span>`;
+            return `
+              <div class="ach-card${unlocked ? ' unlocked' : ''}">
+                <div class="ach-ico">${a.emoji}</div>
+                <div class="ach-info">
+                  <div class="ach-title">${a.title}</div>
+                  <div class="ach-desc">${a.desc}</div>
+                  <div class="ach-bar-wrap">
+                    <div class="ach-bar-fill" style="width:${pct}%"></div>
+                  </div>
+                  <div class="ach-prog-txt">${prog.toLocaleString('es-CO')} / ${a.target.toLocaleString('es-CO')}</div>
+                </div>
+                ${btnHtml}
+              </div>`;
+          })
+          .join('')}
+      </div>
+    `;
+  } else if (activeProfileTab === 'cloud') {
+    const cloudUser = cloudAuth.getUser();
+    const statusHtml = cloudStatusMsg
+      ? `<div class="cloud-status ${cloudStatusKind}">${cloudStatusMsg}</div>`
+      : '';
+    if (cloudUser) {
+      contentHtml = `
+        ${statusHtml}
+        <div class="cloud-box">
+          <div class="cloud-title">✅ Sesión Online Activa (MySQL)</div>
+          <div class="cloud-meta"><strong>Correo:</strong> ${cloudUser.email}</div>
+          <div class="cloud-meta"><strong>Apodo:</strong> ${cloudUser.nickname} · <strong>ELO Online:</strong> ${cloudUser.elo}</div>
+          <div class="cloud-meta"><strong>Club Online:</strong> ${club} (${onlineClubStats.speed}/${onlineClubStats.power}/${onlineClubStats.toughness})</div>
+          <div class="cloud-actions">
+            <button type="button" id="cloud-sync-btn" class="ach-claim-btn">☁️ Guardar en la Nube Ahora</button>
+            <button type="button" id="cloud-logout-btn" class="prof-tab-btn">Cerrar Sesión</button>
+          </div>
+        </div>
+      `;
+    } else {
+      contentHtml = `
+        ${statusHtml}
+        <div class="cloud-box">
+          <div class="cloud-title">☁️ Crea tu Cuenta Online (Guardado en MySQL)</div>
+          <div class="cloud-sub">Guarda tus 💎 Diamantes, ⚽ Balones, Club Propio, Jugadores, Súper Tiros y Logros para jugar desde cualquier celular o PC.</div>
+          <input id="cloud-email" class="av-club-input" type="email" placeholder="Tu correo (ej. jugador@gmail.com)" />
+          <input id="cloud-pass" class="av-club-input" type="password" placeholder="Contraseña (mín. 4 caracteres)" />
+          <div class="cloud-actions">
+            <button type="button" id="cloud-register-btn" class="ach-claim-btn">✨ Crear Cuenta</button>
+            <button type="button" id="cloud-login-btn" class="prof-tab-btn active">🔑 Iniciar Sesión</button>
+          </div>
+        </div>
+      `;
+    }
+  } else if (activeProfileTab === 'leaderboard') {
+    contentHtml = `<div id="cloud-lb-box" class="cloud-box"><div class="cloud-sub">⏳ Cargando Top Mundial Online...</div></div>`;
+  }
+
+  profileBodyEl.innerHTML = `${tabsHtml}${contentHtml}`;
+
+  // Navegación de pestañas principales
+  profileBodyEl.querySelectorAll<HTMLButtonElement>('[data-ptab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const tab = btn.dataset.ptab as typeof activeProfileTab;
+      if (!tab) return;
+      activeProfileTab = tab;
+      audio.blip();
+      renderProfileModal();
+    });
+  });
+
+  // Sub-pestañas y cobro de Logros
+  profileBodyEl.querySelectorAll<HTMLButtonElement>('[data-achtab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const t = btn.dataset.achtab as AchievementTab;
+      if (!t) return;
+      activeAchTab = t;
+      audio.blip();
+      renderProfileModal();
+    });
+  });
+  profileBodyEl.querySelectorAll<HTMLButtonElement>('[data-claim-ach]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.claimAch;
+      if (!id) return;
+      const gained = playerProfile.claimAchievement(id);
+      if (gained > 0) {
+        audio.goal();
+        renderProfileModal();
+      }
+    });
+  });
+
+  // Perfil básico (apodo + escudo)
   const nickEl = profileBodyEl.querySelector('#profile-nick-input') as HTMLInputElement | null;
   nickEl?.addEventListener('change', () => {
     playerProfile.setNickname(nickEl.value);
@@ -719,6 +854,76 @@ function renderProfileModal(): void {
       renderProfileModal();
     });
   });
+
+  // Cuenta Online (Registro / Login / Sync / Logout)
+  profileBodyEl.querySelector('#cloud-register-btn')?.addEventListener('click', async () => {
+    const email = (profileBodyEl.querySelector('#cloud-email') as HTMLInputElement | null)?.value ?? '';
+    const pass = (profileBodyEl.querySelector('#cloud-pass') as HTMLInputElement | null)?.value ?? '';
+    const res = await cloudAuth.register(email, pass, playerProfile.getNickname(), playerProfile.data);
+    cloudStatusMsg = res.ok ? '✅ ¡Cuenta creada y perfil guardado en MySQL!' : `⚠️ ${res.error}`;
+    cloudStatusKind = res.ok ? 'ok' : 'warn';
+    if (res.ok) audio.goal();
+    else audio.tackle();
+    renderProfileModal();
+  });
+  profileBodyEl.querySelector('#cloud-login-btn')?.addEventListener('click', async () => {
+    const email = (profileBodyEl.querySelector('#cloud-email') as HTMLInputElement | null)?.value ?? '';
+    const pass = (profileBodyEl.querySelector('#cloud-pass') as HTMLInputElement | null)?.value ?? '';
+    const res = await cloudAuth.login(email, pass);
+    if (res.ok && res.profile) {
+      playerProfile.importCloudProfile(res.profile as Partial<typeof playerProfile.data>);
+    }
+    cloudStatusMsg = res.ok ? '✅ ¡Sesión iniciada y perfil sincronizado!' : `⚠️ ${res.error}`;
+    cloudStatusKind = res.ok ? 'ok' : 'warn';
+    if (res.ok) audio.goal();
+    else audio.tackle();
+    renderProfileModal();
+  });
+  profileBodyEl.querySelector('#cloud-sync-btn')?.addEventListener('click', async () => {
+    const res = await cloudAuth.syncProfile(playerProfile.data);
+    cloudStatusMsg = res.ok ? `☁️ ¡Perfil guardado en MySQL! (ELO: ${res.elo ?? 1000})` : `⚠️ ${res.error}`;
+    cloudStatusKind = res.ok ? 'ok' : 'warn';
+    if (res.ok) audio.confirm();
+    else audio.tackle();
+    renderProfileModal();
+  });
+  profileBodyEl.querySelector('#cloud-logout-btn')?.addEventListener('click', () => {
+    cloudAuth.logout();
+    cloudStatusMsg = 'Sesión cerrada en este dispositivo.';
+    cloudStatusKind = 'ok';
+    audio.blip();
+    renderProfileModal();
+  });
+
+  // Top Mundial Online
+  if (activeProfileTab === 'leaderboard') {
+    void cloudAuth.fetchLeaderboard().then((rows) => {
+      const box = profileBodyEl.querySelector('#cloud-lb-box');
+      if (!box) return;
+      if (rows.length === 0) {
+        box.innerHTML = `<div class="cloud-sub">Aún no hay jugadores registrados en el ranking Online (o el servidor MySQL local no está iniciado con <code>npm run online:server</code>).</div>`;
+        return;
+      }
+      box.innerHTML = `
+        <div class="cloud-title">🌍 TOP MUNDIAL ONLINE</div>
+        <div class="ach-list">
+          ${rows
+            .map(
+              (r, idx) => `
+              <div class="ach-card">
+                <div class="ach-ico">${idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`}</div>
+                <div class="ach-info">
+                  <div class="ach-title">${r.nickname} · <span style="color:#fde047;">${r.club_name}</span></div>
+                  <div class="ach-desc">${r.online_matches_won}V Online · ${r.cups_won} 🏆 Copas · ${r.total_goals} ⚽ Goles</div>
+                </div>
+                <span class="ach-badge claimed">${r.elo_rating} ELO</span>
+              </div>`
+            )
+            .join('')}
+        </div>
+      `;
+    });
+  }
 }
 
 profileBtnTop?.addEventListener('click', () => {
@@ -1516,13 +1721,23 @@ function update(dt: number): void {
 
       if (!rewardGrantedForMatch) {
         rewardGrantedForMatch = true;
+        const isOnlineMatch = lanClient.role === 'host' || lanClient.role === 'guest';
         lastReward = playerProfile.grantMatchRewards(
           engine.score[0],
           engine.koCount[0],
           won,
           wonCup,
-          engine.superShotsFired[0]
+          engine.superShotsFired[0],
+          isOnlineMatch,
+          {
+            grabs: engine.grabsPerformed[0],
+            slides: engine.slidesPerformed[0],
+            cupTeamId: wonCup ? engine.teams[0].id : undefined,
+          }
         );
+        if (cloudAuth.isLoggedIn()) {
+          void cloudAuth.syncProfile(playerProfile.data);
+        }
         if (wonCup) {
           audio.cupChampion();
         } else if (won) {

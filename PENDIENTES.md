@@ -51,18 +51,18 @@
   - [ ] **🤖 Avatares de Equipo Completo VIP:** **🤖 Cyber-Robot estilo RoboCop** (transforma los 6 jugadores de tu equipo en robots) y **👨‍🚀 Equipo Astronautas**.
 
 ## 🏆 Sección de Logros (Offline + Online)
-- [ ] **Pantalla dedicada de Logros (`🏆 Logros`):**
-  - **Logros por Copa Mundial con cada selección:** ganar la Copa Mundial con Colombia, con Argentina, con Brasil, con Alemania, etc. (1 logro por selección).
-  - **Logros de hitos acumulados (Offline):** ej. **5.000 agarrones**, barridas, KOs totales, goles totales, Súper Tiros disparados, rachas de victorias.
-  - **Logros equivalentes para modo Online:** victorias Online, agarrones Online, goles Online, KOs Online, rachas Online — con insignias visibles en el Perfil y recompensas en **⚽ Balones**.
+- [x] **Pantalla dedicada de Logros (dentro de `🪪 Perfil` → `🏆 Logros`):**
+  - **Logros por Copa Mundial con cada selección:** ganar la Copa Mundial con Colombia, Argentina, Brasil, Alemania, etc. (1 logro por cada selección en `TEAMS`).
+  - **Logros de hitos acumulados (Offline):** 50 / 500 / **5.000 agarrones**, barridas, KOs, goles, Súper Tiros y victorias.
+  - **Logros equivalentes para modo Online:** victorias Online, 5.000 agarrones Online, barridas, goles, KOs y Súper Tiros Online, con barra de progreso y cobro en **⚽ Balones**.
 
 ## 🏟️ Club Propio Online (`3/3/3 → 5/5/5`)
-- [ ] **Progresión de estadísticas del Club Propio en Online:**
-  - **Modo Offline:** mantiene la selección de Selecciones Nacionales con sus estadísticas reales.
-  - **Modo Online:** el jugador compite con su **Club Propio** arrancando parejo en **`3 / 3 / 3`** (VEL / POT / AGU) y sube sus barras hasta **`5 / 5 / 5`** fichando y alineando jugadores estrella de la Tienda.
+- [x] **Progresión de estadísticas del Club Propio en Online:**
+  - **Modo Offline:** mantiene las Selecciones Nacionales con sus estadísticas reales.
+  - **Modo Online:** el jugador compite con su **Club Propio** arrancando parejo en **`3 / 3 / 3`** y subiendo automáticamente hasta **`5 / 5 / 5`** al fichar y alinear jugadores estrella en la Tienda.
 
-## 🚀 Fase 3 (Online Global + Apps Android/iOS + Pagos Reales)
-- [x] **🌐 Servidor WebSocket Online Global (`server/onlineServer.mjs`) + Partida Rápida Online:** creado y listo en local; falta desplegarlo en AWS Lightsail con PM2 + Nginx (`wss://www.lawinmo.com/soccer-ws`).
+## 🚀 Fase 3 (Online Global + MySQL + Apps Android/iOS + Pagos Reales)
+- [x] **🗄️ Base de Datos MySQL (`server/schema.sql`, `server/db.mjs`) + Auth JWT + Guardado en la Nube + Top Mundial (`server/onlineServer.mjs`, `src/net/CloudAuthClient.ts`):** listos en local (`🪪 Perfil` → `☁️ Cuenta Online` y `🌍 Top Mundial`); solo falta configurar `DB_PASSWORD` en `server/.env` (local y Lightsail) y levantar con PM2 + Nginx.
 - [x] **📱 Proyectos nativos Capacitor (`android/` e `ios/`):** generados y bloqueados nativamente en modo horizontal (`sensorLandscape` / `LandscapeLeft+Right`); listos para compilar `.apk`/`.aab` en Android Studio y `.ipa` en Xcode.
-- [ ] Guardado en la nube / sincronización de perfil, pagos reales de **💎 Diamantes** (Wompi/Stripe en Web, Google Play Billing en Android, Apple IAP en iOS).
+- [ ] Pagos reales de **💎 Diamantes** (Wompi/Stripe en Web, Google Play Billing en Android, Apple IAP en iOS).
 - [ ] Desactivar botones QA (`🧪 Todo` y `🔄 Reset`) y dejar saldo inicial real (`50 ⚽` y `0 💎`) antes del lanzamiento público.

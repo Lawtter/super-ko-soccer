@@ -7,6 +7,7 @@ import {
   type ShopItem,
 } from '../data/shopCatalog';
 import { getRecruitById, RECRUIT_PLAYERS, type RecruitPlayerDef } from '../data/recruitPlayers';
+import { ALL_ACHIEVEMENTS, type AchievementDef } from '../data/achievements';
 import type { GenderDivision, PlayerCosmetics, SuperShotType } from '../data/teams';
 
 const STORAGE_KEY = 'super_ko_soccer_profile_v2';
@@ -48,12 +49,26 @@ export interface PlayerProfileData {
     jerseyPrimary: string;
     shortsColor: string;
   };
+  /** Logros ya cobrados */
+  claimedAchievements?: string[];
+  /** IDs de selecciones con las que ganaste la Copa Mundial (ej. 'colombia', 'argentina') */
+  cupTeamsWon?: string[];
   stats: {
     matchesPlayed: number;
     matchesWon: number;
     cupsWon: number;
     totalGoals: number;
     totalKOs: number;
+    totalGrabs?: number;
+    totalSlides?: number;
+    totalSuperShots?: number;
+    onlineMatchesPlayed?: number;
+    onlineMatchesWon?: number;
+    onlineGoals?: number;
+    onlineKOs?: number;
+    onlineGrabs?: number;
+    onlineSlides?: number;
+    onlineSuperShots?: number;
   };
 }
 
@@ -151,6 +166,15 @@ class PlayerProfileStore {
         },
         equipped: { ...DEFAULT_PROFILE.equipped, ...(parsed.equipped ?? {}) },
         avatar: { ...DEFAULT_PROFILE.avatar, ...(parsed.avatar ?? {}) },
+        customKit: parsed.customKit ? { ...parsed.customKit } : undefined,
+        nickname: parsed.nickname,
+        logoId: parsed.logoId,
+        dailyDate: parsed.dailyDate,
+        dailyMissions: Array.isArray(parsed.dailyMissions) ? parsed.dailyMissions : undefined,
+        claimedAchievements: Array.isArray(parsed.claimedAchievements)
+          ? Array.from(new Set(parsed.claimedAchievements))
+          : [],
+        cupTeamsWon: Array.isArray(parsed.cupTeamsWon) ? Array.from(new Set(parsed.cupTeamsWon)) : [],
         stats: { ...DEFAULT_PROFILE.stats, ...(parsed.stats ?? {}) },
       };
     } catch {
@@ -591,13 +615,122 @@ class PlayerProfileStore {
    * - Campeón Copa Mundial: +15 ⚽ bonus.
    * - 💎 Diamantes son moneda premium exclusiva de compra con dinero real en la Tienda.
    */
+  /** Restaura un perfil completo cargado desde la nube (MySQL) al iniciar sesión */
+  public importCloudProfile(raw: Partial<PlayerProfileData>): void {
+    if (!raw || typeof raw !== 'object') return;
+    this.data = {
+      ...structuredClone(DEFAULT_PROFILE),
+      ...raw,
+      ownedIds: Array.isArray(raw.ownedIds)
+        ? Array.from(new Set([...DEFAULT_PROFILE.ownedIds, ...raw.ownedIds]))
+        : [...DEFAULT_PROFILE.ownedIds],
+      ownedHairColors: Array.isArray(raw.ownedHairColors)
+        ? Array.from(new Set([...DEFAULT_PROFILE.ownedHairColors, ...raw.ownedHairColors]))
+        : [...DEFAULT_PROFILE.ownedHairColors],
+      equipped: { ...DEFAULT_PROFILE.equipped, ...(raw.equipped ?? {}) },
+      avatar: { ...DEFAULT_PROFILE.avatar, ...(raw.avatar ?? {}) },
+      stats: { ...DEFAULT_PROFILE.stats, ...(raw.stats ?? {}) },
+      claimedAchievements: Array.isArray(raw.claimedAchievements) ? [...raw.claimedAchievements] : [],
+      cupTeamsWon: Array.isArray(raw.cupTeamsWon) ? [...raw.cupTeamsWon] : [],
+    };
+    this.save();
+  }
+
+  /**
+   * Estadísticas dinámicas del Club Propio Online (3/3/3 base -> hasta 5/5/5 fichando jugadores en Tienda!)
+   */
+  public getOnlineClubStats(gender: GenderDivision): { speed: number; power: number; toughness: number; recruitsCount: number } {
+    let speed = 3;
+    let power = 3;
+    let toughness = 3;
+    let recruitsCount = 0;
+    for (let slot = 0; slot < 6; slot++) {
+      const rec = this.getRecruitAtSlot(gender, slot);
+      if (!rec) continue;
+      recruitsCount += 1;
+      if (rec.trait === 'speed' || rec.trait === 'dribbler' || rec.trait === 'slide') {
+        speed += 0.65;
+      } else if (rec.trait === 'power' || rec.trait === 'sniper' || rec.trait === 'combo') {
+        power += 0.65;
+      } else if (rec.trait === 'tank' || rec.trait === 'keeper' || rec.trait === 'brawler' || rec.trait === 'medic') {
+        toughness += 0.65;
+      }
+      // Bonus secundario para Legendarios
+      if (rec.rarity === 'legendario') {
+        speed += 0.25;
+        power += 0.25;
+        toughness += 0.25;
+      }
+    }
+    return {
+      speed: Math.min(5, Math.round(speed)),
+      power: Math.min(5, Math.round(power)),
+      toughness: Math.min(5, Math.round(toughness)),
+      recruitsCount,
+    };
+  }
+
+  public getAchievementProgress(def: AchievementDef): number {
+    const st = this.data.stats;
+    switch (def.metric) {
+      case 'cup_team':
+        return def.teamId && (this.data.cupTeamsWon ?? []).includes(def.teamId) ? 1 : 0;
+      case 'grabs':
+        return st.totalGrabs ?? 0;
+      case 'slides':
+        return st.totalSlides ?? 0;
+      case 'goals':
+        return st.totalGoals ?? 0;
+      case 'kos':
+        return st.totalKOs ?? 0;
+      case 'superShots':
+        return st.totalSuperShots ?? 0;
+      case 'wins':
+        return st.matchesWon ?? 0;
+      case 'onlineGrabs':
+        return st.onlineGrabs ?? 0;
+      case 'onlineSlides':
+        return st.onlineSlides ?? 0;
+      case 'onlineGoals':
+        return st.onlineGoals ?? 0;
+      case 'onlineKos':
+        return st.onlineKOs ?? 0;
+      case 'onlineSuperShots':
+        return st.onlineSuperShots ?? 0;
+      case 'onlineWins':
+        return st.onlineMatchesWon ?? 0;
+    }
+  }
+
+  public isAchievementClaimed(id: string): boolean {
+    return (this.data.claimedAchievements ?? []).includes(id);
+  }
+
+  public hasClaimableAchievement(): boolean {
+    return ALL_ACHIEVEMENTS.some(
+      (a) => !this.isAchievementClaimed(a.id) && this.getAchievementProgress(a) >= a.target
+    );
+  }
+
+  public claimAchievement(id: string): number {
+    const def = ALL_ACHIEVEMENTS.find((a) => a.id === id);
+    if (!def || this.isAchievementClaimed(id)) return 0;
+    if (this.getAchievementProgress(def) < def.target) return 0;
+    if (!this.data.claimedAchievements) this.data.claimedAchievements = [];
+    this.data.claimedAchievements.push(id);
+    this.data.coins += def.rewardCoins;
+    this.save();
+    return def.rewardCoins;
+  }
+
   public grantMatchRewards(
     goals: number,
     kos: number,
     won: boolean,
     wonCup: boolean,
     superShots = 0,
-    isOnline = false
+    isOnline = false,
+    extra?: { grabs?: number; slides?: number; cupTeamId?: string }
   ): MatchRewardBreakdown {
     const mult = isOnline ? 2 : 1;
     const matchCoins = 1 * mult;
@@ -615,6 +748,12 @@ class PlayerProfileStore {
 
     if (wonCup) {
       bonusCoins += 15;
+      if (extra?.cupTeamId) {
+        if (!this.data.cupTeamsWon) this.data.cupTeamsWon = [];
+        if (!this.data.cupTeamsWon.includes(extra.cupTeamId)) {
+          this.data.cupTeamsWon.push(extra.cupTeamId);
+        }
+      }
     }
     const totalCoins = matchCoins + bonusCoins;
 
@@ -627,12 +766,27 @@ class PlayerProfileStore {
       if (m.id === 'supers3') m.progress = Math.min(m.target, m.progress + superShots);
     }
 
+    const grabs = extra?.grabs ?? 0;
+    const slides = extra?.slides ?? 0;
     this.data.coins += totalCoins;
-    this.data.stats.matchesPlayed += 1;
-    if (won) this.data.stats.matchesWon += 1;
-    if (wonCup) this.data.stats.cupsWon += 1;
-    this.data.stats.totalGoals += goals;
-    this.data.stats.totalKOs += kos;
+    if (isOnline) {
+      this.data.stats.onlineMatchesPlayed = (this.data.stats.onlineMatchesPlayed ?? 0) + 1;
+      if (won) this.data.stats.onlineMatchesWon = (this.data.stats.onlineMatchesWon ?? 0) + 1;
+      this.data.stats.onlineGoals = (this.data.stats.onlineGoals ?? 0) + goals;
+      this.data.stats.onlineKOs = (this.data.stats.onlineKOs ?? 0) + kos;
+      this.data.stats.onlineGrabs = (this.data.stats.onlineGrabs ?? 0) + grabs;
+      this.data.stats.onlineSlides = (this.data.stats.onlineSlides ?? 0) + slides;
+      this.data.stats.onlineSuperShots = (this.data.stats.onlineSuperShots ?? 0) + superShots;
+    } else {
+      this.data.stats.matchesPlayed += 1;
+      if (won) this.data.stats.matchesWon += 1;
+      if (wonCup) this.data.stats.cupsWon += 1;
+      this.data.stats.totalGoals += goals;
+      this.data.stats.totalKOs += kos;
+      this.data.stats.totalGrabs = (this.data.stats.totalGrabs ?? 0) + grabs;
+      this.data.stats.totalSlides = (this.data.stats.totalSlides ?? 0) + slides;
+      this.data.stats.totalSuperShots = (this.data.stats.totalSuperShots ?? 0) + superShots;
+    }
     this.save();
 
     return {

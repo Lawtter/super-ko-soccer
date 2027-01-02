@@ -1,6 +1,7 @@
 import { PITCHES } from '../data/pitches';
 import { SUPER_SHOT_NAMES, TEAMS, type GenderDivision } from '../data/teams';
 import type { LanClient, LanRoomState, OpenLanRoom } from '../net/LanClient';
+import { playerProfile } from '../state/PlayerProfile';
 
 export interface LanLobbyHooks {
   onHostStartMatch: (room: LanRoomState) => void;
@@ -36,7 +37,7 @@ export class LanLobbyModal {
     this.overlay = document.createElement('div');
     this.overlay.className = 'shop-overlay';
     this.overlay.id = 'lan-overlay';
-    document.body.appendChild(this.overlay);
+    (document.getElementById('app') ?? document.body).appendChild(this.overlay);
     this.render();
   }
 
@@ -171,6 +172,11 @@ export class LanLobbyModal {
       (t, i) => `<option value="${i}" ${i === teamIdx ? 'selected' : ''}>${t.name}</option>`
     ).join('');
     const shotName = SUPER_SHOT_NAMES[team.superShot] ?? 'SÚPER TIRO';
+    const clubStats = editable ? playerProfile.getOnlineClubStats(division) : team.stats;
+    const clubName = playerProfile.getCustomTeamName() || `${playerProfile.getNickname().toUpperCase()} FC`;
+    const clubTag = editable
+      ? `<div style="font-size:10.5px;color:#fde047;background:rgba(15,23,42,0.7);padding:3px 7px;border-radius:7px;margin-bottom:4px;">🏟️ Club Online: <strong>${clubName}</strong> (${clubStats.speed}/${clubStats.power}/${clubStats.toughness}) · Mejora fichando ⭐</div>`
+      : '';
     const bars = (val: number, color: string) =>
       Array.from({ length: 5 }, (_, i) => `<span class="lan-stat-pip" style="background:${i < val ? color : '#1e293b'}"></span>`).join('');
 
@@ -180,6 +186,7 @@ export class LanLobbyModal {
           <span class="lan-player-tag ${side === 0 ? 'p1' : 'p2'}">${playerLabel}</span>
           ${editable ? '<span class="lan-edit-tag">TÚ ELIGES</span>' : '<span class="lan-wait-tag">EN VIVO</span>'}
         </div>
+        ${clubTag}
 
         ${
           editable
@@ -199,9 +206,9 @@ export class LanLobbyModal {
         </div>
 
         <div class="lan-stats">
-          <div><span>VEL</span><div class="lan-pips">${bars(team.stats.speed, '#38bdf8')}</div></div>
-          <div><span>POT</span><div class="lan-pips">${bars(team.stats.power, '#f97316')}</div></div>
-          <div><span>AGU</span><div class="lan-pips">${bars(team.stats.toughness, '#22c55e')}</div></div>
+          <div><span>VEL</span><div class="lan-pips">${bars(clubStats.speed, '#38bdf8')}</div></div>
+          <div><span>POT</span><div class="lan-pips">${bars(clubStats.power, '#f97316')}</div></div>
+          <div><span>AGU</span><div class="lan-pips">${bars(clubStats.toughness, '#22c55e')}</div></div>
         </div>
         <div class="lan-shot-pill">⚡ ${shotName}</div>
       </div>

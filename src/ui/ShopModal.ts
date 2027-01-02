@@ -105,7 +105,7 @@ export class ShopModal {
         </div>
       </div>
     `;
-    document.body.appendChild(this.overlay);
+    (document.getElementById('app') ?? document.body).appendChild(this.overlay);
 
     this.coinsEl = this.overlay.querySelector('#shop-coins')!;
     this.diamondsEl = this.overlay.querySelector('#shop-diamonds')!;

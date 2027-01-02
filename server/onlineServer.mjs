@@ -1,37 +1,331 @@
 /**
- * Servidor WebSocket Online Global para Super KO Soccer
+ * Servidor Online Global + API REST MySQL para Super KO Soccer
  * Soporta:
- * - Matchmaking Rápido Global (emparejamiento automático 1v1 en segundos)
- * - Salas privadas / públicas con código de 4 dígitos
- * - Preparación de 30s con botón Listo (hostReady / guestReady)
- * - Relay en tiempo real de estado (60Hz) e inputs de Jugador 2
- * - Heartbeat para limpiar desconexiones móviles (4G/5G/Wi-Fi)
+ * - Auth con JWT + bcryptjs: POST /api/auth/register, POST /api/auth/login
+ * - Guardado en la nube MySQL: GET /api/profile, PUT /api/profile/sync
+ * - Tabla Mundial Online: GET /api/leaderboard
+ * - Matchmaking Rápido Global + Salas de 4 dígitos por WebSocket
  *
- * Uso local:      node server/onlineServer.mjs
+ * Uso local:      npm run online:server
  * En Lightsail:   PORT=8091 pm2 start server/onlineServer.mjs --name soccer-online
- * Nginx proxy:    location /soccer-ws { proxy_pass http://127.0.0.1:8091; ... }
  */
+import fs from 'node:fs';
+import path from 'node:path';
 import http from 'node:http';
+import { fileURLToPath } from 'node:url';
+import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
 import { WebSocketServer, WebSocket } from 'ws';
+import { getDb, getDbStatus, initDatabase } from './db.mjs';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+// Cargar server/.env si existe (sin dependencias externas)
+const envPath = path.join(__dirname, '.env');
+if (fs.existsSync(envPath)) {
+  for (const line of fs.readFileSync(envPath, 'utf8').split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) continue;
+    const eq = trimmed.indexOf('=');
+    if (eq > 0) {
+      const k = trimmed.slice(0, eq).trim();
+      const v = trimmed.slice(eq + 1).trim();
+      if (!(k in process.env)) process.env[k] = v;
+    }
+  }
+}
 
 const PORT = Number(process.env.PORT || 8091);
+const JWT_SECRET = process.env.JWT_SECRET || 'super_ko_soccer_dev_secret_change_in_prod';
 
-const server = http.createServer((req, res) => {
-  if (req.url === '/health') {
-    res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(
-      JSON.stringify({
-        ok: true,
-        service: 'super-ko-soccer-online',
-        rooms: rooms.size,
-        queue: matchQueue.length,
-        clients: wss.clients.size,
-      })
-    );
+function sendJson(res, status, data) {
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+  });
+  res.end(JSON.stringify(data));
+}
+
+function readJsonBody(req) {
+  return new Promise((resolve, reject) => {
+    let raw = '';
+    req.on('data', (chunk) => {
+      raw += chunk;
+      if (raw.length > 512_000) reject(new Error('Body demasiado grande'));
+    });
+    req.on('end', () => {
+      try {
+        resolve(raw ? JSON.parse(raw) : {});
+      } catch {
+        reject(new Error('JSON inválido'));
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+function verifyToken(req) {
+  const auth = req.headers.authorization || '';
+  if (!auth.startsWith('Bearer ')) return null;
+  try {
+    return jwt.verify(auth.slice(7), JWT_SECRET);
+  } catch {
+    return null;
+  }
+}
+
+async function handleApi(req, res) {
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204, {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    });
+    res.end();
     return;
   }
+
+  const url = (req.url || '').split('?')[0];
+
+  if (url === '/health') {
+    sendJson(res, 200, {
+      ok: true,
+      service: 'super-ko-soccer-online',
+      rooms: rooms.size,
+      queue: matchQueue.length,
+      clients: wss.clients.size,
+      mysql: getDbStatus(),
+    });
+    return;
+  }
+
+  const db = getDb();
+  if (url.startsWith('/api/') && !db) {
+    sendJson(res, 503, {
+      ok: false,
+      error: 'Base de datos MySQL no conectada. Revisa DB_USER / DB_PASSWORD en server/.env.',
+      mysql: getDbStatus(),
+    });
+    return;
+  }
+
+  try {
+    // 1. REGISTRO DE CUENTA ONLINE
+    if (url === '/api/auth/register' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const email = String(body.email || '').trim().toLowerCase();
+      const password = String(body.password || '');
+      const nickname = String(body.nickname || 'Jugador').trim().slice(0, 24) || 'Jugador';
+      const initialProfile = body.profile && typeof body.profile === 'object' ? body.profile : null;
+
+      if (!email || !email.includes('@') || password.length < 4) {
+        sendJson(res, 400, { ok: false, error: 'Ingresa un correo válido y una contraseña de mínimo 4 caracteres.' });
+        return;
+      }
+
+      const [existing] = await db.query('SELECT id FROM users WHERE email = ? LIMIT 1', [email]);
+      if (Array.isArray(existing) && existing.length > 0) {
+        sendJson(res, 409, { ok: false, error: 'Ese correo ya está registrado. Inicia sesión.' });
+        return;
+      }
+
+      const hash = await bcrypt.hash(password, 10);
+      const profileJson = initialProfile ? JSON.stringify(initialProfile) : null;
+      const [ins] = await db.query(
+        'INSERT INTO users (email, password_hash, nickname, coins, diamonds, profile_json) VALUES (?, ?, ?, ?, ?, ?)',
+        [email, hash, nickname, Number(initialProfile?.coins ?? 50), Number(initialProfile?.diamonds ?? 0), profileJson]
+      );
+      const userId = ins.insertId;
+      await db.query(
+        'INSERT INTO clubs (user_id, club_name) VALUES (?, ?)',
+        [userId, `${nickname.toUpperCase()} FC`.slice(0, 30)]
+      );
+
+      const token = jwt.sign({ userId, email, nickname }, JWT_SECRET, { expiresIn: '30d' });
+      sendJson(res, 201, {
+        ok: true,
+        token,
+        user: { id: userId, email, nickname, elo: 1000 },
+        profile: initialProfile,
+      });
+      return;
+    }
+
+    // 2. INICIO DE SESIÓN ONLINE
+    if (url === '/api/auth/login' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const email = String(body.email || '').trim().toLowerCase();
+      const password = String(body.password || '');
+      const [rows] = await db.query(
+        'SELECT id, email, password_hash, nickname, logo_id, coins, diamonds, elo_rating, profile_json FROM users WHERE email = ? LIMIT 1',
+        [email]
+      );
+      const user = Array.isArray(rows) ? rows[0] : null;
+      if (!user || !(await bcrypt.compare(password, user.password_hash))) {
+        sendJson(res, 401, { ok: false, error: 'Correo o contraseña incorrectos.' });
+        return;
+      }
+      const token = jwt.sign({ userId: user.id, email: user.email, nickname: user.nickname }, JWT_SECRET, {
+        expiresIn: '30d',
+      });
+      let profile = null;
+      try {
+        profile = user.profile_json ? JSON.parse(user.profile_json) : null;
+      } catch {
+        profile = null;
+      }
+      sendJson(res, 200, {
+        ok: true,
+        token,
+        user: {
+          id: user.id,
+          email: user.email,
+          nickname: user.nickname,
+          logoId: user.logo_id,
+          elo: user.elo_rating,
+        },
+        profile,
+      });
+      return;
+    }
+
+    // 3. OBTENER PERFIL EN LA NUBE
+    if (url === '/api/profile' && req.method === 'GET') {
+      const auth = verifyToken(req);
+      if (!auth) {
+        sendJson(res, 401, { ok: false, error: 'Sesión expirada. Vuelve a iniciar sesión.' });
+        return;
+      }
+      const [rows] = await db.query(
+        'SELECT id, email, nickname, logo_id, coins, diamonds, elo_rating, profile_json FROM users WHERE id = ? LIMIT 1',
+        [auth.userId]
+      );
+      const user = Array.isArray(rows) ? rows[0] : null;
+      if (!user) {
+        sendJson(res, 404, { ok: false, error: 'Usuario no encontrado.' });
+        return;
+      }
+      let profile = null;
+      try {
+        profile = user.profile_json ? JSON.parse(user.profile_json) : null;
+      } catch {
+        profile = null;
+      }
+      sendJson(res, 200, {
+        ok: true,
+        user: { id: user.id, email: user.email, nickname: user.nickname, logoId: user.logo_id, elo: user.elo_rating },
+        profile,
+      });
+      return;
+    }
+
+    // 4. SINCRONIZAR PERFIL COMPLETO + CLUB + ALINEACIÓN EN MYSQL
+    if (url === '/api/profile/sync' && req.method === 'PUT') {
+      const auth = verifyToken(req);
+      if (!auth) {
+        sendJson(res, 401, { ok: false, error: 'No autorizado.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const p = body.profile;
+      if (!p || typeof p !== 'object') {
+        sendJson(res, 400, { ok: false, error: 'Perfil inválido.' });
+        return;
+      }
+      const nickname = String(p.nickname || 'Jugador').slice(0, 32);
+      const logoId = String(p.logoId || 'lion').slice(0, 32);
+      const stats = p.stats || {};
+      const elo =
+        1000 +
+        Number(stats.onlineMatchesWon || 0) * 25 +
+        Number(stats.matchesWon || 0) * 5 +
+        Number(stats.cupsWon || 0) * 40;
+
+      await db.query(
+        `UPDATE users
+         SET nickname = ?, logo_id = ?, coins = ?, diamonds = ?, elo_rating = ?,
+             matches_played = ?, matches_won = ?, online_matches_played = ?, online_matches_won = ?,
+             cups_won = ?, total_goals = ?, total_kos = ?, profile_json = ?
+         WHERE id = ?`,
+        [
+          nickname,
+          logoId,
+          Number(p.coins || 0),
+          Number(p.diamonds || 0),
+          elo,
+          Number(stats.matchesPlayed || 0),
+          Number(stats.matchesWon || 0),
+          Number(stats.onlineMatchesPlayed || 0),
+          Number(stats.onlineMatchesWon || 0),
+          Number(stats.cupsWon || 0),
+          Number(stats.totalGoals || 0),
+          Number(stats.totalKOs || 0),
+          JSON.stringify(p),
+          auth.userId,
+        ]
+      );
+
+      const ck = p.customKit || {};
+      const eq = p.equipped || {};
+      await db.query(
+        `INSERT INTO clubs (user_id, club_name, jersey_primary, shorts_color, gender_division, avatar_skin, avatar_aura, avatar_hair, avatar_beard, avatar_accessory, equipped_supershot)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE
+           club_name = VALUES(club_name),
+           jersey_primary = VALUES(jersey_primary),
+           shorts_color = VALUES(shorts_color),
+           gender_division = VALUES(gender_division),
+           avatar_skin = VALUES(avatar_skin),
+           avatar_aura = VALUES(avatar_aura),
+           avatar_hair = VALUES(avatar_hair),
+           avatar_beard = VALUES(avatar_beard),
+           avatar_accessory = VALUES(avatar_accessory),
+           equipped_supershot = VALUES(equipped_supershot)`,
+        [
+          auth.userId,
+          String(ck.teamName || `${nickname} FC`).slice(0, 32),
+          String(ck.jerseyPrimary || '#facc15').slice(0, 16),
+          String(ck.shortsColor || '#2563eb').slice(0, 16),
+          p.avatar?.gender === 'female' ? 'female' : 'male',
+          String(eq.skin || 'skin_8bit').slice(0, 32),
+          String(eq.aura || 'aura_none').slice(0, 32),
+          String(eq.hair || 'hair_default').slice(0, 32),
+          String(eq.beard || 'beard_none').slice(0, 32),
+          String(eq.accessory || 'acc_default').slice(0, 32),
+          String(eq.supershot || 'shot_default').slice(0, 32),
+        ]
+      );
+
+      sendJson(res, 200, { ok: true, elo });
+      return;
+    }
+
+    // 5. TABLA MUNDIAL DE POSICIONES (TOP 50)
+    if (url === '/api/leaderboard' && req.method === 'GET') {
+      const [rows] = await db.query(
+        `SELECT u.id, u.nickname, u.logo_id, u.elo_rating, u.online_matches_won, u.cups_won, u.total_goals,
+                COALESCE(c.club_name, u.nickname) AS club_name
+         FROM users u
+         LEFT JOIN clubs c ON c.user_id = u.id
+         ORDER BY u.elo_rating DESC, u.online_matches_won DESC
+         LIMIT 50`
+      );
+      sendJson(res, 200, { ok: true, leaderboard: rows });
+      return;
+    }
+  } catch (err) {
+    sendJson(res, 500, { ok: false, error: err instanceof Error ? err.message : 'Error interno del servidor' });
+    return;
+  }
+
   res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
-  res.end('Super KO Soccer Online WebSocket Server OK');
+  res.end('Super KO Soccer Online WebSocket + MySQL API Server OK');
+}
+
+const server = http.createServer((req, res) => {
+  void handleApi(req, res);
 });
 
 const wss = new WebSocketServer({ server });
@@ -137,7 +431,6 @@ wss.on('connection', (ws) => {
       return;
     }
 
-    // --- MATCHMAKING RÁPIDO GLOBAL (1 clic) ---
     if (type === 'quick_match') {
       removeClient(ws);
       const entry = {
@@ -147,7 +440,6 @@ wss.on('connection', (ws) => {
         division: msg.division === 'female' ? 'female' : 'male',
         pitchIndex: Number(msg.pitchIndex ?? 0),
       };
-      // Buscar rival esperando en la cola
       while (matchQueue.length > 0 && matchQueue[0].ws.readyState !== WebSocket.OPEN) {
         matchQueue.shift();
       }
@@ -309,7 +601,6 @@ wss.on('connection', (ws) => {
   ws.on('error', () => removeClient(ws));
 });
 
-// Heartbeat cada 25s para limpiar clientes caídos
 setInterval(() => {
   for (const ws of wss.clients) {
     if (ws.isAlive === false) {
@@ -322,6 +613,8 @@ setInterval(() => {
   }
 }, 25000);
 
-server.listen(PORT, '0.0.0.0', () => {
-  console.log(`[Super KO Soccer Online] WebSocket escuchando en ws://0.0.0.0:${PORT}`);
+void initDatabase().finally(() => {
+  server.listen(PORT, '0.0.0.0', () => {
+    console.log(`[Super KO Soccer Online] API + WebSocket en http://0.0.0.0:${PORT}`);
+  });
 });

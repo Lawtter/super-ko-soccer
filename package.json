@@ -24,6 +24,9 @@
     "@capacitor/cli": "^7.6.11",
     "@capacitor/core": "^9.2.1",
     "@capacitor/ios": "^9.2.1",
+    "bcryptjs": "^3.0.3",
+    "jsonwebtoken": "^9.0.3",
+    "mysql2": "^3.27.0",
     "three": "^0.188.0"
   }
 }

@@ -256,8 +256,12 @@ export class GameEngine {
   public practiceMode = false;
   /** Si es false = Dummies quietos para ensayar combos; si es true = Dummies en defensa suave para ensayar esquives */
   public practiceDummiesActive = false;
-  /** Estadísticas del partido para la tarjeta final / MVP */
+  /** Estadísticas del partido para la tarjeta final / MVP y Logros */
   public superShotsFired: [number, number] = [0, 0];
+  public grabsPerformed: [number, number] = [0, 0];
+  public slidesPerformed: [number, number] = [0, 0];
+  /** En Online el jugador usa su Club Propio (3/3/3 -> 5/5/5 según fichajes en Tienda) */
+  public isOnlineClubMatch = false;
   /** Si es true (Semifinal y Gran Final del Mundial), los Súper Tiros de la CPU tienen +1 punto oculto (4 puntos totales) */
   public cpuFortifiedSuper = false;
   /** Bloqueo breve para que el jugador que acaba de pasar/patear no golpee ni atrape 2 veces seguidas su propio balón */
@@ -451,10 +455,15 @@ export class GameEngine {
 
     ([0, 1] as const).forEach((teamIndex) => {
       const team = this.teams[teamIndex];
+      const teamDivForStats = this.teamDivisions[teamIndex];
+      const effectiveStats =
+        teamIndex === 0 && this.isOnlineClubMatch
+          ? playerProfile.getOnlineClubStats(teamDivForStats)
+          : team.stats;
       const diffBoost = teamIndex === 1 ? this.difficulty.speedScale : 1.0;
-      const baseSpeed = (52 + team.stats.speed * 5) * this.pitch.speedScale * diffBoost;
-      const basePower = (148 + team.stats.power * 12) * (teamIndex === 1 ? 0.92 + 0.08 * diffBoost : 1);
-      const baseHp = 84 + team.stats.toughness * 8;
+      const baseSpeed = (52 + effectiveStats.speed * 5) * this.pitch.speedScale * diffBoost;
+      const basePower = (148 + effectiveStats.power * 12) * (teamIndex === 1 ? 0.92 + 0.08 * diffBoost : 1);
+      const baseHp = 84 + effectiveStats.toughness * 8;
 
       formation.forEach((slot, idx) => {
         const isKeeper = slot.role === 'gk';
@@ -711,9 +720,12 @@ export class GameEngine {
   public applyUserLineupChanges(): void {
     const team = this.teams[0];
     const teamDiv = this.teamDivisions[0];
-    const baseSpeed = (52 + team.stats.speed * 5) * this.pitch.speedScale;
-    const basePower = 148 + team.stats.power * 12;
-    const baseHp = 84 + team.stats.toughness * 8;
+    const effectiveStats = this.isOnlineClubMatch
+      ? playerProfile.getOnlineClubStats(teamDiv)
+      : team.stats;
+    const baseSpeed = (52 + effectiveStats.speed * 5) * this.pitch.speedScale;
+    const basePower = 148 + effectiveStats.power * 12;
+    const baseHp = 84 + effectiveStats.toughness * 8;
 
     for (const p of this.players) {
       if (p.teamIndex !== 0) continue;
@@ -1969,6 +1981,7 @@ export class GameEngine {
   }
 
   private startSlideTackle(p: PlayerEntity, dx: number, dy: number, chargeRatio = 0): void {
+    this.slidesPerformed[p.teamIndex] += 1;
     const dirX = Math.abs(dx) + Math.abs(dy) > 0.1 ? dx : p.facing;
     const dirY = Math.abs(dx) + Math.abs(dy) > 0.1 ? dy : 0;
     const len = Math.hypot(dirX, dirY) || 1;
@@ -1991,6 +2004,7 @@ export class GameEngine {
 
   /** Agarrón con las manos (dejar B unido carga mayor alcance en distancia y área!) */
   private startShoulderTackle(p: PlayerEntity, dx: number, dy: number, chargeRatio = 0): void {
+    this.grabsPerformed[p.teamIndex] += 1;
     const dirX = Math.abs(dx) + Math.abs(dy) > 0.1 ? dx : p.facing;
     const dirY = Math.abs(dx) + Math.abs(dy) > 0.1 ? dy : 0;
     const len = Math.hypot(dirX, dirY) || 1;

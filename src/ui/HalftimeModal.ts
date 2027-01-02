@@ -43,7 +43,7 @@ export class HalftimeModal {
         </div>
       </div>
     `;
-    document.body.appendChild(this.overlay);
+    (document.getElementById('app') ?? document.body).appendChild(this.overlay);
 
     this.scoreEl = this.overlay.querySelector('#ht-score')!;
     this.tacticsEl = this.overlay.querySelector('#ht-tactics')!;

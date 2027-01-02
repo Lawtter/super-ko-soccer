@@ -62,7 +62,7 @@ export class WorldCupModal {
         </div>
       </div>
     `;
-    document.body.appendChild(this.overlay);
+    (document.getElementById('app') ?? document.body).appendChild(this.overlay);
 
     this.titleEl = this.overlay.querySelector('#wc-title')!;
     this.subEl = this.overlay.querySelector('#wc-sub')!;
