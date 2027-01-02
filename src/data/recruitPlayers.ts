@@ -9,7 +9,17 @@ import type {
 export type RecruitRarity = 'comun' | 'raro' | 'epico' | 'legendario';
 export type RecruitCurrency = 'coins' | 'diamonds';
 
-export type RecruitTraitId = 'speed' | 'power' | 'tank' | 'keeper' | 'combo';
+export type RecruitTraitId =
+  | 'speed'
+  | 'power'
+  | 'tank'
+  | 'keeper'
+  | 'combo'
+  | 'brawler'
+  | 'dribbler'
+  | 'medic'
+  | 'slide'
+  | 'sniper';
 
 export interface RecruitTraitDef {
   id: RecruitTraitId;
@@ -29,7 +39,7 @@ export const RECRUIT_TRAITS: Record<RecruitTraitId, RecruitTraitDef> = {
     id: 'power',
     emoji: '💥',
     label: 'Cañonero',
-    desc: '+22% potencia de tiro',
+    desc: '+22% potencia de tiro y pase',
   },
   tank: {
     id: 'tank',
@@ -41,13 +51,43 @@ export const RECRUIT_TRAITS: Record<RecruitTraitId, RecruitTraitDef> = {
     id: 'keeper',
     emoji: '🧤',
     label: 'Manos de Acero',
-    desc: 'Reflejos de arquero élite y +28 aguante',
+    desc: 'Vuela más lejos (+3px), recupera vida cada 15s y +28 aguante',
   },
   combo: {
     id: 'combo',
     emoji: '🌪️',
     label: 'Maestro Batidora',
     desc: 'Carga Súper Tiro +30% más rápido',
+  },
+  brawler: {
+    id: 'brawler',
+    emoji: '🥊',
+    label: 'Noqueador',
+    desc: '+35% daño en golpes/barridas y +15 aguante',
+  },
+  dribbler: {
+    id: 'dribbler',
+    emoji: '🌀',
+    label: 'Regateador',
+    desc: '+14% velocidad ágil y +10% potencia de pase/tiro',
+  },
+  medic: {
+    id: 'medic',
+    emoji: '💚',
+    label: 'Recuperación',
+    desc: 'Se levanta del KO 40% más rápido y +18 aguante',
+  },
+  slide: {
+    id: 'slide',
+    emoji: '🦅',
+    label: 'Cazador Pro',
+    desc: 'Barrida y agarre +22% más largos y +10% velocidad',
+  },
+  sniper: {
+    id: 'sniper',
+    emoji: '🎯',
+    label: 'Francotirador',
+    desc: '+16% potencia, +10% velocidad y +14 aguante',
   },
 };
 
@@ -78,6 +118,8 @@ export interface RecruitPlayerDef {
   recommendedSlot: number; // 0..5
   price: number;
   currency: RecruitCurrency;
+  /** Precio alternativo instantáneo en 💎 Diamantes (para fichajes Raros en ⚽ Balones) */
+  altDiamondPrice?: number;
   rarity: RecruitRarity;
   look: {
     skin: string;
@@ -90,7 +132,9 @@ export interface RecruitPlayerDef {
 }
 
 export const RECRUIT_PLAYERS: RecruitPlayerDef[] = [
-  // --- FICHAJES MASCULINOS (♂) ---
+  // =========================================================================
+  // --- FICHAJES MASCULINOS (♂) — Exclusivos para equipo Masculino (10) ---
+  // =========================================================================
   {
     id: 'rec_m_mateo',
     name: 'Mateo',
@@ -132,6 +176,26 @@ export const RECRUIT_PLAYERS: RecruitPlayerDef[] = [
     },
   },
   {
+    id: 'rec_m_diego',
+    name: 'Diego',
+    nickname: 'Halcón',
+    gender: 'male',
+    trait: 'slide',
+    superShot: 'eagle',
+    recommendedSlot: 2,
+    price: 24,
+    currency: 'coins',
+    rarity: 'raro',
+    look: {
+      skin: '#e0a978',
+      hairStyle: 'quiff',
+      hairColor: '#78350f',
+      beard: 'stubble',
+      accessory: 'shades',
+      accessoryColor: '#f59e0b',
+    },
+  },
+  {
     id: 'rec_m_bruno',
     name: 'Bruno',
     nickname: 'Guante de Oro',
@@ -152,13 +216,73 @@ export const RECRUIT_PLAYERS: RecruitPlayerDef[] = [
     },
   },
   {
+    id: 'rec_m_sam',
+    name: 'Sam',
+    nickname: 'Raíz Férrea',
+    gender: 'male',
+    trait: 'medic',
+    superShot: 'leaf',
+    recommendedSlot: 3,
+    price: 26,
+    currency: 'coins',
+    rarity: 'epico',
+    look: {
+      skin: '#c68652',
+      hairStyle: 'afro',
+      hairColor: '#14532d',
+      beard: 'none',
+      accessory: 'headband',
+      accessoryColor: '#22c55e',
+    },
+  },
+  {
+    id: 'rec_m_marco',
+    name: 'Marco',
+    nickname: 'Roca Viva',
+    gender: 'male',
+    trait: 'brawler',
+    superShot: 'rock',
+    recommendedSlot: 2,
+    price: 28,
+    currency: 'coins',
+    rarity: 'epico',
+    look: {
+      skin: '#8d5524',
+      hairStyle: 'bald',
+      hairColor: '#111827',
+      beard: 'full',
+      accessory: 'headband',
+      accessoryColor: '#dc2626',
+    },
+  },
+  {
+    id: 'rec_m_leo',
+    name: 'Leo',
+    nickname: 'Tornado',
+    gender: 'male',
+    trait: 'dribbler',
+    superShot: 'wind',
+    recommendedSlot: 4,
+    price: 28,
+    currency: 'coins',
+    rarity: 'epico',
+    look: {
+      skin: '#f2c49b',
+      hairStyle: 'mullet',
+      hairColor: '#06b6d4',
+      beard: 'none',
+      accessory: 'shades',
+      accessoryColor: '#38bdf8',
+    },
+  },
+  {
     id: 'rec_m_lucas',
     name: 'Lucas',
     nickname: 'Tiburón',
     gender: 'male',
     trait: 'power',
     superShot: 'shark',
-    recommendedSlot: 5,
+    recommendedSlot: 4,
     price: 30,
     currency: 'coins',
     rarity: 'epico',
@@ -169,6 +293,26 @@ export const RECRUIT_PLAYERS: RecruitPlayerDef[] = [
       beard: 'goatee',
       accessory: 'shades',
       accessoryColor: '#06b6d4',
+    },
+  },
+  {
+    id: 'rec_m_kairo',
+    name: 'Kairo',
+    nickname: 'Onda Kame',
+    gender: 'male',
+    trait: 'sniper',
+    superShot: 'kame',
+    recommendedSlot: 4,
+    price: 3,
+    currency: 'diamonds',
+    rarity: 'legendario',
+    look: {
+      skin: '#f7d5b5',
+      hairStyle: 'spiky',
+      hairColor: '#38bdf8',
+      beard: 'none',
+      accessory: 'headband',
+      accessoryColor: '#facc15',
     },
   },
   {
@@ -192,7 +336,9 @@ export const RECRUIT_PLAYERS: RecruitPlayerDef[] = [
     },
   },
 
-  // --- FICHAJES FEMENINOS (♀) ---
+  // =========================================================================
+  // --- FICHAJES FEMENINOS (♀) — Exclusivos para equipo Femenino (10) ---
+  // =========================================================================
   {
     id: 'rec_f_valeria',
     name: 'Valeria',
@@ -234,6 +380,26 @@ export const RECRUIT_PLAYERS: RecruitPlayerDef[] = [
     },
   },
   {
+    id: 'rec_f_lucia',
+    name: 'Lucía',
+    nickname: 'Águila Real',
+    gender: 'female',
+    trait: 'slide',
+    superShot: 'eagle',
+    recommendedSlot: 2,
+    price: 24,
+    currency: 'coins',
+    rarity: 'raro',
+    look: {
+      skin: '#e0a978',
+      hairStyle: 'ponytail',
+      hairColor: '#92400e',
+      beard: 'none',
+      accessory: 'shades',
+      accessoryColor: '#f59e0b',
+    },
+  },
+  {
     id: 'rec_f_elena',
     name: 'Elena',
     nickname: 'Escudo',
@@ -254,13 +420,73 @@ export const RECRUIT_PLAYERS: RecruitPlayerDef[] = [
     },
   },
   {
+    id: 'rec_f_clara',
+    name: 'Clara',
+    nickname: 'Selva Viva',
+    gender: 'female',
+    trait: 'medic',
+    superShot: 'leaf',
+    recommendedSlot: 3,
+    price: 26,
+    currency: 'coins',
+    rarity: 'epico',
+    look: {
+      skin: '#c68652',
+      hairStyle: 'long',
+      hairColor: '#16a34a',
+      beard: 'none',
+      accessory: 'headband',
+      accessoryColor: '#4ade80',
+    },
+  },
+  {
+    id: 'rec_f_nadia',
+    name: 'Nadia',
+    nickname: 'Furia',
+    gender: 'female',
+    trait: 'brawler',
+    superShot: 'rock',
+    recommendedSlot: 2,
+    price: 28,
+    currency: 'coins',
+    rarity: 'epico',
+    look: {
+      skin: '#8d5524',
+      hairStyle: 'braids',
+      hairColor: '#dc2626',
+      beard: 'none',
+      accessory: 'headband',
+      accessoryColor: '#f97316',
+    },
+  },
+  {
+    id: 'rec_f_mia',
+    name: 'Mía',
+    nickname: 'Brisa',
+    gender: 'female',
+    trait: 'dribbler',
+    superShot: 'wind',
+    recommendedSlot: 4,
+    price: 28,
+    currency: 'coins',
+    rarity: 'epico',
+    look: {
+      skin: '#f2c49b',
+      hairStyle: 'ponytail',
+      hairColor: '#22d3ee',
+      beard: 'none',
+      accessory: 'shades',
+      accessoryColor: '#38bdf8',
+    },
+  },
+  {
     id: 'rec_f_camila',
     name: 'Camila',
     nickname: 'Reina',
     gender: 'female',
     trait: 'power',
     superShot: 'heart',
-    recommendedSlot: 5,
+    recommendedSlot: 4,
     price: 30,
     currency: 'coins',
     rarity: 'epico',
@@ -271,6 +497,26 @@ export const RECRUIT_PLAYERS: RecruitPlayerDef[] = [
       beard: 'none',
       accessory: 'bow',
       accessoryColor: '#f43f5e',
+    },
+  },
+  {
+    id: 'rec_f_aiko',
+    name: 'Aiko',
+    nickname: 'Prisma',
+    gender: 'female',
+    trait: 'sniper',
+    superShot: 'prism',
+    recommendedSlot: 4,
+    price: 3,
+    currency: 'diamonds',
+    rarity: 'legendario',
+    look: {
+      skin: '#f7d5b5',
+      hairStyle: 'pigtails',
+      hairColor: '#a855f7',
+      beard: 'none',
+      accessory: 'bow',
+      accessoryColor: '#38bdf8',
     },
   },
   {
@@ -294,6 +540,26 @@ export const RECRUIT_PLAYERS: RecruitPlayerDef[] = [
     },
   },
 ];
+
+// Economía de Fichajes:
+// - Raros (3 por división): 2.500 ⚽ Balones ó 3 💎 Diamantes al instante
+// - Épicos (5 por división, incluye Arquero Épico): exclusivos de 5 💎 Diamantes
+// - Legendarios (2 por división): exclusivos de 8 💎 Diamantes
+for (const rec of RECRUIT_PLAYERS) {
+  if (rec.rarity === 'raro') {
+    rec.currency = 'coins';
+    rec.price = 2500;
+    rec.altDiamondPrice = 3;
+  } else if (rec.rarity === 'epico') {
+    rec.currency = 'diamonds';
+    rec.price = 5;
+    rec.altDiamondPrice = undefined;
+  } else {
+    rec.currency = 'diamonds';
+    rec.price = 8;
+    rec.altDiamondPrice = undefined;
+  }
+}
 
 export function getRecruitById(id: string | null | undefined): RecruitPlayerDef | undefined {
   if (!id) return undefined;

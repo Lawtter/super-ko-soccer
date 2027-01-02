@@ -145,15 +145,18 @@ export class InputManager {
       container?.classList.toggle('visible');
     });
 
+    const isPortraitRotated = () => window.innerHeight > window.innerWidth && window.innerWidth <= 900;
+    const toGameVec = (dxScreen: number, dyScreen: number): { vx: number; vy: number } =>
+      isPortraitRotated() ? { vx: dyScreen, vy: -dxScreen } : { vx: dxScreen, vy: dyScreen };
+
     if (dpad && thumb) {
       let activePointerId: number | null = null;
       const updateStick = (clientX: number, clientY: number) => {
         const rect = dpad.getBoundingClientRect();
         const cx = rect.left + rect.width / 2;
         const cy = rect.top + rect.height / 2;
-        const maxR = rect.width * 0.36;
-        const vx = clientX - cx;
-        const vy = clientY - cy;
+        const maxR = Math.min(rect.width, rect.height) * 0.36;
+        const { vx, vy } = toGameVec(clientX - cx, clientY - cy);
         const dist = Math.hypot(vx, vy);
         const clamped = Math.min(dist, maxR);
         const angle = Math.atan2(vy, vx);
@@ -276,11 +279,11 @@ export class InputManager {
         const origin = pointerOrigins.get(e.pointerId);
         if (!origin) return;
 
-        // Botón B (TIRO / AGARRE): si arrastras RÁPIDO la yema hacia C (< 170ms) -> ¡SALTA!
-        // Si ya estás manteniendo B para cargar TIRO o AGARRE (>= 170ms) -> arrastrar apunta 360° SIN saltar!
+        // Botón B (TIRO / AGARRE): si arrastras la yema hacia C antes de empezar a cargar (< 360ms) -> ¡SALTA SIEMPRE!
+        // Si ya estás manteniendo B para cargar TIRO o AGARRE (>= 360ms) -> arrastrar apunta 360° SIN saltar!
         if (origin.startAction === 'b') {
           const holdMs = performance.now() - origin.startTime;
-          const canSwipeJump = holdMs < 170 && !this.touchBAimActive;
+          const canSwipeJump = holdMs < 360;
           const cBtn = actionButtons.find((b) => b.dataset.action === 'jump');
           let hitC = false;
           if (cBtn && canSwipeJump) {
@@ -298,6 +301,7 @@ export class InputManager {
             origin.slidToOther = cBtn ?? origin.startBtn;
             if (cBtn) cBtn.classList.add('pressed');
             this.touchBAimActive = false;
+            this.touchB = false;
             this.pendingB = 0;
             this.pendingC = 0;
             this.cHoldFired = true;
@@ -308,8 +312,7 @@ export class InputManager {
 
           if (origin.slidToOther) return;
 
-          const vx = e.clientX - origin.startX;
-          const vy = e.clientY - origin.startY;
+          const { vx, vy } = toGameVec(e.clientX - origin.startX, e.clientY - origin.startY);
           const dist = Math.hypot(vx, vy);
           if (dist >= 10) {
             this.touchBAimX = vx / dist;
@@ -318,8 +321,8 @@ export class InputManager {
           } else {
             this.touchBAimActive = false;
           }
-          // Solo si fue un gesto rápido hacia arriba (< 170ms) sin haber empezado a cargar -> salta!
-          const dyUp = origin.startY - e.clientY;
+          // Arrastrar B hacia arriba (> 24px) dentro de la ventana de gesto (< 360ms) también salta!
+          const dyUp = -vy;
           if (canSwipeJump && !origin.bSwipedUpNoBall && dyUp >= 24) {
             origin.bSwipedUpNoBall = true;
             this.touchBSwipeUpQueued = true;
@@ -329,8 +332,7 @@ export class InputManager {
 
         // Botón C (PASE): arrastrar el dedo permite apuntar la dirección exacta del pase (y al soltar dispara el pase hacia allá)!
         if (origin.startAction === 'jump') {
-          const vx = e.clientX - origin.startX;
-          const vy = e.clientY - origin.startY;
+          const { vx, vy } = toGameVec(e.clientX - origin.startX, e.clientY - origin.startY);
           const dist = Math.hypot(vx, vy);
           if (dist >= 10) {
             this.touchCAimX = vx / dist;
@@ -346,22 +348,23 @@ export class InputManager {
           return;
         }
 
-        // Botón A (BARRIDA): si arrastras RÁPIDO hacia arriba (< 170ms) -> ¡SALTA!
-        // Si ya estás cargando la BARRIDA (>= 170ms) -> arrastrar apunta la barrida 360° y NUNCA salta!
+        // Botón A (BARRIDA): si arrastras hacia arriba / hasta C antes de empezar a cargar (< 360ms) -> ¡SALTA SIEMPRE!
+        // Si ya estás cargando la BARRIDA (>= 360ms) -> arrastrar apunta la barrida 360° y NUNCA salta!
         if (origin.startAction !== 'a') return;
 
         const holdMsA = performance.now() - origin.startTime;
-        const canSwipeJumpA = holdMsA < 170 && !this.touchAAimActive;
-        const dyUp = origin.startY - e.clientY; // positivo = arrastrando hacia arriba
+        const canSwipeJumpA = holdMsA < 360;
+        const { vx: vxA, vy: vyA } = toGameVec(e.clientX - origin.startX, e.clientY - origin.startY);
+        const dyUp = -vyA; // positivo = arrastrando hacia arriba en el espacio horizontal del juego
 
         if (origin.slidToOther) return;
 
-        // Al arrastrar RÁPIDO hacia arriba (> 24px) o llegar al botón C antes de empezar a cargar -> ¡SALTA!
+        // Al arrastrar hacia arriba (> 24px) o llegar al botón C antes de empezar a cargar -> ¡SALTA!
         const cBtn = actionButtons.find((b) => b.dataset.action === 'jump');
         let hitTopBtn = false;
         if (cBtn && canSwipeJumpA) {
           const r = cBtn.getBoundingClientRect();
-          const pad = 12;
+          const pad = 16;
           hitTopBtn =
             e.clientX >= r.left - pad &&
             e.clientX <= r.right + pad &&
@@ -374,6 +377,7 @@ export class InputManager {
           origin.slidToOther = cBtn ?? origin.startBtn;
           if (cBtn) cBtn.classList.add('pressed');
           this.touchAAimActive = false;
+          this.touchA = false;
           this.pendingA = 0;
           this.pendingB = 0;
           this.pendingC = 0;
@@ -386,8 +390,6 @@ export class InputManager {
         }
 
         // Apuntado manual 360° de la BARRIDA mientras cargas A!
-        const vxA = e.clientX - origin.startX;
-        const vyA = e.clientY - origin.startY;
         const distA = Math.hypot(vxA, vyA);
         if (distA >= 10) {
           this.touchAAimX = vxA / distA;

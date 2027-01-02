@@ -754,7 +754,10 @@ function drawBallCore(
     const glowR = 22 + Math.min(12, bz * 0.25);
     const groundGlow = ctx.createRadialGradient(bx, by, 2, bx, by, glowR);
     const glowRgb =
-      ball.superType === 'freeze' || ball.superType === 'lightning' || ball.superType === 'shark'
+      ball.superType === 'freeze' ||
+      ball.superType === 'lightning' ||
+      ball.superType === 'thunder' ||
+      ball.superType === 'shark'
         ? '56, 189, 248'
         : ball.superType === 'ufo' || ball.superType === 'trex' || ball.superType === 'cactus'
           ? '74, 222, 128'
@@ -1600,95 +1603,433 @@ function drawBallCore(
     return;
   }
 
-  // --- TIRO AGUA (Gran oleaje marino con espuma blanca y gotas avanzando al arco!) ---
+  // --- TIRO AGUA (Tsunami anime multicapa con tubo turquesa, líneas de corriente y espuma agresiva!) ---
   if (ball.superType === 'water') {
     const now = performance.now() / 1000;
     const dir = (ball.vx ?? 1) >= 0 ? 1 : -1;
+    const groundY = by + 3;
+
+    // 1. Torrente de agua y espuma corriendo por el césped en toda la estela (ball.trail)
+    for (let i = 0; i < ball.trail.length; i++) {
+      const pt = ball.trail[i];
+      const a = (i + 1) / (ball.trail.length + 1);
+      const px = Math.round(pt.x - camX);
+      const py = Math.round(pt.y - camY + 2);
+      const waveH = 4 + a * 9;
+      ctx.save();
+      ctx.globalAlpha = a * 0.58;
+      ctx.fillStyle = i % 2 === 0 ? '#0369a1' : '#0284c7';
+      ctx.beginPath();
+      ctx.ellipse(px, py, 8 + a * 12, waveH * 0.55, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Listones de espuma blanca en la estela
+      ctx.strokeStyle = 'rgba(224, 242, 254, 0.85)';
+      ctx.lineWidth = 1.1 + a * 1.1;
+      ctx.beginPath();
+      ctx.moveTo(px - dir * 8, py - 1 + Math.sin(now * 20 + i * 1.7) * 2.5);
+      ctx.quadraticCurveTo(px, py - 3.5, px + dir * 7, py + Math.cos(now * 18 + i) * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     ctx.save();
-    ctx.translate(bx, by + 2);
-    // Cuerpo de la gran ola azul
-    const wGrad = ctx.createLinearGradient(0, -28, 0, 6);
-    wGrad.addColorStop(0, '#7dd3fc');
-    wGrad.addColorStop(0.45, '#0284c7');
-    wGrad.addColorStop(1, '#1e3a8a');
-    ctx.fillStyle = wGrad;
-    ctx.strokeStyle = '#e0f2fe';
-    ctx.lineWidth = 1.8;
+    ctx.translate(bx, groundY);
+    if (dir < 0) ctx.scale(-1, 1);
+
+    const surge = Math.sin(now * 15) * 2.2;
+
+    // 2. Resplandor húmedo / bruma turquesa en la base del tsunami
+    const mistGrad = ctx.createRadialGradient(2, -10, 4, 0, -10, 38);
+    mistGrad.addColorStop(0, 'rgba(56, 189, 248, 0.50)');
+    mistGrad.addColorStop(0.55, 'rgba(2, 132, 199, 0.25)');
+    mistGrad.addColorStop(1, 'rgba(14, 116, 144, 0)');
+    ctx.fillStyle = mistGrad;
     ctx.beginPath();
-    ctx.moveTo(-dir * 46, 4);
-    ctx.quadraticCurveTo(-dir * 22, -16, -dir * 4, -26);
-    ctx.quadraticCurveTo(dir * 16, -28, dir * 14, -10);
-    ctx.quadraticCurveTo(dir * 4, -18, -dir * 2, -6);
-    ctx.quadraticCurveTo(dir * 10, 0, dir * 18, 4);
+    ctx.ellipse(0, -10, 38, 24, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 3. Capa 1 (Fondo): Gran muralla oscura del Tsunami levantándose atrás
+    const deepGrad = ctx.createLinearGradient(-36, -34, 18, 6);
+    deepGrad.addColorStop(0, '#0f172a');
+    deepGrad.addColorStop(0.4, '#1e3a8a');
+    deepGrad.addColorStop(0.78, '#0369a1');
+    deepGrad.addColorStop(1, '#0891b2');
+    ctx.fillStyle = deepGrad;
+    ctx.strokeStyle = '#0c4a6e';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-48, 5);
+    ctx.bezierCurveTo(-36, -8, -22, -26 - surge, -2, -33 - surge);
+    ctx.bezierCurveTo(16, -37 - surge, 28, -24 - surge * 0.5, 22, -11);
+    ctx.bezierCurveTo(15, -20, 6, -21, 0, -11);
+    ctx.bezierCurveTo(-4, -3, 10, 1, 24, 4);
+    ctx.lineTo(-48, 5);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
-    // Cresta de espuma blanca espumosa
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
-    for (let i = 0; i < 6; i++) {
-      const fx = dir * (12 - i * 5) + Math.sin(now * 16 + i) * 2;
-      const fy = -22 + i * 3 + Math.cos(now * 14 + i) * 1.5;
+
+    // 4. Capa 2 (Tubo interior turquesa luminoso + núcleo hidro-vórtice)
+    const barrelGrad = ctx.createLinearGradient(-16, -28, 12, 2);
+    barrelGrad.addColorStop(0, '#67e8f9');
+    barrelGrad.addColorStop(0.45, '#06b6d4');
+    barrelGrad.addColorStop(1, '#0e7490');
+    ctx.fillStyle = barrelGrad;
+    ctx.beginPath();
+    ctx.moveTo(-34, 4);
+    ctx.bezierCurveTo(-22, -10, -12, -23 - surge * 0.8, 4, -27 - surge * 0.8);
+    ctx.bezierCurveTo(14, -28 - surge * 0.5, 19, -20, 15, -13);
+    ctx.bezierCurveTo(9, -18, 2, -16, -3, -8);
+    ctx.bezierCurveTo(-6, -1, 6, 2, 16, 4);
+    ctx.closePath();
+    ctx.fill();
+
+    // Núcleo de energía acuática girando dentro del tubo de la ola
+    const coreGrad = ctx.createRadialGradient(2, -10, 1, 2, -10, 8.5);
+    coreGrad.addColorStop(0, '#ffffff');
+    coreGrad.addColorStop(0.5, '#67e8f9');
+    coreGrad.addColorStop(1, 'rgba(6, 182, 212, 0)');
+    ctx.fillStyle = coreGrad;
+    ctx.beginPath();
+    ctx.arc(2, -10, 8.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 5. Líneas de corriente anime (estilo Hokusai / Demon Slayer) recorriendo la curva de la ola!
+    ctx.strokeStyle = 'rgba(224, 242, 254, 0.78)';
+    ctx.lineCap = 'round';
+    for (let s = 0; s < 4; s++) {
+      const off = s * 5.2;
+      const flowShift = Math.sin(now * 22 + s * 1.4) * 1.6;
+      ctx.lineWidth = s === 0 ? 1.8 : 1.15;
       ctx.beginPath();
-      ctx.arc(fx, fy, 3.8 - i * 0.3, 0, Math.PI * 2);
+      ctx.moveTo(-36 + off * 1.4, 2 - s * 1.4);
+      ctx.bezierCurveTo(
+        -20 + off,
+        -10 - s * 2.6 + flowShift,
+        -6 + off * 0.7,
+        -24 + off * 0.5 - surge * 0.7,
+        12 - s * 2.2,
+        -24 + off * 1.15 - surge * 0.5
+      );
+      ctx.stroke();
+    }
+
+    // 6. Capa 3 (Oleaje frontal rompiendo abajo con espuma turbia)
+    const frontGrad = ctx.createLinearGradient(-12, -12, 22, 6);
+    frontGrad.addColorStop(0, '#38bdf8');
+    frontGrad.addColorStop(0.55, '#0284c7');
+    frontGrad.addColorStop(1, '#1e40af');
+    ctx.fillStyle = frontGrad;
+    ctx.beginPath();
+    ctx.moveTo(-26, 5);
+    ctx.quadraticCurveTo(-8, -11, 8, -4);
+    ctx.quadraticCurveTo(18, -10, 26, 3);
+    ctx.quadraticCurveTo(10, 6, -26, 5);
+    ctx.closePath();
+    ctx.fill();
+
+    // 7. Cresta de espuma agresiva con garras de agua (estilo Gran Ola de Kanagawa!)
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#bae6fd';
+    ctx.lineWidth = 0.9;
+    const clawOffsets = [
+      { x: 18, y: -24 - surge, len: 11, ang: 0.45 },
+      { x: 22, y: -17 - surge * 0.7, len: 10, ang: 0.85 },
+      { x: 11, y: -29 - surge, len: 10, ang: 0.12 },
+      { x: 2, y: -31 - surge, len: 9, ang: -0.22 },
+      { x: -8, y: -27 - surge * 0.8, len: 8, ang: -0.5 },
+      { x: 23, y: -8, len: 8, ang: 0.3 },
+    ];
+    for (let c = 0; c < clawOffsets.length; c++) {
+      const cl = clawOffsets[c];
+      const wobble = Math.sin(now * 24 + c * 1.9) * 1.8;
+      ctx.save();
+      ctx.translate(cl.x, cl.y);
+      ctx.rotate(cl.ang + wobble * 0.05);
+      ctx.beginPath();
+      ctx.moveTo(-3, 2);
+      ctx.quadraticCurveTo(cl.len * 0.45, -3.5, cl.len + wobble * 0.5, 0.5);
+      ctx.quadraticCurveTo(cl.len * 0.4, 2.2, -2, 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Espuma blanca hirviendo en la base de impacto frontal
+    ctx.fillStyle = 'rgba(240, 249, 255, 0.92)';
+    for (let f = 0; f < 6; f++) {
+      const fx = -16 + f * 7.5 + Math.sin(now * 20 + f * 2.1) * 2;
+      const fy = 3 + Math.cos(now * 18 + f) * 1.2;
+      ctx.beginPath();
+      ctx.ellipse(fx, fy, 4.5 - (f % 2) * 1.1, 2.2, 0, 0, Math.PI * 2);
       ctx.fill();
     }
-    // Gotas salpicando en el aire
-    ctx.fillStyle = '#bae6fd';
-    for (let i = 0; i < 5; i++) {
-      const dx = -dir * (10 + ((now * 60 + i * 17) % 36));
-      const dy = -12 - Math.abs(Math.sin(now * 10 + i * 2)) * 16;
+
+    // 8. Gotas afiladas de alta velocidad saliendo disparadas de la cresta
+    for (let d = 0; d < 8; d++) {
+      const phase = (now * 2.6 + d * 0.14) % 1;
+      const dx = 18 - phase * 58 + (d % 3) * 4;
+      const dy = -26 + Math.sin(phase * Math.PI) * (-14) + (d % 4) * 5;
+      const alpha = Math.sin(phase * Math.PI) * 0.95;
+      ctx.fillStyle = d % 2 === 0 ? `rgba(255, 255, 255, ${alpha.toFixed(2)})` : `rgba(125, 211, 252, ${alpha.toFixed(2)})`;
       ctx.beginPath();
-      ctx.arc(dx, dy, 1.8, 0, Math.PI * 2);
+      ctx.ellipse(dx, dy, 3.2, 1.3, -0.25, 0, Math.PI * 2);
       ctx.fill();
     }
+
     ctx.restore();
     return;
   }
 
-  // --- TIRO ÁGUILA (Águila dorada-blanca en picada ultra veloz con estela supersónica!) ---
+  // --- TIRO ÁGUILA (Águila Real/Calva en picada supersónica con plumaje detallado y onda de choque!) ---
   if (ball.superType === 'eagle') {
     const now = performance.now() / 1000;
-    const dir = (ball.vx ?? 1) >= 0 ? 1 : -1;
-    const flap = Math.sin(now * 28) * 5;
+    const vx = ball.vx ?? 1;
+    const prevPt = ball.trail.length >= 2 ? ball.trail[ball.trail.length - 2] : null;
+    const dyTrail = prevPt ? (ball.y - prevPt.y) : 0;
+    const dxTrail = prevPt ? Math.abs(ball.x - prevPt.x) : 12;
+    const dir = vx >= 0 ? 1 : -1;
+    const pitch = Math.max(-0.28, Math.min(0.28, Math.atan2(dyTrail, dxTrail + 4) * 0.65));
+    const flap = Math.sin(now * 24) * 8.5;
+    const drawY = by - bz;
+
+    // 1. Estela supersónica de viento y plumas sueltas sobre ball.trail
+    for (let i = 0; i < ball.trail.length; i++) {
+      const pt = ball.trail[i];
+      const a = (i + 1) / (ball.trail.length + 1);
+      const px = Math.round(pt.x - camX);
+      const py = Math.round(pt.y - camY - pt.z);
+      ctx.save();
+      ctx.globalAlpha = a * 0.45;
+      ctx.strokeStyle = i % 2 === 0 ? '#fef08a' : '#e0f2fe';
+      ctx.lineWidth = 1.2 + a * 2.2;
+      ctx.beginPath();
+      ctx.moveTo(px - dir * 6, py - 4 + Math.sin(now * 18 + i) * 2);
+      ctx.lineTo(px + dir * 4, py - 4 + Math.sin(now * 18 + i) * 2);
+      ctx.moveTo(px - dir * 8, py + 4 - Math.sin(now * 18 + i) * 2);
+      ctx.lineTo(px + dir * 3, py + 4 - Math.sin(now * 18 + i) * 2);
+      ctx.stroke();
+
+      // Pequeñas plumas flotando en la estela
+      if (i % 2 === 1) {
+        ctx.translate(px, py + Math.sin(now * 14 + i * 2.3) * 5);
+        ctx.rotate(now * 5 + i);
+        ctx.globalAlpha = a * 0.85;
+        ctx.fillStyle = i % 4 === 1 ? '#f8fafc' : '#92400e';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 3.6, 1.3, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
     ctx.save();
-    ctx.translate(bx, by - bz);
-    // Estela supersónica dorada
-    const streak = ctx.createLinearGradient(dir * 16, 0, -dir * 75, 0);
-    streak.addColorStop(0, 'rgba(254, 240, 138, 0.95)');
-    streak.addColorStop(0.5, 'rgba(245, 158, 11, 0.55)');
-    streak.addColorStop(1, 'rgba(245, 158, 11, 0)');
-    ctx.fillStyle = streak;
+    ctx.translate(bx, drawY);
+    if (dir < 0) ctx.scale(-1, 1);
+    ctx.rotate(pitch);
+
+    // 2. Cono supersónico dorado-celeste envolviendo el vuelo en picada
+    const coneGrad = ctx.createLinearGradient(24, 0, -48, 0);
+    coneGrad.addColorStop(0, 'rgba(254, 249, 195, 0.72)');
+    coneGrad.addColorStop(0.35, 'rgba(250, 204, 21, 0.34)');
+    coneGrad.addColorStop(0.7, 'rgba(186, 230, 253, 0.16)');
+    coneGrad.addColorStop(1, 'rgba(186, 230, 253, 0)');
+    ctx.fillStyle = coneGrad;
     ctx.beginPath();
-    ctx.moveTo(dir * 16, 0);
-    ctx.lineTo(-dir * 75, -10);
-    ctx.lineTo(-dir * 75, 10);
+    ctx.moveTo(26, 0);
+    ctx.quadraticCurveTo(4, -15, -48, -22);
+    ctx.lineTo(-38, 0);
+    ctx.lineTo(-48, 22);
+    ctx.quadraticCurveTo(4, 15, 26, 0);
     ctx.closePath();
     ctx.fill();
-    // Alas extendidas majestuosas
-    ctx.fillStyle = '#fef3c7';
-    ctx.strokeStyle = '#92400e';
+
+    // Anillo de ruptura de viento (onda Mach)
+    const machPulse = (now * 4) % 1;
+    ctx.strokeStyle = `rgba(254, 249, 195, ${(0.75 * (1 - machPulse)).toFixed(2)})`;
     ctx.lineWidth = 1.6;
     ctx.beginPath();
-    ctx.moveTo(dir * 14, 0);
-    ctx.quadraticCurveTo(-dir * 4, -18 - flap, -dir * 22, -16 - flap);
-    ctx.lineTo(-dir * 10, -2);
-    ctx.lineTo(-dir * 22, 16 + flap);
-    ctx.quadraticCurveTo(-dir * 4, 18 + flap, dir * 14, 0);
+    ctx.ellipse(10 - machPulse * 24, 0, 4.5 + machPulse * 4, 13 + machPulse * 8, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // 3. Cola blanca en abanico (plumas individuales bien definidas)
+    ctx.fillStyle = '#f8fafc';
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 1.15;
+    for (let t = -2; t <= 2; t++) {
+      ctx.beginPath();
+      ctx.moveTo(-10, t * 1.4);
+      ctx.quadraticCurveTo(-19, t * 3.8, -26 + Math.abs(t) * 1.4, t * 4.4);
+      ctx.quadraticCurveTo(-22, t * 2.2, -10, t * 1.4 + 1.8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // 4. Ala trasera (superior) con plumas primarias oscuras y coberteras doradas
+    const backWingY = -16 + flap * 0.95;
+    ctx.fillStyle = '#451a03';
+    ctx.strokeStyle = '#090d16';
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    ctx.moveTo(4, -3);
+    ctx.quadraticCurveTo(-2, backWingY - 5, -18, backWingY - 2);
+    // Puntas escalonadas de plumas primarias
+    ctx.lineTo(-14, backWingY + 2);
+    ctx.lineTo(-21, backWingY + 4);
+    ctx.lineTo(-14, backWingY + 7);
+    ctx.lineTo(-19, backWingY + 10);
+    ctx.quadraticCurveTo(-10, -5 + flap * 0.35, -7, 0);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
-    // Pico dorado afilado y ojo feroz
+
+    // Capa media bronce-dorado del ala trasera
+    ctx.fillStyle = '#92400e';
+    ctx.beginPath();
+    ctx.moveTo(3, -3);
+    ctx.quadraticCurveTo(-2, backWingY + 1, -13, backWingY + 3);
+    ctx.quadraticCurveTo(-7, -4 + flap * 0.3, -5, 0);
+    ctx.closePath();
+    ctx.fill();
+
+    // 5. Cuerpo musculoso y aerodinámico marrón chocolate con brillo dorado
+    const bodyGrad = ctx.createLinearGradient(-12, -5, 10, 6);
+    bodyGrad.addColorStop(0, '#451a03');
+    bodyGrad.addColorStop(0.55, '#78350f');
+    bodyGrad.addColorStop(1, '#b45309');
+    ctx.fillStyle = bodyGrad;
+    ctx.strokeStyle = '#090d16';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.ellipse(-1, 1, 12, 5.8, -0.06, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // 6. Garras doradas listas para el ataque debajo del pecho
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 2.0;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(1, 5.5);
+    ctx.lineTo(5, 9.5);
+    ctx.moveTo(-2, 5.5);
+    ctx.lineTo(1, 9.5);
+    ctx.stroke();
+    // Uñas curvas afiladas negras
+    ctx.strokeStyle = '#090d16';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(5, 9.5);
+    ctx.lineTo(8, 8.8);
+    ctx.moveTo(5, 9.5);
+    ctx.lineTo(7, 11.4);
+    ctx.moveTo(1, 9.5);
+    ctx.lineTo(3.5, 11.2);
+    ctx.stroke();
+
+    // 7. Cabeza y cuello blanco níveo icónico de Águila con plumaje dentado
+    const headGrad = ctx.createRadialGradient(11, -3.5, 1, 11, -2, 7.5);
+    headGrad.addColorStop(0, '#ffffff');
+    headGrad.addColorStop(0.7, '#f1f5f9');
+    headGrad.addColorStop(1, '#cbd5e1');
+    ctx.fillStyle = headGrad;
+    ctx.strokeStyle = '#090d16';
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    ctx.moveTo(5, -3.5);
+    ctx.quadraticCurveTo(9, -7.8, 14.5, -5.2);
+    ctx.quadraticCurveTo(17, -2.5, 15.5, 1.5);
+    ctx.quadraticCurveTo(11, 4.2, 6, 3.8);
+    // Plumaje dentado en el cuello
+    ctx.lineTo(8, 1.6);
+    ctx.lineTo(5.2, 0.2);
+    ctx.lineTo(7.5, -1.6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // 8. Pico rapaz dorado curvo y ganchudo (característico del águila!)
+    const beakGrad = ctx.createLinearGradient(14, -4, 24, 1);
+    beakGrad.addColorStop(0, '#fef08a');
+    beakGrad.addColorStop(0.55, '#facc15');
+    beakGrad.addColorStop(1, '#d97706');
+    ctx.fillStyle = beakGrad;
+    ctx.strokeStyle = '#451a03';
+    ctx.lineWidth = 1.15;
+    ctx.beginPath();
+    ctx.moveTo(14.5, -4.2);
+    ctx.quadraticCurveTo(21.5, -4.2, 23.5, 1.2); // punta ganchuda hacia abajo
+    ctx.quadraticCurveTo(19.5, -0.4, 14.8, 0.6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Mandíbula inferior pequeña
+    ctx.fillStyle = '#ca8a04';
+    ctx.beginPath();
+    ctx.moveTo(14.6, 0.4);
+    ctx.lineTo(19.2, 0.8);
+    ctx.lineTo(15.2, 2.2);
+    ctx.closePath();
+    ctx.fill();
+
+    // 9. Ojo feroz de águila (ceja inclinada + iris dorado + brillo)
     ctx.fillStyle = '#facc15';
     ctx.beginPath();
-    ctx.moveTo(dir * 14, -2.5);
-    ctx.lineTo(dir * 22, 0.5);
-    ctx.lineTo(dir * 14, 3);
-    ctx.closePath();
+    ctx.arc(12.2, -2.5, 1.9, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#090d16';
     ctx.beginPath();
-    ctx.arc(dir * 10, -1.5, 1.6, 0, Math.PI * 2);
+    ctx.arc(12.6, -2.4, 1.0, 0, Math.PI * 2);
     ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(11.7, -3.2, 0.9, 0.9);
+    // Ceja rapaz marcada
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 1.35;
+    ctx.beginPath();
+    ctx.moveTo(9.8, -4.4);
+    ctx.lineTo(14.4, -3.3);
+    ctx.stroke();
+
+    // 10. Ala delantera (primer plano) poderosa y majestuosa con 4 plumas de punta
+    const frontWingY = 16 - flap * 0.95;
+    const wingGrad = ctx.createLinearGradient(5, 0, -18, frontWingY);
+    wingGrad.addColorStop(0, '#92400e');
+    wingGrad.addColorStop(0.5, '#78350f');
+    wingGrad.addColorStop(1, '#451a03');
+    ctx.fillStyle = wingGrad;
+    ctx.strokeStyle = '#090d16';
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    ctx.moveTo(5, 1);
+    ctx.quadraticCurveTo(0, frontWingY + 5, -17, frontWingY + 2);
+    // Puntas escalonadas de plumas primarias
+    ctx.lineTo(-13, frontWingY - 2);
+    ctx.lineTo(-20, frontWingY - 4);
+    ctx.lineTo(-13, frontWingY - 7);
+    ctx.lineTo(-18, frontWingY - 10);
+    ctx.quadraticCurveTo(-9, 5 - flap * 0.35, -7, 1);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Brillo dorado en el borde de ataque del ala delantera
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(4, 1.5);
+    ctx.quadraticCurveTo(-1, frontWingY * 0.65, -12, frontWingY * 0.72);
+    ctx.stroke();
+
+    // Destello frontal supersónico en la punta del pico
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(25, -5);
+    ctx.quadraticCurveTo(28, 0, 25, 5);
+    ctx.stroke();
+
     ctx.restore();
     return;
   }
@@ -2064,9 +2405,272 @@ function drawBallCore(
     return;
   }
 
-  // --- TIRO RELÁMPAGO (trueno cayendo al disparo + rayo principal con venas eléctricas ramificadas a los lados!) ---
+  // --- TIRO HOLOGRAMA x3 (3 balones en abanico rosa-violeta confundiendo defensas!) ---
+  if (ball.superType === 'mirage') {
+    const now = performance.now() / 1000;
+    const spread = Math.min(26, 10 + (ball.superTimer ?? 0) * 28);
+    const drawY = by - bz;
+    for (const lane of [-1, 0, 1] as const) {
+      const ly = drawY + lane * spread;
+      const isCenter = lane === 0;
+      ctx.save();
+      ctx.globalAlpha = isCenter ? 0.98 : 0.65;
+      const mGrad = ctx.createRadialGradient(bx - 2, ly - 2, 2, bx, ly, 10.5);
+      mGrad.addColorStop(0, '#ffffff');
+      mGrad.addColorStop(0.45, '#f472b6');
+      mGrad.addColorStop(1, 'rgba(168, 85, 247, 0.25)');
+      ctx.fillStyle = mGrad;
+      ctx.beginPath();
+      ctx.arc(bx, ly, 9.5 + Math.sin(now * 16 + lane) * 0.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = isCenter ? '#fde047' : '#f9a8d4';
+      ctx.lineWidth = isCenter ? 2 : 1.3;
+      ctx.stroke();
+      ctx.restore();
+    }
+    return;
+  }
+
+  // --- TIRO CANGURO (Balón elástico verde-lima dando botes altísimos con ondas de impacto!) ---
+  if (ball.superType === 'kangaroo') {
+    const drawY = by - bz;
+    // Aro elástico en el césped debajo del salto
+    ctx.save();
+    ctx.strokeStyle = 'rgba(163, 230, 53, 0.72)';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.ellipse(bx, by + 2, 11 + Math.min(8, bz * 0.12), 4.5, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    // Estela verde neón
+    for (let i = 0; i < ball.trail.length; i++) {
+      const pt = ball.trail[i];
+      const a = (i + 1) / (ball.trail.length + 1);
+      ctx.fillStyle = `rgba(163, 230, 53, ${(a * 0.6).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(pt.x - camX, pt.y - camY - pt.z, 2.5 + a * 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Esfera elástica brillante
+    const kGrad = ctx.createRadialGradient(bx - 2, drawY - 2, 1.5, bx, drawY, 9.5);
+    kGrad.addColorStop(0, '#ffffff');
+    kGrad.addColorStop(0.45, '#bef264');
+    kGrad.addColorStop(1, '#15803d');
+    ctx.fillStyle = kGrad;
+    ctx.strokeStyle = '#090d16';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(bx, drawY, 8.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+
+  // --- TIRO AGUJERO NEGRO (Singularidad gravitacional morada-negra con brazos espirales!) ---
+  if (ball.superType === 'blackhole') {
+    const now = performance.now() / 1000;
+    const drawY = by - bz;
+    const outerR = 19 + Math.sin(now * 10) * 2;
+    const bhGrad = ctx.createRadialGradient(bx, drawY, 2, bx, drawY, outerR);
+    bhGrad.addColorStop(0, '#000000');
+    bhGrad.addColorStop(0.55, '#581c87');
+    bhGrad.addColorStop(1, 'rgba(168, 85, 247, 0)');
+    ctx.fillStyle = bhGrad;
+    ctx.beginPath();
+    ctx.arc(bx, drawY, outerR, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.save();
+    ctx.translate(bx, drawY);
+    for (let i = 0; i < 6; i++) {
+      const a0 = now * 10 + (i * Math.PI * 2) / 6;
+      const startR = outerR * 0.95;
+      ctx.strokeStyle = i % 2 === 0 ? '#e9d5ff' : '#a855f7';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a0) * startR, Math.sin(a0) * startR);
+      ctx.quadraticCurveTo(Math.cos(a0 + 0.7) * (startR * 0.45), Math.sin(a0 + 0.7) * (startR * 0.45), 0, 0);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#000000';
+    ctx.beginPath();
+    ctx.arc(0, 0, 6.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    return;
+  }
+
+  // --- TIRO TERREMOTO (Fisura tectónica con lava ardiente partiendo el césped!) ---
+  if (ball.superType === 'quake') {
+    const now = performance.now() / 1000;
+    const dir = (ball.vx ?? 1) >= 0 ? 1 : -1;
+    const groundY = by + 2;
+    ctx.save();
+    // Grieta de lava abriéndose detrás del balón
+    const tailLen = Math.min(115, 22 + ball.trail.length * 6.5);
+    const startX = bx - dir * tailLen;
+    const segs = 7;
+    const pts: Array<{ x: number; y: number }> = [];
+    for (let i = 0; i <= segs; i++) {
+      const u = i / segs;
+      const x = startX + (bx - startX) * u;
+      const jag = i === 0 || i === segs ? 0 : Math.sin(i * 2.9 + now * 6) * 4.5;
+      pts.push({ x, y: groundY + jag });
+    }
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'miter';
+    ctx.strokeStyle = '#291509';
+    ctx.lineWidth = 16;
+    ctx.beginPath();
+    pts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+    ctx.stroke();
+
+    ctx.strokeStyle = '#090d16';
+    ctx.lineWidth = 11;
+    ctx.stroke();
+
+    ctx.strokeStyle = '#dc2626';
+    ctx.lineWidth = 6.5;
+    ctx.stroke();
+
+    ctx.strokeStyle = '#f97316';
+    ctx.lineWidth = 3.8;
+    ctx.stroke();
+
+    ctx.strokeStyle = '#fef08a';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    // Roca/lava en la punta rompiendo la tierra
+    const qGrad = ctx.createRadialGradient(bx, groundY - 4, 2, bx, groundY - 4, 12);
+    qGrad.addColorStop(0, '#fef08a');
+    qGrad.addColorStop(0.5, '#f97316');
+    qGrad.addColorStop(1, 'rgba(220, 38, 38, 0)');
+    ctx.fillStyle = qGrad;
+    ctx.beginPath();
+    ctx.arc(bx, groundY - 4, 12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    return;
+  }
+
+  // --- TIRO RELÁMPAGO (zig-zag eléctrico clásico con venas ramificadas!) ---
   if (ball.superType === 'lightning') {
     drawLightningBall(ctx, bx, by, bz, ball.trail, camX, camY);
+    return;
+  }
+
+  // --- TIRO TRUENO (Esfera de alto voltaje en línea recta lanzando rayos y truenos en todas direcciones!) ---
+  if (ball.superType === 'thunder') {
+    const now = performance.now() / 1000;
+    const tick = Math.floor(now * 22);
+    const drawY = by - bz;
+    const dir = (ball.vx ?? 1) >= 0 ? 1 : -1;
+
+    // Estela de plasma azul-dorado con trazos eléctricos quebrados
+    for (let i = 0; i < ball.trail.length; i++) {
+      const pt = ball.trail[i];
+      const a = (i + 1) / (ball.trail.length + 1);
+      const px = Math.round(pt.x - camX);
+      const py = Math.round(pt.y - camY - pt.z);
+      ctx.save();
+      ctx.globalAlpha = a * 0.8;
+      ctx.fillStyle = i % 2 === 0 ? '#38bdf8' : '#fde047';
+      ctx.beginPath();
+      ctx.arc(px, py, 2.5 + a * 5.2, 0, Math.PI * 2);
+      ctx.fill();
+      if (i > 0) {
+        const prev = ball.trail[i - 1];
+        const ppx = Math.round(prev.x - camX);
+        const ppy = Math.round(prev.y - camY - prev.z);
+        ctx.strokeStyle = i % 2 === 0 ? '#fef08a' : '#7dd3fc';
+        ctx.lineWidth = 1.6 * a;
+        ctx.beginPath();
+        ctx.moveTo(ppx, ppy);
+        ctx.lineTo((ppx + px) * 0.5, (ppy + py) * 0.5 + Math.sin(now * 40 + i * 2.1) * 5.5);
+        ctx.lineTo(px, py);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    ctx.save();
+    ctx.translate(bx, drawY);
+
+    // Aura eléctrica intensa alrededor de la esfera trueno
+    const tGlow = ctx.createRadialGradient(0, 0, 2, 0, 0, 22);
+    tGlow.addColorStop(0, '#ffffff');
+    tGlow.addColorStop(0.35, '#fde047');
+    tGlow.addColorStop(0.7, 'rgba(56, 189, 248, 0.78)');
+    tGlow.addColorStop(1, 'rgba(37, 99, 235, 0)');
+    ctx.fillStyle = tGlow;
+    ctx.beginPath();
+    ctx.arc(0, 0, 22, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 6 rayos / truenos quebrados saliendo disparados desde el balón hacia todas direcciones!
+    for (let k = 0; k < 6; k++) {
+      const seed = tick * 13.7 + k * 7.3;
+      const ang = (k / 6) * Math.PI * 2 + Math.sin(seed * 0.4) * 0.45;
+      const len = 16 + Math.abs(Math.sin(seed)) * 12;
+      const p1x = Math.cos(ang + 0.18) * (len * 0.38);
+      const p1y = Math.sin(ang + 0.18) * (len * 0.38);
+      const p2x = Math.cos(ang - 0.22) * (len * 0.72);
+      const p2y = Math.sin(ang - 0.22) * (len * 0.72);
+      const p3x = Math.cos(ang + 0.08) * len;
+      const p3y = Math.sin(ang + 0.08) * len;
+
+      // Halo azul/dorado del rayo
+      ctx.strokeStyle = k % 2 === 0 ? '#38bdf8' : '#facc15';
+      ctx.lineWidth = 3.0;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'miter';
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(p1x, p1y);
+      ctx.lineTo(p2x, p2y);
+      ctx.lineTo(p3x, p3y);
+      ctx.stroke();
+
+      // Ramificación secundaria del rayo
+      const forkX = p2x + Math.cos(ang + 0.7) * 7.5;
+      const forkY = p2y + Math.sin(ang + 0.7) * 7.5;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(p2x, p2y);
+      ctx.lineTo(forkX, forkY);
+      ctx.stroke();
+
+      // Núcleo blanco incandescente
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.15;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(p1x, p1y);
+      ctx.lineTo(p2x, p2y);
+      ctx.lineTo(p3x, p3y);
+      ctx.moveTo(p2x, p2y);
+      ctx.lineTo(forkX, forkY);
+      ctx.stroke();
+    }
+
+    // Núcleo del balón trueno electrificado
+    ctx.fillStyle = '#fef9c3';
+    ctx.strokeStyle = '#0ea5e9';
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.arc(0, 0, 7.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Arco de impacto frontal
+    ctx.strokeStyle = 'rgba(254, 240, 138, 0.9)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(dir * 2, 0, 11, -0.7, 0.7, dir < 0);
+    ctx.stroke();
+
+    ctx.restore();
     return;
   }
 
@@ -4211,7 +4815,7 @@ export function drawImpactEffects(
     ctx.globalAlpha = alpha;
 
     // 0. ¡RAYO VERTICAL CAYENDO DEL CIELO sobre el jugador cuando el impacto es eléctrico (⚡)!
-    if (ef.label && (ef.label.includes('⚡') || ef.label.includes('RAYO') || ef.label.includes('CHARCO'))) {
+    if (ef.label && (ef.label.includes('⚡') || ef.label.includes('RAYO') || ef.label.includes('TRUENO') || ef.label.includes('CHARCO'))) {
       const boltTop = -sy - 20;
       const segs = 7;
       ctx.save();
@@ -4308,19 +4912,20 @@ export function drawSandstormOverlay(
   intensity: number,
   time: number
 ): void {
-  if (intensity <= 0.02) return;
+  if (!Number.isFinite(intensity) || intensity <= 0.02 || !Number.isFinite(time)) return;
+  const safeI = Math.max(0, Math.min(1, intensity));
   ctx.save();
   // Neblina dorada polvorienta cubriendo la cancha
   const haze = ctx.createLinearGradient(0, 0, w, h);
-  haze.addColorStop(0, `rgba(217, 155, 67, ${0.26 * intensity})`);
-  haze.addColorStop(0.5, `rgba(245, 198, 118, ${0.34 * intensity})`);
-  haze.addColorStop(1, `rgba(180, 120, 48, ${0.28 * intensity})`);
+  haze.addColorStop(0, `rgba(217, 155, 67, ${0.26 * safeI})`);
+  haze.addColorStop(0.5, `rgba(245, 198, 118, ${0.34 * safeI})`);
+  haze.addColorStop(1, `rgba(180, 120, 48, ${0.28 * safeI})`);
   ctx.fillStyle = haze;
   ctx.fillRect(0, 0, w, h);
 
   // Ráfagas rápidas de arena cruzando el aire en la dirección del viento
   const dir = dirX >= 0 ? 1 : -1;
-  ctx.strokeStyle = `rgba(254, 243, 199, ${0.52 * intensity})`;
+  ctx.strokeStyle = `rgba(254, 243, 199, ${0.52 * safeI})`;
   ctx.lineWidth = 1.2;
   for (let i = 0; i < 36; i++) {
     const speed = 260 + (i % 5) * 65;

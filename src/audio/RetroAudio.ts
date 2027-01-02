@@ -69,11 +69,59 @@ class RetroAudio {
   private stompTimer: number | null = null;
   private quakeAudioEl: HTMLAudioElement | null = null;
   private sampleCache = new Map<string, HTMLAudioElement>();
+  private bufferCache = new Map<string, AudioBuffer>();
+  private bufferLoading = new Map<string, Promise<AudioBuffer | null>>();
   private activeSuperSamples: HTMLAudioElement[] = [];
 
-  /** Reproduce un archivo de audio real (.mp3/.wav) de impacto corto (no se corta al terminar el tiro) */
-  public playSample(url: string, volume = 0.85): void {
-    if (this.muted || !this.channels.superShots || typeof Audio === 'undefined') return;
+  private loadAudioBuffer(url: string): Promise<AudioBuffer | null> {
+    const existing = this.bufferCache.get(url);
+    if (existing) return Promise.resolve(existing);
+    const pending = this.bufferLoading.get(url);
+    if (pending) return pending;
+    const ctx = this.ensure();
+    if (!ctx || typeof fetch === 'undefined') return Promise.resolve(null);
+    const p = fetch(url)
+      .then((res) => (res.ok ? res.arrayBuffer() : null))
+      .then((ab) => (ab ? ctx.decodeAudioData(ab) : null))
+      .then((buf) => {
+        if (buf) this.bufferCache.set(url, buf);
+        this.bufferLoading.delete(url);
+        return buf;
+      })
+      .catch(() => {
+        this.bufferLoading.delete(url);
+        return null;
+      });
+    this.bufferLoading.set(url, p);
+    return p;
+  }
+
+  /** Reproduce un archivo de audio real (.mp3/.wav) de impacto corto con latencia cero y offset exacto! */
+  public playSample(url: string, volume = 0.85, startOffsetSec = 0): void {
+    if (this.muted || !this.channels.superShots) return;
+    const ctx = this.ensure();
+    if (ctx) {
+      const playBuf = (buf: AudioBuffer): void => {
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        const g = ctx.createGain();
+        g.gain.value = Math.max(0, Math.min(1.4, volume));
+        src.connect(g);
+        g.connect(ctx.destination);
+        const offset = Math.max(0, Math.min(startOffsetSec, Math.max(0, buf.duration - 0.1)));
+        src.start(0, offset);
+      };
+      const cached = this.bufferCache.get(url);
+      if (cached) {
+        playBuf(cached);
+        return;
+      }
+      void this.loadAudioBuffer(url).then((buf) => {
+        if (buf && !this.muted && this.channels.superShots) playBuf(buf);
+      });
+      return;
+    }
+    if (typeof Audio === 'undefined') return;
     let base = this.sampleCache.get(url);
     if (!base) {
       base = new Audio(url);
@@ -82,7 +130,7 @@ class RetroAudio {
     }
     const inst = base.cloneNode(true) as HTMLAudioElement;
     inst.volume = Math.max(0, Math.min(1, volume));
-    inst.play().catch(() => {});
+    inst.play().catch(() => { });
   }
 
   /** Reproduce un audio de Súper Tiro que se detiene automáticamente en cuanto termina el tiro! */
@@ -102,7 +150,7 @@ class RetroAudio {
       const i = this.activeSuperSamples.indexOf(inst);
       if (i >= 0) this.activeSuperSamples.splice(i, 1);
     });
-    inst.play().catch(() => {});
+    inst.play().catch(() => { });
   }
 
   /** Detiene TODOS los sonidos activos de Súper Tiros (T-Rex, Dragón, Fénix, Cohete, Rayo, Abejas, Terremoto, Pisadas) */
@@ -129,7 +177,7 @@ class RetroAudio {
       if (Ctx) this.ctx = new Ctx();
     }
     if (this.ctx && this.ctx.state === 'suspended') {
-      this.ctx.resume().catch(() => {});
+      this.ctx.resume().catch(() => { });
     }
     if (this.ctx && !this.bgmMaster) {
       this.bgmMaster = this.ctx.createGain();
@@ -166,6 +214,8 @@ class RetroAudio {
 
   public unlock(): void {
     this.ensure();
+    // Precargar el trueno en memoria para que suene con 0ms de latencia al patear!
+    void this.loadAudioBuffer('./assets/sfx_lightning_bolt.mp3');
     if (!this.muted && this.channels.bgm) {
       this.startBgm();
     }
@@ -455,7 +505,7 @@ class RetroAudio {
     el.loop = true;
     el.volume = 0.94;
     this.quakeAudioEl = el;
-    el.play().catch(() => {});
+    el.play().catch(() => { });
   }
 
   public stopQuakeLoop(): void {
@@ -537,7 +587,7 @@ class RetroAudio {
     el.loop = true;
     el.volume = 0.92;
     this.beesAudioEl = el;
-    el.play().catch(() => {});
+    el.play().catch(() => { });
   }
 
   /** Detiene el audio de abejas justo cuando el tiro termina */
@@ -1127,10 +1177,58 @@ class RetroAudio {
       return;
     }
 
-    // 14C) RELÁMPAGO -> Audio real de rayo y trueno + chispazo eléctrico!
+    // 14C) RELÁMPAGO -> Cortes eléctricos / chispazos de alto voltaje + rayo + trueno retumbando!
     if (superType === 'lightning') {
-      this.bgmDuckUntil = now + 2.4;
-      this.playSuperSample('./assets/sfx_lightning_bolt.mp3', 0.94);
+      this.bgmDuckUntil = now + 1.8;
+      [0.0, 0.09, 0.19, 0.31, 0.44].forEach((d, idx) => {
+        const arc = makeNoise(0.075);
+        const dist = ctx.createWaveShaper();
+        dist.curve = this.makeDistortionCurve(85);
+        const hp = ctx.createBiquadFilter();
+        hp.type = 'bandpass';
+        hp.frequency.setValueAtTime(2800 + (idx % 2) * 1400, now + d);
+        hp.Q.value = 1.8;
+        const ag = ctx.createGain();
+        ag.gain.setValueAtTime(0.42, now + d);
+        ag.gain.exponentialRampToValueAtTime(0.001, now + d + 0.07);
+        arc.connect(dist);
+        dist.connect(hp);
+        hp.connect(ag);
+        ag.connect(ctx.destination);
+        arc.start(now + d);
+        arc.stop(now + d + 0.078);
+        this.tone(120, 95, 0.065, 'sawtooth', 0.22, d);
+        this.tone(3600 - idx * 350, 750, 0.055, 'square', 0.14, d);
+      });
+      const thunderDur = 1.75;
+      const thunder = makeNoise(thunderDur);
+      const tDist = ctx.createWaveShaper();
+      tDist.curve = this.makeDistortionCurve(45);
+      const tLp = ctx.createBiquadFilter();
+      tLp.type = 'lowpass';
+      tLp.frequency.setValueAtTime(1600, now + 0.08);
+      tLp.frequency.exponentialRampToValueAtTime(280, now + 0.45);
+      tLp.frequency.exponentialRampToValueAtTime(75, now + thunderDur);
+      const tg = ctx.createGain();
+      tg.gain.setValueAtTime(0.01, now + 0.08);
+      tg.gain.linearRampToValueAtTime(0.58, now + 0.14);
+      tg.gain.exponentialRampToValueAtTime(0.24, now + 0.55);
+      tg.gain.linearRampToValueAtTime(0.34, now + 0.78);
+      tg.gain.exponentialRampToValueAtTime(0.001, now + thunderDur);
+      thunder.connect(tDist);
+      tDist.connect(tLp);
+      tLp.connect(tg);
+      tg.connect(ctx.destination);
+      thunder.start(now + 0.08);
+      thunder.stop(now + thunderDur + 0.02);
+      return;
+    }
+
+    // 14C-2) TRUENO -> Suena el trueno real INMEDIATAMENTE apenas patea el balón (saltando los 0.62s de aire inicial)!
+    if (superType === 'thunder') {
+      this.bgmDuckUntil = now + 2.8;
+      this.thunder();
+      this.playSample('./assets/sfx_lightning_bolt.mp3', 1.15, 0.62);
       return;
     }
 

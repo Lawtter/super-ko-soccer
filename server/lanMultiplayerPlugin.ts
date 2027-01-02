@@ -28,6 +28,13 @@ function attachLanRelay(
   const wss = new WebSocketServer({ noServer: true });
   const rooms = new Map<string, Room>();
   const clientRoom = new Map<WebSocket, { code: string; role: 'host' | 'guest' }>();
+  const matchQueue: Array<{
+    ws: WebSocket;
+    name: string;
+    teamIndex: number;
+    division: GenderDiv;
+    pitchIndex: number;
+  }> = [];
 
   const safeSend = (ws: WebSocket | null | undefined, payload: unknown) => {
     if (ws && ws.readyState === WebSocket.OPEN) {
@@ -70,6 +77,8 @@ function attachLanRelay(
   };
 
   const removeClient = (ws: WebSocket) => {
+    const qIdx = matchQueue.findIndex((q) => q.ws === ws);
+    if (qIdx >= 0) matchQueue.splice(qIdx, 1);
     const info = clientRoom.get(ws);
     if (!info) return;
     clientRoom.delete(ws);
@@ -112,6 +121,60 @@ function attachLanRelay(
       const type = String(msg.type ?? '');
       if (type === 'list_rooms') {
         safeSend(ws, { type: 'rooms', rooms: getOpenRooms() });
+        return;
+      }
+
+      if (type === 'quick_match') {
+        removeClient(ws);
+        const entry = {
+          ws,
+          name: String(msg.name || 'Jugador'),
+          teamIndex: Number(msg.teamIndex ?? 0),
+          division: (msg.division === 'female' ? 'female' : 'male') as GenderDiv,
+          pitchIndex: Number(msg.pitchIndex ?? 0),
+        };
+        while (matchQueue.length > 0 && matchQueue[0].ws.readyState !== WebSocket.OPEN) {
+          matchQueue.shift();
+        }
+        const rival = matchQueue.shift();
+        if (rival && rival.ws !== ws) {
+          let code = String(Math.floor(1000 + Math.random() * 9000));
+          while (rooms.has(code)) code = String(Math.floor(1000 + Math.random() * 9000));
+          const room: Room = {
+            code,
+            host: rival.ws,
+            guest: ws,
+            hostName: rival.name,
+            guestName: entry.name,
+            team0Index: rival.teamIndex,
+            team0Division: rival.division,
+            team1Index: entry.teamIndex,
+            team1Division: entry.division,
+            pitchIndex: rival.pitchIndex,
+            started: false,
+            homeSide: 0,
+            seriesWins: [0, 0],
+            matchesPlayed: 0,
+          };
+          rooms.set(code, room);
+          clientRoom.set(rival.ws, { code, role: 'host' });
+          clientRoom.set(ws, { code, role: 'guest' });
+          const serialized = serializeRoom(room);
+          safeSend(rival.ws, { type: 'room_created', code, room: serialized });
+          safeSend(rival.ws, { type: 'guest_joined', guestName: room.guestName, room: serialized });
+          safeSend(ws, { type: 'joined_room', room: serialized });
+          broadcastRooms();
+        } else {
+          matchQueue.push(entry);
+          safeSend(ws, { type: 'matchmaking_waiting' });
+        }
+        return;
+      }
+
+      if (type === 'cancel_matchmaking') {
+        const qIdx = matchQueue.findIndex((q) => q.ws === ws);
+        if (qIdx >= 0) matchQueue.splice(qIdx, 1);
+        safeSend(ws, { type: 'matchmaking_cancelled' });
         return;
       }
 

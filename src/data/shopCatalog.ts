@@ -1,6 +1,6 @@
-import type { BeardStyle, HairStyle, HeadAccessory, SkinStyle, SuperShotType } from './teams';
+import type { AuraStyle, BeardStyle, HairStyle, HeadAccessory, SkinStyle, SuperShotType } from './teams';
 
-export type ShopCategory = 'skin' | 'hair' | 'beard' | 'accessory' | 'kit' | 'supershot';
+export type ShopCategory = 'skin' | 'aura' | 'hair' | 'beard' | 'accessory' | 'kit' | 'supershot';
 export type CurrencyType = 'coins' | 'diamonds';
 
 export interface ShopItem {
@@ -10,10 +10,13 @@ export interface ShopItem {
   desc: string;
   price: number;
   currency: CurrencyType;
+  /** Precio alternativo instantáneo en 💎 Diamantes (para objetos con precio alto en ⚽ Balones) */
+  altDiamondPrice?: number;
   rarity: 'comun' | 'epico' | 'legendario';
   badge: string;
   genderOnly?: 'male' | 'female';
   skinStyle?: SkinStyle;
+  auraStyle?: AuraStyle;
   hairStyle?: HairStyle;
   beard?: BeardStyle;
   accessory?: HeadAccessory;
@@ -234,6 +237,41 @@ export const SUPER_SHOT_UPGRADES: Partial<Record<SuperShotType, SuperShotUpgrade
     price: 4,
     currency: 'diamonds',
   },
+  thunder: {
+    shot: 'thunder',
+    effectTitle: 'Tormenta Encadenada',
+    effectDesc: 'Los truenos del cielo electrocutan 3s y amplían el radio eléctrico en charcos',
+    price: 3,
+    currency: 'diamonds',
+  },
+  mirage: {
+    shot: 'mirage',
+    effectTitle: 'Confusión Holográfica',
+    effectDesc: 'Los 3 hologramas marean 2s a los rivales al chocar',
+    price: 4,
+    currency: 'diamonds',
+  },
+  kangaroo: {
+    shot: 'kangaroo',
+    effectTitle: 'Super Rebotes',
+    effectDesc: 'Rebotes aún más altos con onda sísmica al tocar el césped',
+    price: 4,
+    currency: 'diamonds',
+  },
+  blackhole: {
+    shot: 'blackhole',
+    effectTitle: 'Gravedad Extrema',
+    effectDesc: 'Aumenta el radio de succión gravitacional y deja aturdidos 2.5s',
+    price: 6,
+    currency: 'diamonds',
+  },
+  quake: {
+    shot: 'quake',
+    effectTitle: 'Falla Tectónica',
+    effectDesc: 'Fisura de lava más ancha que levanta rivales cercanos por los aires',
+    price: 6,
+    currency: 'diamonds',
+  },
   octopus: {
     shot: 'octopus',
     effectTitle: 'Tinta Cegadora 3s',
@@ -284,14 +322,84 @@ export const AVATAR_HAIR_COLORS = [
   { id: 'hc_black', name: 'Negro', color: '#18181b', price: 0, currency: 'coins' as CurrencyType },
   { id: 'hc_brown', name: 'Castaño', color: '#5c3317', price: 0, currency: 'coins' as CurrencyType },
   { id: 'hc_blonde', name: 'Rubio', color: '#eab308', price: 0, currency: 'coins' as CurrencyType },
-  { id: 'hc_red', name: 'Pelirrojo', color: '#dc2626', price: 5, currency: 'coins' as CurrencyType },
-  { id: 'hc_pink', name: 'Rosado Pop', color: '#f472b6', price: 2, currency: 'diamonds' as CurrencyType },
-  { id: 'hc_cyan', name: 'Azul Neón', color: '#38bdf8', price: 2, currency: 'diamonds' as CurrencyType },
-  { id: 'hc_purple', name: 'Morado VIP', color: '#a855f7', price: 3, currency: 'diamonds' as CurrencyType },
+  { id: 'hc_red', name: 'Pelirrojo', color: '#dc2626', price: 120, currency: 'coins' as CurrencyType },
+  { id: 'hc_pink', name: 'Rosado Pop', color: '#f472b6', price: 180, currency: 'coins' as CurrencyType },
+  { id: 'hc_cyan', name: 'Azul Neón', color: '#38bdf8', price: 220, currency: 'coins' as CurrencyType },
+  { id: 'hc_purple', name: 'Morado VIP', color: '#a855f7', price: 300, currency: 'coins' as CurrencyType },
 ] as const;
 
+export interface DiamondPackDef {
+  id: string;
+  name: string;
+  diamonds: number;
+  bonusText?: string;
+  usdPrice: string;
+  copPrice: string;
+  tag?: string;
+  emoji: string;
+}
+
+export const DIAMOND_PACKS: DiamondPackDef[] = [
+  {
+    id: 'pack_starter',
+    name: 'Pack Inicio',
+    diamonds: 10,
+    bonusText: '+25% EXTRA (1ª vez)',
+    usdPrice: '$5 USD',
+    copPrice: '$19.900 COP',
+    tag: 'OFERTA ÚNICA',
+    emoji: '⚡',
+  },
+  {
+    id: 'pack_handful',
+    name: 'Puñado de Diamantes',
+    diamonds: 8,
+    usdPrice: '$5 USD',
+    copPrice: '$19.900 COP',
+    emoji: '💎',
+  },
+  {
+    id: 'pack_bag',
+    name: 'Bolsa de Diamantes',
+    diamonds: 22,
+    bonusText: '20 + 2 gratis',
+    usdPrice: '$12 USD',
+    copPrice: '$47.900 COP',
+    tag: 'MÁS POPULAR',
+    emoji: '💠',
+  },
+  {
+    id: 'pack_chest',
+    name: 'Cofre de Campeón',
+    diamonds: 55,
+    bonusText: '45 + 10 gratis',
+    usdPrice: '$25 USD',
+    copPrice: '$99.900 COP',
+    emoji: '🏆',
+  },
+  {
+    id: 'pack_vault',
+    name: 'Bóveda VIP',
+    diamonds: 135,
+    bonusText: '100 + 35 gratis',
+    usdPrice: '$55 USD',
+    copPrice: '$219.900 COP',
+    emoji: '👑',
+  },
+  {
+    id: 'pack_legend',
+    name: 'Mega Bóveda Leyenda',
+    diamonds: 260,
+    bonusText: '190 + 70 gratis',
+    usdPrice: '$99 USD',
+    copPrice: '$395.900 COP',
+    tag: 'MEJOR VALOR',
+    emoji: '🔥',
+  },
+];
+
 export const SHOP_CATALOG: ShopItem[] = [
-  // --- ESTILO DE AVATAR (Pixel-Art Común gratis vs 2D HD Épico y Legendario en Tienda!) ---
+  // --- ESTILO DE AVATAR (Pixel-Art Retro gratis vs 2D HD Mejorado limpio, combinable con cualquier Aura!) ---
   {
     id: 'skin_8bit',
     category: 'skin',
@@ -306,46 +414,93 @@ export const SHOP_CATALOG: ShopItem[] = [
   {
     id: 'skin_hd',
     category: 'skin',
-    name: 'Avatar 2D HD Épico 1 (Azul)',
-    desc: '2D HD fluido + Aura azul eléctrica y rayos SSJ2',
-    price: 25,
+    name: 'Avatar 2D HD Mejorado',
+    desc: 'Gráficos 2D HD fluidos y nítidos · Combínalo con cualquier Aura',
+    price: 10000,
     currency: 'coins',
+    altDiamondPrice: 15,
     rarity: 'epico',
-    badge: '⚡',
+    badge: '✨',
     skinStyle: 'hd',
   },
+
+  // --- AURAS COMBINABLES (Funcionan tanto con Avatar Pixel-Art como con Avatar 2D HD!) ---
   {
-    id: 'skin_hd_ego',
-    category: 'skin',
-    name: 'Avatar 2D HD Épico 2 (Morado)',
-    desc: '2D HD + Aura morada magenta con llamas oscuras flotantes',
-    price: 35,
+    id: 'aura_none',
+    category: 'aura',
+    name: 'Sin Aura',
+    desc: 'Estilo limpio sin aura de energía',
+    price: 0,
     currency: 'coins',
-    rarity: 'epico',
-    badge: '🟣',
-    skinStyle: 'hd_ego',
+    rarity: 'comun',
+    badge: '⭕',
+    auraStyle: 'none',
   },
   {
-    id: 'skin_hd_crimson',
-    category: 'skin',
-    name: 'Avatar 2D HD Épico 3 (Rojo y Negro)',
-    desc: '2D HD + Aura furia roja incandescente con llamas negras',
-    price: 45,
-    currency: 'coins',
+    id: 'aura_blue',
+    category: 'aura',
+    name: 'Aura Azul Eléctrica',
+    desc: 'Aura azul intensa con rayos eléctricos SSJ2 alrededor del jugador',
+    price: 15,
+    currency: 'diamonds',
     rarity: 'epico',
-    badge: '🔥',
-    skinStyle: 'hd_crimson',
+    badge: '⚡',
+    auraStyle: 'blue',
   },
   {
-    id: 'skin_hd_legend',
-    category: 'skin',
-    name: 'Avatar 2D HD Legendario',
-    desc: '2D HD + Ki Ultra eléctrico dorado-violeta VIP',
-    price: 5,
+    id: 'aura_legend',
+    category: 'aura',
+    name: 'Aura Dorado-Violeta VIP',
+    desc: 'Ki Ultra eléctrico dorado-violeta con anillo orbital y destellos VIP',
+    price: 18,
+    currency: 'diamonds',
+    rarity: 'epico',
+    badge: '👑',
+    auraStyle: 'legend',
+  },
+  {
+    id: 'aura_purple',
+    category: 'aura',
+    name: 'Aura Morada Oscura',
+    desc: 'Aura morada magenta en silueta con llamas oscuras flotantes',
+    price: 30,
     currency: 'diamonds',
     rarity: 'legendario',
-    badge: '👑',
-    skinStyle: 'hd_legend',
+    badge: '🟣',
+    auraStyle: 'purple',
+  },
+  {
+    id: 'aura_crimson',
+    category: 'aura',
+    name: 'Aura Furia Roja y Negra',
+    desc: 'Aura furia roja incandescente con llamas negras y chispas',
+    price: 30,
+    currency: 'diamonds',
+    rarity: 'legendario',
+    badge: '🔥',
+    auraStyle: 'crimson',
+  },
+  {
+    id: 'aura_glitch',
+    category: 'aura',
+    name: 'Aura Glitch Cyber',
+    desc: 'Distorsión digital RGB con cortes laterales del jugador en tiempo real',
+    price: 30,
+    currency: 'diamonds',
+    rarity: 'legendario',
+    badge: '👾',
+    auraStyle: 'glitch',
+  },
+  {
+    id: 'aura_instinct',
+    category: 'aura',
+    name: 'Aura Instinto Supremo',
+    desc: 'Aura divina plateada-azul-violeta ascendente con polvo estelar',
+    price: 30,
+    currency: 'diamonds',
+    rarity: 'legendario',
+    badge: '🌌',
+    auraStyle: 'instinct',
   },
 
   // --- PEINADOS (Masculinos y Femeninos!) ---
@@ -647,7 +802,7 @@ export const SHOP_CATALOG: ShopItem[] = [
     category: 'kit',
     name: 'Edición Campeón Oro',
     desc: 'Negro y dorado VIP con guayos oro',
-    price: 4,
+    price: 15,
     currency: 'diamonds',
     rarity: 'legendario',
     badge: '🏆',
@@ -665,12 +820,23 @@ export const SHOP_CATALOG: ShopItem[] = [
     id: 'shot_default',
     category: 'supershot',
     name: 'Súper Tiro Clásico',
-    desc: 'Tiro por defecto · Balón grande cambiante de color con onda expansiva',
+    desc: 'Tiro base unisex · Balón grande cambiante de color con onda expansiva',
     price: 0,
     currency: 'coins',
     rarity: 'comun',
     badge: '⚽',
     superShot: 'classic',
+  },
+  {
+    id: 'shot_fire',
+    category: 'supershot',
+    name: 'Tiro Fuego',
+    desc: 'Tiro base unisex · Balón en llamas doradas con gran estela de fuego',
+    price: 0,
+    currency: 'coins',
+    rarity: 'comun',
+    badge: '🔥',
+    superShot: 'fire',
   },
   {
     id: 'shot_rubik',
@@ -928,6 +1094,61 @@ export const SHOP_CATALOG: ShopItem[] = [
     superShot: 'prism',
   },
   {
+    id: 'shot_thunder',
+    category: 'supershot',
+    name: 'Tiro Trueno',
+    desc: 'Va derecho al arco; cae un trueno del cielo en cada rival que toca y electrocuta charcos en cancha mojada',
+    price: 3,
+    currency: 'diamonds',
+    rarity: 'legendario',
+    badge: '🌩️',
+    superShot: 'thunder',
+  },
+  {
+    id: 'shot_mirage',
+    category: 'supershot',
+    name: 'Tiro Holograma x3',
+    desc: '3 balones en abanico (2 hologramas + 1 real) que confunden a defensas y arquero',
+    price: 8,
+    currency: 'diamonds',
+    rarity: 'epico',
+    badge: '💠',
+    superShot: 'mirage',
+  },
+  {
+    id: 'shot_kangaroo',
+    category: 'supershot',
+    name: 'Tiro Canguro',
+    desc: 'Botes altísimos imposibles que saltan por encima de los defensas',
+    price: 8,
+    currency: 'diamonds',
+    rarity: 'epico',
+    badge: '🦘',
+    superShot: 'kangaroo',
+  },
+  {
+    id: 'shot_blackhole',
+    category: 'supershot',
+    name: 'Tiro Agujero Negro',
+    desc: 'Singularidad oscura que absorbe defensas con gravedad y los escupe volando',
+    price: 12,
+    currency: 'diamonds',
+    rarity: 'legendario',
+    badge: '⚫',
+    superShot: 'blackhole',
+  },
+  {
+    id: 'shot_quake',
+    category: 'supershot',
+    name: 'Tiro Terremoto',
+    desc: 'Fisura tectónica con lava ardiente que parte el campo en dos hasta el arco',
+    price: 12,
+    currency: 'diamonds',
+    rarity: 'legendario',
+    badge: '🌋',
+    superShot: 'quake',
+  },
+  {
     id: 'shot_rhino',
     category: 'supershot',
     name: 'Tiro Rinoceronte',
@@ -1038,3 +1259,59 @@ export const SHOP_CATALOG: ShopItem[] = [
     superShot: 'cactus',
   },
 ];
+
+// Normalización de economía F2P aprobada:
+// - Súper Tiros especiales: precio alto en ⚽ Balones + compra rápida en 💎 Diamantes
+// - Peinados top (Afro, Mohawk, Dreads, Trenzas, Coletas pro, etc.): exclusivos de 💎 Diamantes
+// - Accesorios básicos y uniformes comunes: ⚽ Balones (200–500 ⚽)
+const PREMIUM_HAIR_IDS = new Set([
+  'hair_afro',
+  'hair_mohawk',
+  'hair_dreads',
+  'hair_braids',
+  'hair_pigtails',
+  'hair_long',
+  'hair_bun',
+  'hair_quiff',
+  'hair_mullet',
+]);
+
+for (const item of SHOP_CATALOG) {
+  if (item.price === 0) continue;
+  if (item.category === 'supershot') {
+    if (item.superShot === 'kame') {
+      item.currency = 'coins';
+      item.price = 3000;
+      item.altDiamondPrice = 5;
+    } else if (item.rarity === 'legendario') {
+      item.currency = 'coins';
+      item.price = 9000;
+      item.altDiamondPrice = 12;
+    } else {
+      item.currency = 'coins';
+      item.price = 5000;
+      item.altDiamondPrice = 8;
+    }
+  } else if (item.category === 'hair') {
+    if (PREMIUM_HAIR_IDS.has(item.id)) {
+      item.currency = 'diamonds';
+      item.price = item.id === 'hair_afro' || item.id === 'hair_dreads' || item.id === 'hair_braids' ? 4 : 3;
+    } else {
+      item.currency = 'coins';
+      item.price = 250;
+    }
+  } else if ((item.category === 'accessory' || item.category === 'kit' || item.category === 'beard') && item.currency === 'coins') {
+    item.price = Math.max(200, item.price * 20);
+  }
+}
+
+// Normalización de Mejoras Nivel 2 (efecto especial de cada Súper Tiro):
+// Todas las mejoras de efecto especial son en 💎 Diamantes:
+// - Onda Kame: 3 💎 | Épicos: 4 💎 | Legendarios: 6 💎
+for (const item of SHOP_CATALOG) {
+  if (item.category !== 'supershot' || !item.superShot) continue;
+  const upg = SUPER_SHOT_UPGRADES[item.superShot];
+  if (!upg) continue;
+  upg.currency = 'diamonds';
+  upg.price = item.superShot === 'kame' ? 3 : item.rarity === 'legendario' ? 6 : 4;
+}

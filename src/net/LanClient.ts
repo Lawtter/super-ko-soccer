@@ -115,6 +115,7 @@ export interface LanClientCallbacks {
   onPeerLeft?: (reason: string) => void;
   onError?: (message: string) => void;
   onStatusChange?: (connected: boolean) => void;
+  onMatchmakingWaiting?: (waiting: boolean) => void;
 }
 
 export class LanClient {
@@ -135,8 +136,26 @@ export class LanClient {
       this.requestRooms();
       return;
     }
+    const envUrl = (import.meta as unknown as { env?: Record<string, string> }).env?.VITE_ONLINE_WS_URL;
+    const host = window.location.hostname;
+    const isLocalDev =
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host.startsWith('192.168.') ||
+      host.startsWith('10.') ||
+      host.endsWith('.local');
+    const isNativeApp =
+      window.location.protocol === 'capacitor:' ||
+      window.location.protocol === 'file:' ||
+      window.location.protocol === 'ionic:';
     const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const url = `${proto}//${window.location.host}/ws`;
+    const url = envUrl
+      ? envUrl
+      : isNativeApp
+        ? 'wss://www.lawinmo.com/soccer-ws'
+        : isLocalDev
+          ? `${proto}//${window.location.host}/ws`
+          : `${proto}//${window.location.host}/soccer-ws`;
     const ws = new WebSocket(url);
     this.ws = ws;
 
@@ -205,6 +224,10 @@ export class LanClient {
           this.roomState = { ...this.roomState, guestName: '' };
         }
         this.cb.onPeerLeft?.(String(msg.reason ?? 'El otro jugador salió'));
+      } else if (type === 'matchmaking_waiting') {
+        this.cb.onMatchmakingWaiting?.(true);
+      } else if (type === 'matchmaking_cancelled') {
+        this.cb.onMatchmakingWaiting?.(false);
       } else if (type === 'error') {
         this.cb.onError?.(String(msg.message ?? 'Error de conexión'));
       }
@@ -228,6 +251,19 @@ export class LanClient {
 
   public requestRooms(): void {
     this.send({ type: 'list_rooms' });
+  }
+
+  public quickMatch(
+    name: string,
+    teamIndex: number,
+    division: GenderDivision,
+    pitchIndex: number
+  ): void {
+    this.send({ type: 'quick_match', name, teamIndex, division, pitchIndex });
+  }
+
+  public cancelMatchmaking(): void {
+    this.send({ type: 'cancel_matchmaking' });
   }
 
   public createRoom(

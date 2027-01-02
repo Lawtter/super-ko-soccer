@@ -29,6 +29,7 @@ type DemoShotId =
   | 'blackhole'
   | 'quake'
   | 'heart'
+  | 'beer'
   | 'rhino'
   | 'trex'
   | 'unicorn'
@@ -49,7 +50,8 @@ type DemoShotId =
   | 'water'
   | 'eagle'
   | 'mole'
-  | 'prism';
+  | 'prism'
+  | 'thunder';
 
 interface ShotSpec {
   id: DemoShotId;
@@ -64,17 +66,17 @@ const SHOTS: ShotSpec[] = [
   {
     id: 'classic',
     emoji: '⚽',
-    name: 'SÚPER TIRO CLÁSICO (BASE ♀)',
+    name: 'SÚPER TIRO CLÁSICO (BASE)',
     short: 'Balón gigante cambiante de color con ondas expansivas',
-    detail: 'Tiro base femenino (sin mejora Nv.2): el balón crece ~1.7x, cambia de color con halo neón y lanza ondas expansivas hacia el arco.',
+    detail: 'Tiro base unisex (sin mejora Nv.2): el balón crece ~1.7x, cambia de color con halo neón y lanza ondas expansivas hacia el arco.',
     color: '#38bdf8',
   },
   {
     id: 'fire',
     emoji: '🔥',
-    name: 'TIRO FUEGO (BASE ♂)',
+    name: 'TIRO FUEGO (BASE)',
     short: 'Balón ardiendo con gran estela de fuego como en la portada',
-    detail: 'Tiro básico masculino (sin mejora Nv.2): el balón se enciende en llamas doradas y naranjas dejando una potente estela de fuego y chispas rumbo al arco.',
+    detail: 'Tiro base unisex (sin mejora Nv.2): el balón se enciende en llamas doradas y naranjas dejando una potente estela de fuego y chispas rumbo al arco.',
     color: '#f97316',
   },
   {
@@ -185,9 +187,17 @@ const SHOTS: ShotSpec[] = [
     id: 'lightning',
     emoji: '⚡',
     name: 'TIRO RELÁMPAGO',
-    short: 'Va derecho y cae un rayo del cielo en cada rival que se atraviesa',
-    detail: 'Avanza en línea recta hacia el arco; a cada rival en su camino le cae un relámpago del cielo que lo electrocuta (y en cancha mojada electrocuta charcos completos!).',
+    short: 'Zig-zag eléctrico con rayos brillantes',
+    detail: 'Avanza en descargas eléctricas en zig-zag con aura de plasma y electrocuta a los rivales que toca.',
     color: '#fde047',
+  },
+  {
+    id: 'thunder',
+    emoji: '🌩️',
+    name: 'TIRO TRUENO',
+    short: 'Va derecho y cae un trueno del cielo en cada rival que toca',
+    detail: 'Avanza en línea recta bajo una nube tormentosa; cae un trueno del cielo sobre cada rival en su camino y electrocuta charcos en cancha mojada.',
+    color: '#38bdf8',
   },
   {
     id: 'bowling',
@@ -280,10 +290,18 @@ const SHOTS: ShotSpec[] = [
   {
     id: 'heart',
     emoji: '💖',
-    name: 'TIRO CORAZÓN',
-    short: 'Corazón brillante con lluvia de corazoncitos',
-    detail: 'Un corazón rosado palpitante vuela con destellos y lluvia de corazoncitos flechando y levantando a los defensas.',
+    name: 'TIRO CORAZÓN (♀)',
+    short: 'Solo mujeres · Corazón brillante con lluvia de corazoncitos',
+    detail: 'Exclusivo femenino: un corazón rosado palpitante vuela con destellos y lluvia de corazoncitos enamorando y levantando a los defensas.',
     color: '#ec4899',
+  },
+  {
+    id: 'beer',
+    emoji: '🍺',
+    name: 'TIRO CERVEZA (♂)',
+    short: 'Solo hombres · Tarro espumoso dorado con burbujas',
+    detail: 'Exclusivo masculino: disparo de tarro de cerveza gigante con espuma blanca rebosante y estela de burbujas doradas mareando rivales.',
+    color: '#f59e0b',
   },
   {
     id: 'rhino',
@@ -427,6 +445,7 @@ let shooter!: SimActor;
 let keeper!: SimActor;
 let defenders: SimActor[] = [];
 let ball!: SimBall;
+let skyBolts: Array<{ x: number; y: number; timer: number; maxTimer: number }> = [];
 let particles: Array<{
   x: number;
   y: number;
@@ -448,6 +467,7 @@ function resetSim(): void {
   hitsTaken = 0;
   goalScored = false;
   explosionTimer = 0;
+  skyBolts = [];
   netRipple = 0;
   shake = 0;
   particles = [];
@@ -506,14 +526,14 @@ function resetSim(): void {
       ? []
       : defenderCount === 2
         ? [
-            { x: 182, y: 132 },
-            { x: 256, y: 136 },
-          ]
+          { x: 182, y: 132 },
+          { x: 256, y: 136 },
+        ]
         : [
-            { x: 168, y: 132 },
-            { x: 224, y: 134 },
-            { x: 282, y: 130 },
-          ];
+          { x: 168, y: 132 },
+          { x: 224, y: 134 },
+          { x: 282, y: 130 },
+        ];
 
   positions.forEach((pos, idx) => {
     defenders.push({
@@ -795,7 +815,12 @@ function update(dt: number): void {
         ball.vx = 180;
       }
     } else if (currentShot === 'lightning') {
-      // ¡Va DERECHO al arco y le cae un relámpago del cielo a cada rival que se atraviesa!
+      // Zig-zag eléctrico clásico
+      ball.x += 235 * dt;
+      ball.y = 132 + Math.sign(Math.sin(shotTime * 22)) * 18;
+      ball.z = 10;
+    } else if (currentShot === 'thunder') {
+      // ¡Va DERECHO al arco y cae un trueno del cielo en cada rival que toca!
       ball.x += 250 * dt;
       ball.y = 132;
       ball.z = 10;
@@ -967,10 +992,10 @@ function update(dt: number): void {
         }
         if (blackholeAbsorb <= 0.01) {
           blackholeAbsorb = 0;
-  trexChompTimer = 0;
-  trexChomped = false;
-  ufoAbductTimer = 0;
-  ufoAbducted = false;
+          trexChompTimer = 0;
+          trexChomped = false;
+          ufoAbductTimer = 0;
+          ufoAbducted = false;
           ball.x = 370; // ¡Al colapsar entra para GOL!
         }
       } else {
@@ -1042,6 +1067,24 @@ function update(dt: number): void {
           maxLife: 0.35,
           color: Math.random() < 0.5 ? '#f472b6' : '#fde047',
           size: 3,
+        });
+      }
+    } else if (currentShot === 'beer') {
+      ball.x += 210 * dt;
+      ball.y = 132 + Math.sin(shotTime * 8) * 10;
+      ball.z = 10 + Math.abs(Math.sin(shotTime * 10)) * 5;
+      if (Math.random() < 0.85) {
+        particles.push({
+          x: ball.x - 8,
+          y: ball.y + (Math.random() - 0.5) * 12,
+          z: ball.z + 6 + Math.random() * 6,
+          vx: -35 - Math.random() * 25,
+          vy: (Math.random() - 0.5) * 20,
+          vz: 22 + Math.random() * 24,
+          life: 0.45,
+          maxLife: 0.45,
+          color: Math.random() < 0.55 ? '#fef9c3' : '#f59e0b',
+          size: 2.6,
         });
       }
     } else if (currentShot === 'rhino') {
@@ -1251,9 +1294,9 @@ function update(dt: number): void {
           (currentShot === 'freeze' || currentShot === 'trex'
             ? 30
             : currentShot === 'bowling' ||
-                currentShot === 'tornado' ||
-                currentShot === 'blackhole' ||
-                currentShot === 'dragon'
+              currentShot === 'tornado' ||
+              currentShot === 'blackhole' ||
+              currentShot === 'dragon'
               ? 26
               : 18)
         ) {
@@ -1275,7 +1318,12 @@ function update(dt: number): void {
             d.vy = (hitsTaken % 2 === 0 ? 1 : -1) * (currentShot === 'bowling' || currentShot === 'blackhole' ? 120 : 45);
           }
           spawnBurst(d.x, d.y, 8, SHOTS.find((s) => s.id === currentShot)!.color, 12);
-          audio.ko();
+          if (currentShot === 'thunder') {
+            skyBolts.push({ x: d.x, y: d.y, timer: 0.34, maxTimer: 0.34 });
+            audio.thunder();
+          } else {
+            audio.ko();
+          }
 
           // ¡En Tiro Espejismo x3: cada vez que golpea a un defensa, el balón real cambia de lugar a otro de los 3 espejismos!
           if (currentShot === 'mirage') {
@@ -1310,6 +1358,11 @@ function update(dt: number): void {
       };
     }
 
+    for (let i = skyBolts.length - 1; i >= 0; i--) {
+      skyBolts[i].timer -= dt;
+      if (skyBolts[i].timer <= 0) skyBolts.splice(i, 1);
+    }
+
     const inSpecialFinale = ufoAbductTimer > 0 || trexChompTimer > 0 || blackholeAbsorb > 0;
     if (!inSpecialFinale && ball.active && !keeper.hit && Math.hypot(keeper.x - ball.x, keeper.y - ball.y) < 20) {
       keeper.hit = true;
@@ -1325,7 +1378,13 @@ function update(dt: number): void {
       }
       shake = 0.3;
       spawnBurst(keeper.x, keeper.y, 8, SHOTS.find((s) => s.id === currentShot)!.color, 16);
-      audio.ko();
+      if (currentShot === 'thunder') {
+        skyBolts.push({ x: keeper.x, y: keeper.y, timer: 0.34, maxTimer: 0.34 });
+        audio.thunder();
+        audio.playSample('./assets/sfx_lightning_bolt.mp3', 1.15, 0.62);
+      } else {
+        audio.ko();
+      }
       ball.active = false;
       netRipple = 0.65;
     }
@@ -1334,8 +1393,17 @@ function update(dt: number): void {
       ball.active = false;
       goalScored = true;
       netRipple = 0.9;
+      if (currentShot === 'thunder' && !keeper.hit) {
+        skyBolts.push({ x: 372, y: ball.y, timer: 0.34, maxTimer: 0.34 });
+        audio.playSample('./assets/sfx_lightning_bolt.mp3', 1.15, 0.62);
+      }
       audio.goal();
     }
+  }
+
+  for (let i = skyBolts.length - 1; i >= 0; i--) {
+    skyBolts[i].timer -= dt;
+    if (skyBolts[i].timer <= 0) skyBolts.splice(i, 1);
   }
 
   const inSpecialFinale = ufoAbductTimer > 0 || trexChompTimer > 0 || blackholeAbsorb > 0;
@@ -1530,6 +1598,58 @@ function render(): void {
     ctx.beginPath();
     ctx.arc(ball.x, ball.y, r, 0, Math.PI * 2);
     ctx.stroke();
+  }
+
+  // ¡Rayos verticales cayendo del cielo de forma inmediata sobre cada jugador impactado por Tiro Trueno!
+  for (const b of skyBolts) {
+    const a = Math.max(0, b.timer / b.maxTimer);
+    ctx.save();
+    // Flash instantáneo del cielo en el primer instante del impacto
+    if (a > 0.72) {
+      ctx.fillStyle = `rgba(224, 242, 254, ${((a - 0.72) * 0.65).toFixed(2)})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+    ctx.globalAlpha = a;
+    // Destello eléctrico en el piso donde impacta
+    const gFlash = ctx.createRadialGradient(b.x, b.y, 2, b.x, b.y, 24);
+    gFlash.addColorStop(0, '#ffffff');
+    gFlash.addColorStop(0.45, 'rgba(253, 224, 71, 0.85)');
+    gFlash.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    ctx.fillStyle = gFlash;
+    ctx.beginPath();
+    ctx.ellipse(b.x, b.y, 24, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Rayo vertical quebrado desde el techo del cielo (y = 0) hasta el jugador!
+    const segs = 8;
+    const pts: Array<{ x: number; y: number }> = [{ x: b.x, y: 0 }];
+    for (let s = 1; s < segs; s++) {
+      const u = s / segs;
+      const jitter = (s % 2 === 0 ? 1 : -1) * (6 + (s % 3) * 4);
+      pts.push({ x: b.x + jitter, y: b.y * u });
+    }
+    pts.push({ x: b.x, y: b.y });
+
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 7 * a + 1.5;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'miter';
+    ctx.beginPath();
+    pts.forEach((pt, idx) => (idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)));
+    ctx.stroke();
+
+    ctx.strokeStyle = '#fef08a';
+    ctx.lineWidth = 3.2 * a + 1;
+    ctx.beginPath();
+    pts.forEach((pt, idx) => (idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)));
+    ctx.stroke();
+
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    pts.forEach((pt, idx) => (idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)));
+    ctx.stroke();
+    ctx.restore();
   }
 
   for (const p of particles) {
@@ -2098,6 +2218,8 @@ function drawHdSuperBall(): void {
   if (
     currentShot === 'meteor' ||
     currentShot === 'lightning' ||
+    currentShot === 'thunder' ||
+    currentShot === 'beer' ||
     currentShot === 'bowling' ||
     currentShot === 'tornado' ||
     currentShot === 'freeze' ||

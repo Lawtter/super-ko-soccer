@@ -26,6 +26,7 @@ export class LanLobbyModal {
   private pitchIndex = 0;
   private playerName = 'Walter';
   private manualCode = '';
+  private matchmakingWaiting = false;
   private postMatchInfo: { score: [number, number]; team0Name: string; team1Name: string } | null = null;
   public isOpen = false;
 
@@ -55,7 +56,22 @@ export class LanLobbyModal {
     this.render();
   }
 
+  public setMatchmakingWaiting(waiting: boolean): void {
+    this.matchmakingWaiting = waiting;
+    if (waiting) {
+      this.statusMsg = '🌐 Buscando rival en línea... (cuando otro jugador pulse Partida Rápida entran juntos)';
+      this.statusKind = 'info';
+    } else if (this.statusMsg.includes('Buscando rival')) {
+      this.statusMsg = '';
+    }
+    this.render();
+  }
+
   public close(): void {
+    if (this.matchmakingWaiting) {
+      this.client.cancelMatchmaking();
+      this.matchmakingWaiting = false;
+    }
     this.stopPrepTimer();
     this.postMatchInfo = null;
     this.isOpen = false;
@@ -354,8 +370,11 @@ export class LanLobbyModal {
               <input id="lan-name" type="text" maxlength="16" value="${this.playerName}" placeholder="Tu nombre" />
             </label>
             <p class="lan-hint">Al crear la sala, tú y Jugador 2 podrán elegir cada uno su propio equipo y género (♂ / ♀) en vivo.</p>
+            <button id="lan-quick-btn" class="lan-btn blue" type="button" ${connected ? '' : 'disabled'} style="margin-bottom:8px;">
+              ${this.matchmakingWaiting ? '⏳ CANCELAR BÚSQUEDA ONLINE' : '🌐 PARTIDA RÁPIDA ONLINE'}
+            </button>
             <button id="lan-create-btn" class="lan-btn primary" type="button" ${connected ? '' : 'disabled'}>
-              📡 CREAR SALA WI-FI
+              📡 CREAR SALA CON CÓDIGO
             </button>
           </div>
 
@@ -379,7 +398,7 @@ export class LanLobbyModal {
     this.overlay.innerHTML = `
       <div class="shop-panel lan-panel">
         <div class="shop-header">
-          <div class="shop-title">📡 MULTIJUGADOR WI-FI 1 vs 1 <span>${connected ? '● Conectado' : '○ Conectando...'}</span></div>
+          <div class="shop-title">🌐 MULTIJUGADOR ONLINE / WI-FI 1 vs 1 <span>${connected ? '● Conectado' : '○ Conectando...'}</span></div>
           <button id="lan-close-btn" class="shop-close" type="button">✕ Cerrar</button>
         </div>
         <div class="lan-body">
@@ -390,6 +409,17 @@ export class LanLobbyModal {
     `;
 
     this.overlay.querySelector('#lan-close-btn')?.addEventListener('click', () => this.close());
+    this.overlay.querySelector('#lan-quick-btn')?.addEventListener('click', () => {
+      if (this.matchmakingWaiting) {
+        this.client.cancelMatchmaking();
+        this.setMatchmakingWaiting(false);
+      } else {
+        const myName = (this.overlay.querySelector<HTMLInputElement>('#lan-name')?.value.trim() || this.playerName);
+        this.playerName = myName;
+        this.client.quickMatch(myName, this.team0Index, this.team0Division, this.pitchIndex);
+        this.setMatchmakingWaiting(true);
+      }
+    });
 
     const nameEl = this.overlay.querySelector<HTMLInputElement>('#lan-name');
     nameEl?.addEventListener('input', () => {

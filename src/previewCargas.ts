@@ -51,6 +51,9 @@ buildGrid('grid-common', '8bit');
 buildGrid('grid-epic', 'hd');
 buildGrid('grid-epic2', 'hd_ego');
 buildGrid('grid-epic3', 'hd_crimson');
+buildGrid('grid-legend', 'hd_legend');
+buildGrid('grid-instinct', 'hd_instinct');
+buildGrid('grid-glitch', 'hd_glitch');
 
 const btnMale = document.getElementById('btn-male')!;
 const btnFemale = document.getElementById('btn-female')!;

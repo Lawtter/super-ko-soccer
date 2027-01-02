@@ -33,7 +33,12 @@ export type SuperShotType =
   | 'water'
   | 'eagle'
   | 'mole'
-  | 'prism';
+  | 'prism'
+  | 'thunder'
+  | 'mirage'
+  | 'kangaroo'
+  | 'blackhole'
+  | 'quake';
 
 export type HeadAccessory = 'none' | 'headband' | 'cap' | 'shades' | 'crown' | 'bow';
 
@@ -58,7 +63,8 @@ export type HairStyle =
 
 export type BeardStyle = 'none' | 'stubble' | 'goatee' | 'full';
 
-export type SkinStyle = '8bit' | 'hd' | 'hd_ego' | 'hd_crimson' | 'hd_legend';
+export type SkinStyle = '8bit' | 'hd' | 'hd_ego' | 'hd_crimson' | 'hd_legend' | 'hd_instinct' | 'hd_glitch';
+export type AuraStyle = 'none' | 'blue' | 'purple' | 'crimson' | 'legend' | 'instinct' | 'glitch';
 
 /**
  * Capas cosméticas de un jugador.
@@ -78,6 +84,7 @@ export interface PlayerCosmetics {
   accessory: HeadAccessory;
   accessoryColor: string;
   skinStyle?: SkinStyle;
+  auraStyle?: AuraStyle;
 }
 
 export interface TeamDef {
@@ -145,6 +152,11 @@ export const SUPER_SHOT_NAMES: Record<SuperShotType, string> = {
   eagle: 'TIRO ÁGUILA',
   mole: 'TIRO TOPO',
   prism: 'TIRO PANTALLA DE LUZ',
+  thunder: 'TIRO TRUENO',
+  mirage: 'TIRO HOLOGRAMA x3',
+  kangaroo: 'TIRO CANGURO',
+  blackhole: 'TIRO AGUJERO NEGRO',
+  quake: 'TIRO TERREMOTO',
 };
 
 export const TEAMS: TeamDef[] = [

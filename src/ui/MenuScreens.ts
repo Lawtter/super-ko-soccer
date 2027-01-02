@@ -354,7 +354,7 @@ export function drawSelectScreen(
   ctx.fillStyle = 'rgba(226, 232, 240, 0.82)';
   ctx.font = '600 7px "Segoe UI", system-ui, sans-serif';
   ctx.fillText(
-    sel.mode === 'cup' ? '8 partidos · 16 selecciones · +10 💎' : pitch.desc.slice(0, 32),
+    sel.mode === 'cup' ? '6 grupos · 24 selecciones · +150 ⚽' : pitch.desc.slice(0, 32),
     26,
     rowY + 38
   );

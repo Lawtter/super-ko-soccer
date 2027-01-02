@@ -4,3 +4,6 @@ dist/
 *.local
 
 raw_assets/
+
+android/app/src/main/assets/public/
+ios/App/App/public/

@@ -803,6 +803,12 @@ const BAKED_HAIR_URLS: Record<string, BakedHairBundleConfig> = {
     run8: './assets/player_chibi_male_dreads_run8.jpg',
     hurricane8: './assets/player_chibi_male_dreads_hurricane8.jpg',
   },
+  'male:receding': {
+    base: './assets/player_chibi_male_receding_sheet.jpg',
+    actions: './assets/player_chibi_male_receding_actions_sheet.jpg',
+    run8: './assets/player_chibi_male_receding_run8.jpg',
+    hurricane8: './assets/player_chibi_male_receding_hurricane8.jpg',
+  },
 };
 
 const bakedRawRegistry = new Map<string, RawSheetData>();
@@ -945,25 +951,44 @@ function renderPlayerSpriteInternal(
     : null;
   if (!mainSheet) return false;
 
-  // ¡KI ESTILO DRAGON BALL Z exclusivo para TU capitán cuando equipa Skin Épico 1 (hd), Épico 2 (hd_ego), Épico 3 (hd_crimson) o Legendario (hd_legend)!
+  // ¡AURAS COMBINABLES: funcionan con CUALQUIER avatar (Pixel-Art 8-bit o 2D HD) cuando el capitán equipa un Aura!
+  // También soporta skinStyle legacy ('hd_ego', 'hd_crimson', 'hd_legend', 'hd_instinct', 'hd_glitch') para preview-cargas.html!
+  const resolvedAura =
+    p.cosmetics.auraStyle !== undefined
+      ? p.cosmetics.auraStyle
+      : p.cosmetics.skinStyle === 'hd_ego'
+        ? 'purple'
+        : p.cosmetics.skinStyle === 'hd_crimson'
+          ? 'crimson'
+          : p.cosmetics.skinStyle === 'hd_legend'
+            ? 'legend'
+            : p.cosmetics.skinStyle === 'hd_instinct'
+              ? 'instinct'
+              : p.cosmetics.skinStyle === 'hd_glitch'
+                ? 'glitch'
+                : p.cosmetics.skinStyle === 'hd'
+                  ? 'blue'
+                  : 'none';
   const showDbzKi =
-    !isPixelMode &&
     p.isUserTeam &&
     p.isCaptain &&
     p.state !== 'ko' &&
     p.state !== 'thrown' &&
-    (p.cosmetics.skinStyle === 'hd' ||
-      p.cosmetics.skinStyle === 'hd_ego' ||
-      p.cosmetics.skinStyle === 'hd_crimson' ||
-      p.cosmetics.skinStyle === 'hd_legend');
-  const isEgoKi = p.cosmetics.skinStyle === 'hd_ego';
-  const isCrimsonKi = p.cosmetics.skinStyle === 'hd_crimson';
-  const isLegendKi = p.cosmetics.skinStyle === 'hd_legend';
+    resolvedAura !== 'none';
+  const isEgoKi = resolvedAura === 'purple';
+  const isCrimsonKi = resolvedAura === 'crimson';
+  const isLegendKi = resolvedAura === 'legend';
+  const isInstinctKi = resolvedAura === 'instinct';
+  const isGlitchKi = resolvedAura === 'glitch';
   if (showDbzKi) {
     if (isEgoKi) {
       drawUltraEgoKiBack(ctx);
     } else if (isCrimsonKi) {
       drawCrimsonFuryKiBack(ctx);
+    } else if (isInstinctKi) {
+      drawUltraInstinctKiBack(ctx);
+    } else if (isGlitchKi) {
+      drawGlitchKiBack(ctx);
     } else {
       drawDbzKiBack(ctx, isLegendKi);
     }
@@ -1161,8 +1186,8 @@ function renderPlayerSpriteInternal(
     ctx.translate(0, drawH * 0.45);
   }
 
-  // ¡Aura pegada EXACTAMENTE a la silueta real del personaje (cabeza, brazos, piernas) para Épico 2 (Morado Claro) y Épico 3 (Rojo y Negro)!
-  if (showDbzKi && (isEgoKi || isCrimsonKi)) {
+  // ¡Aura pegada EXACTAMENTE a la silueta real del personaje (cabeza, brazos, piernas) para Épico 2, Épico 3 e Instinto Supremo!
+  if (showDbzKi && (isEgoKi || isCrimsonKi || isInstinctKi)) {
     drawTintedSilhouetteAura(
       ctx,
       activeSheet,
@@ -1172,7 +1197,7 @@ function renderPlayerSpriteInternal(
       cellH,
       drawW,
       drawH,
-      isEgoKi ? 'purple' : 'crimson'
+      isEgoKi ? 'purple' : isCrimsonKi ? 'crimson' : 'instinct'
     );
   }
 
@@ -1217,17 +1242,31 @@ function renderPlayerSpriteInternal(
     drawIllustratedHairOverlay(ctx, p, isPixelMode, hairHex, 'back', usingBaldRun8, autoHead);
   }
 
-  ctx.drawImage(
-    activeSheet,
-    col * cellW,
-    row * cellH,
-    cellW,
-    cellH,
-    -drawW / 2,
-    -drawH + 2,
-    drawW,
-    drawH
-  );
+  if (showDbzKi && isGlitchKi) {
+    // ¡GLITCH CYBER REAL: Clones fantasma RGB (cian izq / magenta der) + cortes horizontales desplazándose a los lados!
+    drawGlitchSlicedPlayer(
+      ctx,
+      activeSheet,
+      col * cellW,
+      row * cellH,
+      cellW,
+      cellH,
+      drawW,
+      drawH
+    );
+  } else {
+    ctx.drawImage(
+      activeSheet,
+      col * cellW,
+      row * cellH,
+      cellW,
+      cellH,
+      -drawW / 2,
+      -drawH + 2,
+      drawW,
+      drawH
+    );
+  }
 
   // Coleta procedural solo si cayó en fallback sin hoja femenina
   if (isFemale && !usedFemaleSheet && p.state !== 'ko' && p.state !== 'thrown') {
@@ -1268,6 +1307,10 @@ function renderPlayerSpriteInternal(
       drawUltraEgoKiFront(ctx);
     } else if (isCrimsonKi) {
       drawCrimsonFuryKiFront(ctx);
+    } else if (isInstinctKi) {
+      drawUltraInstinctKiFront(ctx);
+    } else if (isGlitchKi) {
+      drawGlitchKiFront(ctx);
     } else {
       drawDbzKiLightningFront(ctx, isLegendKi);
     }
@@ -1292,7 +1335,7 @@ function drawTintedSilhouetteAura(
   sh: number,
   drawW: number,
   drawH: number,
-  tone: 'purple' | 'crimson'
+  tone: 'purple' | 'crimson' | 'instinct'
 ): void {
   if (!auraMaskCanvas) {
     auraMaskCanvas = document.createElement('canvas');
@@ -1307,17 +1350,17 @@ function drawTintedSilhouetteAura(
   const mw = auraMaskCanvas.width;
   const mh = auraMaskCanvas.height;
 
-  // 1. Extraer la silueta exacta del frame actual y teñirla de morado intenso (o rojo ardiente)
+  // 1. Extraer la silueta exacta del frame actual y teñirla según el aura
   auraMaskCtx.clearRect(0, 0, mw, mh);
   auraMaskCtx.globalCompositeOperation = 'source-over';
   auraMaskCtx.drawImage(sheet, sx, sy, sw, sh, 0, 0, mw, mh);
   auraMaskCtx.globalCompositeOperation = 'source-in';
-  auraMaskCtx.fillStyle = tone === 'purple' ? '#9333ea' : '#fca5a5';
+  auraMaskCtx.fillStyle = tone === 'purple' ? '#9333ea' : tone === 'instinct' ? '#e0f2fe' : '#fca5a5';
   auraMaskCtx.fillRect(0, 0, mw, mh);
   auraMaskCtx.globalCompositeOperation = 'source-over';
 
-  const outerGlow = tone === 'purple' ? '#7e22ce' : '#ef4444';
-  const innerGlow = tone === 'purple' ? '#d946ef' : '#fef08a';
+  const outerGlow = tone === 'purple' ? '#7e22ce' : tone === 'instinct' ? '#818cf8' : '#ef4444';
+  const innerGlow = tone === 'purple' ? '#d946ef' : tone === 'instinct' ? '#ffffff' : '#fef08a';
 
   ctx.save();
   // Anclamos la base del aura exactamente a la altura del piso/pies (y = 2) para que NUNCA baje del suelo!
@@ -1638,31 +1681,318 @@ function drawCrimsonFuryKiFront(ctx: CanvasRenderingContext2D): void {
   ctx.restore();
 }
 
-/** Aura constante azul eléctrica estilo Super Saiyajin Blue (DBZ) envolviendo al personaje! */
-function drawDbzKiBack(ctx: CanvasRenderingContext2D, isLegend: boolean): void {
+/** Dibuja el jugador con efecto Glitch Cyber real: clones RGB cian/magenta + franjas horizontales que se desplazan a los lados! */
+function drawGlitchSlicedPlayer(
+  ctx: CanvasRenderingContext2D,
+  sheet: HTMLCanvasElement,
+  sx: number,
+  sy: number,
+  sw: number,
+  sh: number,
+  drawW: number,
+  drawH: number
+): void {
   const now = performance.now() / 1000;
-  const pulse = 1 + Math.sin(now * 9) * 0.045;
+  const tick = Math.floor(now * 14);
+  const burst = (tick % 6 === 0) || (tick % 11 === 0); // picos fuertes de distorsión rítmica
+  const rgbShift = burst ? 3.8 : 1.7 + Math.sin(now * 26) * 0.6;
+
+  if (!auraMaskCanvas) {
+    auraMaskCanvas = document.createElement('canvas');
+    auraMaskCanvas.width = 96;
+    auraMaskCanvas.height = 96;
+    auraMaskCtx = auraMaskCanvas.getContext('2d');
+  }
+
+  // 1. Fantasmas de aberración cromática RGB (Cian desplazado a la izquierda, Magenta a la derecha)
+  if (auraMaskCtx && auraMaskCanvas) {
+    const mw = auraMaskCanvas.width;
+    const mh = auraMaskCanvas.height;
+    // Cian izq
+    auraMaskCtx.clearRect(0, 0, mw, mh);
+    auraMaskCtx.globalCompositeOperation = 'source-over';
+    auraMaskCtx.drawImage(sheet, sx, sy, sw, sh, 0, 0, mw, mh);
+    auraMaskCtx.globalCompositeOperation = 'source-in';
+    auraMaskCtx.fillStyle = '#06b6d4';
+    auraMaskCtx.fillRect(0, 0, mw, mh);
+    auraMaskCtx.globalCompositeOperation = 'source-over';
+    ctx.save();
+    ctx.globalAlpha = burst ? 0.58 : 0.34;
+    ctx.drawImage(auraMaskCanvas, 0, 0, mw, mh, -drawW / 2 - rgbShift, -drawH + 2, drawW, drawH);
+
+    // Magenta der
+    auraMaskCtx.globalCompositeOperation = 'source-in';
+    auraMaskCtx.fillStyle = '#ec4899';
+    auraMaskCtx.fillRect(0, 0, mw, mh);
+    auraMaskCtx.globalCompositeOperation = 'source-over';
+    ctx.drawImage(auraMaskCanvas, 0, 0, mw, mh, -drawW / 2 + rgbShift, -drawH + 2, drawW, drawH);
+    ctx.restore();
+  }
+
+  // 2. Cortar el sprite del jugador en 6 franjas horizontales y mover partes a los lados!
+  const slices = 6;
+  const sliceSrcH = sh / slices;
+  const sliceDstH = drawH / slices;
+  for (let s = 0; s < slices; s++) {
+    const hash = Math.sin(tick * 19.3 + s * 7.7);
+    let dx = 0;
+    if (burst && Math.abs(hash) > 0.35) {
+      dx = Math.sign(hash) * (3.2 + Math.abs(hash) * 4.2);
+    } else if (Math.abs(hash) > 0.72) {
+      dx = Math.sign(hash) * (1.8 + Math.abs(hash) * 2.4);
+    }
+    ctx.drawImage(
+      sheet,
+      sx,
+      sy + s * sliceSrcH,
+      sw,
+      sliceSrcH + 0.5,
+      -drawW / 2 + dx,
+      -drawH + 2 + s * sliceDstH,
+      drawW,
+      sliceDstH + 0.3
+    );
+  }
+}
+
+/** Aura trasera Glitch Cyber: resplandor neón cian/magenta y barras digitales de escaneo */
+function drawGlitchKiBack(ctx: CanvasRenderingContext2D): void {
+  const now = performance.now() / 1000;
+  const tick = Math.floor(now * 16);
   ctx.save();
 
-  // 1. Resplandor constante azul eléctrico envolviendo todo el cuerpo (de pies a cabeza)
+  // Resplandor digital dual cian-magenta
   ctx.save();
   ctx.translate(0, -16);
-  ctx.scale(1, 1.38);
-  const bodyAura = ctx.createRadialGradient(0, 0, 3, 0, 0, 17.5 * pulse);
-  bodyAura.addColorStop(0, 'rgba(224, 242, 254, 0.80)');
-  bodyAura.addColorStop(0.42, 'rgba(56, 189, 248, 0.56)');
-  bodyAura.addColorStop(0.75, isLegend ? 'rgba(168, 85, 247, 0.36)' : 'rgba(2, 132, 199, 0.30)');
-  bodyAura.addColorStop(1, 'rgba(14, 165, 233, 0)');
-  ctx.fillStyle = bodyAura;
+  ctx.scale(1.05, 1.4);
+  const gAura = ctx.createRadialGradient(0, 0, 3, 0, 0, 18.5);
+  gAura.addColorStop(0, 'rgba(34, 211, 238, 0.55)');
+  gAura.addColorStop(0.5, 'rgba(236, 72, 153, 0.38)');
+  gAura.addColorStop(1, 'rgba(15, 23, 42, 0)');
+  ctx.fillStyle = gAura;
   ctx.beginPath();
-  ctx.arc(0, 0, 17.5 * pulse, 0, Math.PI * 2);
+  ctx.arc(0, 0, 18.5, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 
-  // 2. Silueta continua de llama de Ki azul suave sin borde duro
-  const flicker = Math.sin(now * 16) * 0.9;
-  const w = 13.5 * pulse;
-  const topY = -36 - flicker;
+  // Barras horizontales de interferencia detrás del jugador
+  for (let i = 0; i < 5; i++) {
+    const seed = tick * 11.7 + i * 5.3;
+    if (Math.sin(seed) < -0.25) continue;
+    const by = -4 - ((i * 7 + (tick % 7)) % 32);
+    const bw = 14 + Math.abs(Math.cos(seed)) * 16;
+    const bx = Math.sin(seed * 1.9) * 10 - bw * 0.5;
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(34, 211, 238, 0.52)' : 'rgba(244, 63, 94, 0.52)';
+    ctx.fillRect(bx, by, bw, 2.0);
+  }
+
+  // Base holográfica glitch en los pies
+  ctx.strokeStyle = tick % 2 === 0 ? 'rgba(34, 211, 238, 0.72)' : 'rgba(236, 72, 153, 0.72)';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.ellipse(0, -1, 15, 5.2, 0, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+/** Efectos frontales Glitch Cyber: píxeles neón flotantes y cortes finos de señal sobre el jugador */
+function drawGlitchKiFront(ctx: CanvasRenderingContext2D): void {
+  const now = performance.now() / 1000;
+  const tick = Math.floor(now * 16);
+  ctx.save();
+
+  // Cuadritos digitales / píxeles desprendiéndose hacia los lados
+  for (let i = 0; i < 8; i++) {
+    const seed = tick * 9.1 + i * 4.3;
+    if (Math.cos(seed) < 0.05) continue;
+    const px = Math.sin(seed * 2.3) * 16;
+    const py = -3 - ((i * 5.2 + tick * 1.3) % 34);
+    const pw = 2.2 + (i % 3) * 1.8;
+    const ph = 1.5 + (i % 2) * 1.2;
+    ctx.fillStyle =
+      i % 3 === 0
+        ? 'rgba(34, 211, 238, 0.92)'
+        : i % 3 === 1
+          ? 'rgba(236, 72, 153, 0.92)'
+          : 'rgba(255, 255, 255, 0.9)';
+    ctx.fillRect(px, py, pw, ph);
+  }
+
+  // 2 líneas finas de corte horizontal brillante cruzando el cuerpo
+  if (tick % 3 !== 0) {
+    const ly = -8 - (tick * 7) % 24;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.fillRect(-15 + (tick % 5) * 2, ly, 22, 1.0);
+    ctx.fillStyle = 'rgba(34, 211, 238, 0.78)';
+    ctx.fillRect(-12 - (tick % 4) * 2, ly + 1.2, 18, 0.9);
+  }
+
+  ctx.restore();
+}
+
+/** Aura trasera de Instinto Supremo (estilo Ultra Instinto): ondas verticales plateadas, azul eléctrico y violeta suave! */
+function drawUltraInstinctKiBack(ctx: CanvasRenderingContext2D): void {
+  const now = performance.now() / 1000;
+  const pulse = 1 + Math.sin(now * 7.5) * 0.05;
+  ctx.save();
+
+  // 1. Halo vertical etéreo plateado -> azul eléctrico -> violeta lavanda rodeando todo el cuerpo
+  ctx.save();
+  ctx.translate(0, -18);
+  ctx.scale(1.05, 1.52);
+  const bodyAura = ctx.createRadialGradient(0, 0, 2.5, 0, 0, 19.5 * pulse);
+  bodyAura.addColorStop(0, 'rgba(255, 255, 255, 0.94)');
+  bodyAura.addColorStop(0.32, 'rgba(191, 219, 254, 0.78)');
+  bodyAura.addColorStop(0.62, 'rgba(129, 140, 248, 0.56)');
+  bodyAura.addColorStop(0.84, 'rgba(168, 85, 247, 0.34)');
+  bodyAura.addColorStop(1, 'rgba(139, 92, 246, 0)');
+  ctx.fillStyle = bodyAura;
+  ctx.beginPath();
+  ctx.arc(0, 0, 19.5 * pulse, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // 2. 7 lenguas verticales de plasma plateado-azul-violeta ondulando suavemente hacia arriba!
+  const plumes = [
+    { x: -12, h: 35, w: 6.2, speed: 6.8, phase: 0.2 },
+    { x: -7.5, h: 41, w: 7.4, speed: 7.9, phase: 1.4 },
+    { x: -3, h: 45, w: 8.2, speed: 6.4, phase: 2.5 },
+    { x: 0, h: 47, w: 8.8, speed: 7.2, phase: 0.8 },
+    { x: 3.5, h: 44, w: 8.0, speed: 8.1, phase: 3.3 },
+    { x: 8, h: 40, w: 7.2, speed: 6.6, phase: 4.1 },
+    { x: 12, h: 34, w: 6.0, speed: 7.5, phase: 5.0 },
+  ];
+  for (let i = 0; i < plumes.length; i++) {
+    const pl = plumes[i];
+    const sway = Math.sin(now * pl.speed + pl.phase) * 2.6;
+    const hNow = pl.h * pulse + Math.cos(now * (pl.speed * 0.9) + pl.phase) * 2.8;
+    const pGrad = ctx.createLinearGradient(pl.x, 3, pl.x + sway, -hNow);
+    pGrad.addColorStop(0, 'rgba(255, 255, 255, 0.72)');
+    pGrad.addColorStop(0.38, 'rgba(147, 197, 253, 0.56)');
+    pGrad.addColorStop(0.75, 'rgba(167, 139, 250, 0.36)');
+    pGrad.addColorStop(1, 'rgba(192, 132, 252, 0)');
+    ctx.fillStyle = pGrad;
+    ctx.beginPath();
+    ctx.moveTo(pl.x - pl.w * 0.55, 3);
+    ctx.bezierCurveTo(
+      pl.x - pl.w * 0.8,
+      -hNow * 0.36,
+      pl.x + sway - pl.w * 0.35,
+      -hNow * 0.74,
+      pl.x + sway * 1.15,
+      -hNow
+    );
+    ctx.bezierCurveTo(
+      pl.x + sway + pl.w * 0.35,
+      -hNow * 0.74,
+      pl.x + pl.w * 0.8,
+      -hNow * 0.36,
+      pl.x + pl.w * 0.55,
+      3
+    );
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // 3. Núcleo blanco plateado incandescente pegado detrás del cuerpo
+  const coreGrad = ctx.createLinearGradient(0, 3, 0, -37);
+  coreGrad.addColorStop(0, 'rgba(255, 255, 255, 0.88)');
+  coreGrad.addColorStop(0.6, 'rgba(224, 242, 254, 0.58)');
+  coreGrad.addColorStop(1, 'rgba(199, 210, 254, 0)');
+  ctx.fillStyle = coreGrad;
+  ctx.beginPath();
+  ctx.moveTo(0, 3);
+  ctx.bezierCurveTo(-13, -1, -12, -22, -4, -35);
+  ctx.quadraticCurveTo(0, -40, 4, -35);
+  ctx.bezierCurveTo(12, -22, 13, -1, 0, 3);
+  ctx.closePath();
+  ctx.fill();
+
+  // 4. Base luminosa plateada-lavanda en los pies
+  const footGrad = ctx.createRadialGradient(0, -1, 2, 0, -1, 18);
+  footGrad.addColorStop(0, 'rgba(255, 255, 255, 0.90)');
+  footGrad.addColorStop(0.5, 'rgba(147, 197, 253, 0.48)');
+  footGrad.addColorStop(0.82, 'rgba(168, 85, 247, 0.24)');
+  footGrad.addColorStop(1, 'rgba(139, 92, 246, 0)');
+  ctx.fillStyle = footGrad;
+  ctx.beginPath();
+  ctx.ellipse(0, -1, 18, 6.8, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+/** Efectos frontales de Instinto Supremo: orbes plateados, azul hielo y lavanda flotando serenamente hacia arriba! */
+function drawUltraInstinctKiFront(ctx: CanvasRenderingContext2D): void {
+  const now = performance.now() / 1000;
+  ctx.save();
+
+  for (let i = 0; i < 14; i++) {
+    const speed = 0.55 + (i % 4) * 0.14;
+    const phase = (now * speed + i * 0.137) % 1;
+    const spread = 13.5 + (i % 3) * 3.2;
+    const px = Math.sin(i * 2.1 + now * 1.45) * spread;
+    const py = 1 - phase * 42;
+    const alpha = Math.sin(phase * Math.PI) * 0.92;
+    const r = 0.9 + (i % 3) * 0.48;
+
+    // Halo suave alrededor del orbe de energía
+    const glowColor =
+      i % 3 === 0
+        ? `rgba(255, 255, 255, ${(alpha * 0.55).toFixed(2)})`
+        : i % 3 === 1
+          ? `rgba(147, 197, 253, ${(alpha * 0.55).toFixed(2)})`
+          : `rgba(192, 132, 252, ${(alpha * 0.55).toFixed(2)})`;
+    ctx.fillStyle = glowColor;
+    ctx.beginPath();
+    ctx.arc(px, py, r * 2.3, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Punto central blanco plateado nítido
+    ctx.fillStyle = `rgba(255, 255, 255, ${alpha.toFixed(2)})`;
+    ctx.beginPath();
+    ctx.arc(px, py, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.restore();
+}
+
+/** Aura constante azul eléctrica (Épico 1) o Ki Ultra Dorado-Violeta VIP (Legendario)! */
+function drawDbzKiBack(ctx: CanvasRenderingContext2D, isLegend: boolean): void {
+  const now = performance.now() / 1000;
+  const pulse = 1 + Math.sin(now * (isLegend ? 10.5 : 9)) * (isLegend ? 0.06 : 0.045);
+  ctx.save();
+
+  // 1. Resplandor constante envolviendo todo el cuerpo (de pies a cabeza)
+  ctx.save();
+  ctx.translate(0, -16);
+  ctx.scale(1, isLegend ? 1.42 : 1.38);
+  const auraR = (isLegend ? 19.5 : 17.5) * pulse;
+  const bodyAura = ctx.createRadialGradient(0, 0, 3, 0, 0, auraR);
+  if (isLegend) {
+    // Ki Ultra Dorado-Violeta VIP
+    bodyAura.addColorStop(0, 'rgba(254, 249, 195, 0.90)');
+    bodyAura.addColorStop(0.38, 'rgba(250, 204, 21, 0.66)');
+    bodyAura.addColorStop(0.72, 'rgba(168, 85, 247, 0.46)');
+    bodyAura.addColorStop(1, 'rgba(109, 40, 217, 0)');
+  } else {
+    bodyAura.addColorStop(0, 'rgba(224, 242, 254, 0.80)');
+    bodyAura.addColorStop(0.42, 'rgba(56, 189, 248, 0.56)');
+    bodyAura.addColorStop(0.75, 'rgba(2, 132, 199, 0.30)');
+    bodyAura.addColorStop(1, 'rgba(14, 165, 233, 0)');
+  }
+  ctx.fillStyle = bodyAura;
+  ctx.beginPath();
+  ctx.arc(0, 0, auraR, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // 2. Silueta continua de llama de Ki suave sin borde duro
+  const flicker = Math.sin(now * 16) * (isLegend ? 1.3 : 0.9);
+  const w = (isLegend ? 15.0 : 13.5) * pulse;
+  const topY = (isLegend ? -39 : -36) - flicker;
   ctx.beginPath();
   ctx.moveTo(0, 3);
   ctx.bezierCurveTo(-w * 1.25, 0, -w * 1.15, -18, -w * 0.55, -30);
@@ -1672,33 +2002,57 @@ function drawDbzKiBack(ctx: CanvasRenderingContext2D, isLegend: boolean): void {
   ctx.closePath();
 
   const flameGrad = ctx.createLinearGradient(0, 3, 0, topY);
-  flameGrad.addColorStop(0, 'rgba(186, 230, 253, 0.60)');
-  flameGrad.addColorStop(0.55, 'rgba(56, 189, 248, 0.38)');
-  flameGrad.addColorStop(1, isLegend ? 'rgba(192, 132, 252, 0.24)' : 'rgba(14, 165, 233, 0.14)');
+  if (isLegend) {
+    flameGrad.addColorStop(0, 'rgba(254, 240, 138, 0.78)');
+    flameGrad.addColorStop(0.48, 'rgba(250, 204, 21, 0.52)');
+    flameGrad.addColorStop(0.82, 'rgba(192, 132, 252, 0.40)');
+    flameGrad.addColorStop(1, 'rgba(147, 51, 234, 0.16)');
+  } else {
+    flameGrad.addColorStop(0, 'rgba(186, 230, 253, 0.60)');
+    flameGrad.addColorStop(0.55, 'rgba(56, 189, 248, 0.38)');
+    flameGrad.addColorStop(1, 'rgba(14, 165, 233, 0.14)');
+  }
   ctx.fillStyle = flameGrad;
   ctx.fill();
 
   // 3. Base luminosa constante en los pies
-  const footGrad = ctx.createRadialGradient(0, -1, 2, 0, -2, 16);
-  footGrad.addColorStop(0, 'rgba(224, 242, 254, 0.78)');
-  footGrad.addColorStop(0.55, 'rgba(56, 189, 248, 0.40)');
-  footGrad.addColorStop(1, 'rgba(14, 165, 233, 0)');
+  const footR = isLegend ? 18 : 16;
+  const footGrad = ctx.createRadialGradient(0, -1, 2, 0, -2, footR);
+  if (isLegend) {
+    footGrad.addColorStop(0, 'rgba(254, 249, 195, 0.88)');
+    footGrad.addColorStop(0.45, 'rgba(250, 204, 21, 0.54)');
+    footGrad.addColorStop(0.78, 'rgba(168, 85, 247, 0.30)');
+    footGrad.addColorStop(1, 'rgba(126, 34, 206, 0)');
+  } else {
+    footGrad.addColorStop(0, 'rgba(224, 242, 254, 0.78)');
+    footGrad.addColorStop(0.55, 'rgba(56, 189, 248, 0.40)');
+    footGrad.addColorStop(1, 'rgba(14, 165, 233, 0)');
+  }
   ctx.fillStyle = footGrad;
   ctx.beginPath();
-  ctx.ellipse(0, -1, 16, 6.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, -1, footR, isLegend ? 7.2 : 6.5, 0, 0, Math.PI * 2);
   ctx.fill();
+
+  // 4. Anillo orbital dorado-violeta VIP en la base (exclusivo Legendario)
+  if (isLegend) {
+    ctx.strokeStyle = 'rgba(250, 204, 21, 0.62)';
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    ctx.ellipse(0, -1, 14.5 * pulse, 5.2 * pulse, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
 
   ctx.restore();
 }
 
-/** Rayos bio-eléctricos cian-blancos ramificados en arco estilo Majin Vegeta SSJ2! */
+/** Rayos bio-eléctricos cian-blancos (Épico 1) o Dorado-Violeta VIP + destellos (Legendario)! */
 function drawDbzKiLightningFront(ctx: CanvasRenderingContext2D, isLegend: boolean): void {
   const now = performance.now() / 1000;
   const tick = Math.floor(now * 16);
   ctx.save();
 
-  // Arcos eléctricos finos y quebrados saltando alrededor de hombros, cabeza y piernas (exacto a Majin Vegeta!)
-  const arcCount = isLegend ? 4 : 3;
+  // Arcos eléctricos finos y quebrados saltando alrededor de hombros, cabeza y piernas
+  const arcCount = isLegend ? 5 : 3;
   for (let b = 0; b < arcCount; b++) {
     const cycle = (tick + b * 3) % 5;
     if (cycle === 4) continue; // micro-parpadeo orgánico de chispa
@@ -1708,7 +2062,7 @@ function drawDbzKiLightningFront(ctx: CanvasRenderingContext2D, isLegend: boolea
     const cx = 0;
     const cy = -18;
     const r0 = 10 + (Math.abs(Math.sin(seed)) * 4);
-    const r1 = r0 + 5 + Math.abs(Math.cos(seed * 1.4)) * 4;
+    const r1 = r0 + (isLegend ? 6 : 5) + Math.abs(Math.cos(seed * 1.4)) * 4;
     const span = 0.85 + Math.abs(Math.sin(seed * 1.9)) * 0.6;
 
     // 4 segmentos quebrados en arco alrededor del cuerpo
@@ -1724,9 +2078,15 @@ function drawDbzKiLightningFront(ctx: CanvasRenderingContext2D, isLegend: boolea
       });
     }
 
-    // Resplandor eléctrico azul celeste intenso
-    ctx.strokeStyle = isLegend && b === 3 ? 'rgba(216, 180, 254, 0.9)' : 'rgba(56, 189, 248, 0.92)';
-    ctx.lineWidth = 2.3;
+    // Resplandor eléctrico: Dorado/Violeta alternado para Legendario, Celeste para Épico 1
+    if (isLegend) {
+      ctx.strokeStyle = b % 2 === 0
+        ? 'rgba(250, 204, 21, 0.96)'
+        : 'rgba(192, 132, 252, 0.95)';
+    } else {
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.92)';
+    }
+    ctx.lineWidth = isLegend ? 2.5 : 2.3;
     ctx.lineJoin = 'miter';
     ctx.lineCap = 'round';
     ctx.beginPath();
@@ -1736,7 +2096,7 @@ function drawDbzKiLightningFront(ctx: CanvasRenderingContext2D, isLegend: boolea
     });
     ctx.stroke();
 
-    // Ramita secundaria bifurcada (detalle clásico de rayos de Majin Vegeta!)
+    // Ramita secundaria bifurcada
     const mid = pts[2];
     const forkX = mid.x + Math.cos(baseAngle + 0.5) * 6.5;
     const forkY = mid.y + Math.sin(baseAngle + 0.5) * 6.5;
@@ -1746,9 +2106,9 @@ function drawDbzKiLightningFront(ctx: CanvasRenderingContext2D, isLegend: boolea
     ctx.lineTo(forkX, forkY);
     ctx.stroke();
 
-    // Núcleo blanco puro ultra afilado
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 0.9;
+    // Núcleo blanco/dorado ultra afilado
+    ctx.strokeStyle = isLegend && b % 2 === 0 ? '#fef9c3' : '#ffffff';
+    ctx.lineWidth = 0.95;
     ctx.beginPath();
     pts.forEach((pt, idx) => {
       if (idx === 0) ctx.moveTo(pt.x, pt.y);
@@ -1757,6 +2117,31 @@ function drawDbzKiLightningFront(ctx: CanvasRenderingContext2D, isLegend: boolea
     ctx.moveTo(mid.x, mid.y);
     ctx.lineTo(forkX, forkY);
     ctx.stroke();
+  }
+
+  // Destellos estelares dorados VIP ascendentes (exclusivo Legendario)
+  if (isLegend) {
+    for (let i = 0; i < 6; i++) {
+      const phase = (now * 0.95 + i * 0.17) % 1;
+      const sx = Math.sin(i * 2.4 + now * 1.6) * 14.5;
+      const sy = -2 - phase * 36;
+      const alpha = Math.sin(phase * Math.PI) * 0.92;
+      const sz = 1.6 + Math.sin(now * 9 + i) * 0.6;
+      ctx.fillStyle = i % 2 === 0
+        ? `rgba(254, 240, 138, ${alpha.toFixed(2)})`
+        : `rgba(216, 180, 254, ${alpha.toFixed(2)})`;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy - sz * 1.5);
+      ctx.lineTo(sx + sz * 0.45, sy - sz * 0.45);
+      ctx.lineTo(sx + sz * 1.5, sy);
+      ctx.lineTo(sx + sz * 0.45, sy + sz * 0.45);
+      ctx.lineTo(sx, sy + sz * 1.5);
+      ctx.lineTo(sx - sz * 0.45, sy + sz * 0.45);
+      ctx.lineTo(sx - sz * 1.5, sy);
+      ctx.lineTo(sx - sz * 0.45, sy - sz * 0.45);
+      ctx.closePath();
+      ctx.fill();
+    }
   }
 
   ctx.restore();

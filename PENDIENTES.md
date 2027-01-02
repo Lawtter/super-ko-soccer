@@ -43,12 +43,26 @@
 - [x] **🎬 Cámara Lenta de Golazo + Estadísticas:** Breve cámara lenta (`0.65s`) al entrar un Súper Tiro en la red + conteo de Súper Tiros, Goles y KOs.
 - [x] **💬 Emotes Rápidos en Partido:** Botón discreto `💬` con 4 reacciones rápidas (`🔥 ¡Golazo!`, `😎 GG`, `😂 ¡Uy!`, `👏 ¡Buena!`) flotando sobre el capitán.
 - [x] **🪪 Perfil de Jugador + Sección de Logos/Escudos + Rango:** Botón `🪪 Perfil` con apodo editable, 12 escudos/logos seleccionables, estadísticas globales y rango competitivo (`Bronce → Plata → Oro → Platino → Leyenda`) listo para Online.
-- [ ] **✂️ Hornear cortes de cabello restantes (♂ y ♀):**
-  - [x] **♂ Afro, Mohicano y Rastas (4/4 hojas c/u)** integrados y calibrados al píxel (`31.5px`).
-  - [ ] **♂ Copete (`quiff`), Mullet y Entradas (`receding`) + ♀ Coleta, Largo, Dos Colas, Moño, Trenzas y Afro:** Pendientes por reinicio de cuota de generación de imágenes (~5h).
+- [ ] **✂️ Hornear cortes de cabello, barbas, accesorios y trajes VIP (Nano Banana — al reiniciar cuota semanal):**
+  - [x] **♂ 5/5 peinados masculinos de Tienda completos (`bald`, `afro`, `mohawk`, `dreads`, `receding`)** integrados y calibrados al píxel (`31.5px`).
+  - [ ] **♀ Peinados femeninos restantes:** `female:long` (3/4 listas, solo falta `run8`) + `pigtails`, `bun`, `braids`, `female:afro` y `female:dreads`.
+  - [ ] **🧔 Barbas horneadas en 2D HD:** barba corta/candado limpia + nueva **Barba Larga Vikinga**.
+  - [ ] **🕶️ Accesorios de cabeza en 2D HD:** gafas mejoradas, **🏍️ Casco de Moto deportivo**, **👨‍🚀 Casco de Astronauta**, audífonos neón.
+  - [ ] **🤖 Avatares de Equipo Completo VIP:** **🤖 Cyber-Robot estilo RoboCop** (transforma los 6 jugadores de tu equipo en robots) y **👨‍🚀 Equipo Astronautas**.
 
-## 🚀 Fase 3 (Para mañana: Online Global + Empaquetado Android APK e iOS)
-- [ ] **🌐 Multijugador Online Global (Internet, no solo Wi-Fi local):** Montar servidor WebSocket público (en el mismo servidor AWS Lightsail de LAW Inmo con Node.js + Nginx WSS `wss://www.lawinmo.com/soccer-ws`) con Matchmaking rápido, Salas por código de 4 dígitos, Rango/Elo y reconexión.
-- [ ] **📱 Empaquetado nativo con Capacitor (Android `.apk` / `.aab` + proyecto Xcode para iOS):** Envolver exactamente este mismo juego (`dist/`) en Capacitor para generar el `.apk` de Android aquí en Windows y dejar listo el proyecto iOS (requiere Mac / Xcode o servicio cloud para firmar `.ipa` de iPhone).
-- [ ] Guardado en la nube / sincronización de perfil, pagos reales de 💎 Diamantes (Google Play Billing / Apple IAP) y tienda.
-- [ ] Desactivar botón QA `🧪 Probar Todo` en la Tienda antes de publicar en App Store / Google Play.
+## 🏆 Sección de Logros (Offline + Online)
+- [ ] **Pantalla dedicada de Logros (`🏆 Logros`):**
+  - **Logros por Copa Mundial con cada selección:** ganar la Copa Mundial con Colombia, con Argentina, con Brasil, con Alemania, etc. (1 logro por selección).
+  - **Logros de hitos acumulados (Offline):** ej. **5.000 agarrones**, barridas, KOs totales, goles totales, Súper Tiros disparados, rachas de victorias.
+  - **Logros equivalentes para modo Online:** victorias Online, agarrones Online, goles Online, KOs Online, rachas Online — con insignias visibles en el Perfil y recompensas en **⚽ Balones**.
+
+## 🏟️ Club Propio Online (`3/3/3 → 5/5/5`)
+- [ ] **Progresión de estadísticas del Club Propio en Online:**
+  - **Modo Offline:** mantiene la selección de Selecciones Nacionales con sus estadísticas reales.
+  - **Modo Online:** el jugador compite con su **Club Propio** arrancando parejo en **`3 / 3 / 3`** (VEL / POT / AGU) y sube sus barras hasta **`5 / 5 / 5`** fichando y alineando jugadores estrella de la Tienda.
+
+## 🚀 Fase 3 (Online Global + Apps Android/iOS + Pagos Reales)
+- [x] **🌐 Servidor WebSocket Online Global (`server/onlineServer.mjs`) + Partida Rápida Online:** creado y listo en local; falta desplegarlo en AWS Lightsail con PM2 + Nginx (`wss://www.lawinmo.com/soccer-ws`).
+- [x] **📱 Proyectos nativos Capacitor (`android/` e `ios/`):** generados y bloqueados nativamente en modo horizontal (`sensorLandscape` / `LandscapeLeft+Right`); listos para compilar `.apk`/`.aab` en Android Studio y `.ipa` en Xcode.
+- [ ] Guardado en la nube / sincronización de perfil, pagos reales de **💎 Diamantes** (Wompi/Stripe en Web, Google Play Billing en Android, Apple IAP en iOS).
+- [ ] Desactivar botones QA (`🧪 Todo` y `🔄 Reset`) y dejar saldo inicial real (`50 ⚽` y `0 💎`) antes del lanzamiento público.

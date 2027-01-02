@@ -215,31 +215,31 @@ export class GameEngine {
     dirY: number;
     intensity: number;
   } = {
-    active: false,
-    timer: 0,
-    cooldown: 12,
-    dirX: 1,
-    dirY: 0,
-    intensity: 0,
-  };
+      active: false,
+      timer: 0,
+      cooldown: 12,
+      dirX: 1,
+      dirY: 0,
+      intensity: 0,
+    };
 
   /** Carga del agarre sosteniendo B sin balón + dirección 360° (por equipo 0 / 1) */
   public grabChargeState: [
     { active: boolean; chargeTime: number; dx: number; dy: number },
     { active: boolean; chargeTime: number; dx: number; dy: number },
   ] = [
-    { active: false, chargeTime: 0, dx: 1, dy: 0 },
-    { active: false, chargeTime: 0, dx: -1, dy: 0 },
-  ];
+      { active: false, chargeTime: 0, dx: 1, dy: 0 },
+      { active: false, chargeTime: 0, dx: -1, dy: 0 },
+    ];
 
   /** Carga de la barrida sosteniendo A sin balón + dirección 360° (por equipo 0 / 1) */
   public slideChargeState: [
     { active: boolean; chargeTime: number; dx: number; dy: number },
     { active: boolean; chargeTime: number; dx: number; dy: number },
   ] = [
-    { active: false, chargeTime: 0, dx: 1, dy: 0 },
-    { active: false, chargeTime: 0, dx: -1, dy: 0 },
-  ];
+      { active: false, chargeTime: 0, dx: 1, dy: 0 },
+      { active: false, chargeTime: 0, dx: -1, dy: 0 },
+    ];
 
   /** Recarga de 15s del Driblado con A sostenido (se reduce -5s al pasar a un aliado y recibirla de vuelta!) */
   public dribbleDashCooldown: [number, number] = [0, 0];
@@ -269,18 +269,18 @@ export class GameEngine {
     { active: boolean; dx: number; dy: number; chargeTime: number },
     { active: boolean; dx: number; dy: number; chargeTime: number },
   ] = [
-    { active: false, dx: 1, dy: 0, chargeTime: 0 },
-    { active: false, dx: -1, dy: 0, chargeTime: 0 },
-  ];
+      { active: false, dx: 1, dy: 0, chargeTime: 0 },
+      { active: false, dx: -1, dy: 0, chargeTime: 0 },
+    ];
 
   /** Estado de apuntado manual del PASE arrastrando en C (por equipo 0 / 1) */
   public passAimState: [
     { active: boolean; dx: number; dy: number; holdTime: number },
     { active: boolean; dx: number; dy: number; holdTime: number },
   ] = [
-    { active: false, dx: 1, dy: 0, holdTime: 0 },
-    { active: false, dx: -1, dy: 0, holdTime: 0 },
-  ];
+      { active: false, dx: 1, dy: 0, holdTime: 0 },
+      { active: false, dx: -1, dy: 0, holdTime: 0 },
+    ];
 
   constructor(
     userTeam: TeamDef,
@@ -481,6 +481,19 @@ export class GameEngine {
           else if (recruit.trait === 'keeper') {
             pMaxHp += 28;
             pSpeed = Math.round(pSpeed * 1.12);
+          } else if (recruit.trait === 'brawler') {
+            pMaxHp += 15;
+          } else if (recruit.trait === 'dribbler') {
+            pSpeed = Math.round(pSpeed * 1.14);
+            pPower = Math.round(pPower * 1.1);
+          } else if (recruit.trait === 'medic') {
+            pMaxHp += 18;
+          } else if (recruit.trait === 'slide') {
+            pSpeed = Math.round(pSpeed * 1.1);
+          } else if (recruit.trait === 'sniper') {
+            pPower = Math.round(pPower * 1.16);
+            pSpeed = Math.round(pSpeed * 1.1);
+            pMaxHp += 14;
           }
         }
 
@@ -723,6 +736,19 @@ export class GameEngine {
         else if (recruit.trait === 'keeper') {
           pMaxHp += 28;
           pSpeed = Math.round(pSpeed * 1.12);
+        } else if (recruit.trait === 'brawler') {
+          pMaxHp += 15;
+        } else if (recruit.trait === 'dribbler') {
+          pSpeed = Math.round(pSpeed * 1.14);
+          pPower = Math.round(pPower * 1.1);
+        } else if (recruit.trait === 'medic') {
+          pMaxHp += 18;
+        } else if (recruit.trait === 'slide') {
+          pSpeed = Math.round(pSpeed * 1.1);
+        } else if (recruit.trait === 'sniper') {
+          pPower = Math.round(pPower * 1.16);
+          pSpeed = Math.round(pSpeed * 1.1);
+          pMaxHp += 14;
         }
       }
       p.recruitId = recruit?.id;
@@ -1586,14 +1612,19 @@ export class GameEngine {
     }
 
     // --- SALTO: 2 botones juntos, arrastrar A hacia arriba (siempre), o arrastrar B hacia arriba SIN balón! ---
-    // Si ya está cargando barrida (A) o agarre (B), NO debe salir salto accidental!
+    // Si ya está cargando barrida (A) o agarre (B) de verdad (>= 0.36s), NO debe salir salto accidental!
     const isChargingSlideOrGrab =
-      (this.slideChargeState[teamIndex].active && this.slideChargeState[teamIndex].chargeTime >= 0.14) ||
-      (this.grabChargeState[teamIndex].active && this.grabChargeState[teamIndex].chargeTime >= 0.14);
+      (this.slideChargeState[teamIndex].active && this.slideChargeState[teamIndex].chargeTime >= 0.36) ||
+      (this.grabChargeState[teamIndex].active && this.grabChargeState[teamIndex].chargeTime >= 0.36);
     const wantJump =
       !isChargingSlideOrGrab &&
       (input.abJustPressed || (!cap.hasBall && Boolean(input.bSwipeUpJustPressed)));
     if (wantJump && cap.koTimer <= 0 && cap.z <= 0.5 && cap.state !== 'slide') {
+      // Cancelar cualquier inicio de carga residual al saltar con A->C o B->C
+      this.slideChargeState[teamIndex].active = false;
+      this.slideChargeState[teamIndex].chargeTime = 0;
+      this.grabChargeState[teamIndex].active = false;
+      this.grabChargeState[teamIndex].chargeTime = 0;
       if (cap.hasBall && this.ballJumpCooldown[teamIndex] > 0) {
         // Salto corto con balón aún en enfriamiento (CD 4.5s)
       } else {
@@ -1943,11 +1974,12 @@ export class GameEngine {
     const len = Math.hypot(dirX, dirY) || 1;
     const isIce = this.pitch.id === 'ice';
     const charge = clamp(chargeRatio, 0, 1);
+    const traitSlideBoost = p.recruitTrait === 'slide' ? 1.22 : 1;
     p.state = 'slide';
-    p.stateTimer = GAME_CONFIG.SLIDE_DURATION * (isIce ? 1.24 : 1) * (1 + charge * 0.58);
+    p.stateTimer = GAME_CONFIG.SLIDE_DURATION * (isIce ? 1.24 : 1) * (1 + charge * 0.58) * traitSlideBoost;
     p.tackleConnected = false;
     p.slideChargePower = charge;
-    const spdMult = (isIce ? 1.78 : 1.65) * (1 + charge * 0.62);
+    const spdMult = (isIce ? 1.78 : 1.65) * (1 + charge * 0.62) * (p.recruitTrait === 'slide' ? 1.1 : 1);
     p.vx = (dirX / len) * (p.speed * spdMult);
     p.vy = (dirY / len) * (p.speed * spdMult);
     p.facing = p.vx >= 0 ? 1 : -1;
@@ -1964,11 +1996,12 @@ export class GameEngine {
     const len = Math.hypot(dirX, dirY) || 1;
     const isIce = this.pitch.id === 'ice';
     const charge = clamp(chargeRatio, 0, 1);
+    const traitGrabBoost = p.recruitTrait === 'slide' ? 1.22 : 1;
     p.state = 'shoulder';
-    p.stateTimer = GAME_CONFIG.SHOULDER_DURATION * (isIce ? 1.22 : 1) * (1 + charge * 0.58);
+    p.stateTimer = GAME_CONFIG.SHOULDER_DURATION * (isIce ? 1.22 : 1) * (1 + charge * 0.58) * traitGrabBoost;
     p.tackleConnected = false;
     p.grabChargePower = charge;
-    const spdMult = (isIce ? 1.52 : 1.38) * (1 + charge * 0.64);
+    const spdMult = (isIce ? 1.52 : 1.38) * (1 + charge * 0.64) * (p.recruitTrait === 'slide' ? 1.1 : 1);
     p.vx = (dirX / len) * (p.speed * spdMult);
     p.vy = (dirY / len) * (p.speed * spdMult);
     p.facing = p.vx >= 0 ? 1 : -1;
@@ -2220,19 +2253,15 @@ export class GameEngine {
       // ¡El Tiro Corazón SOLO está habilitado para mujeres (♀) y el Tiro Cerveza SOLO para hombres (♂)!
       const customShot =
         (rawCustomShot === 'heart' && this.teamDivisions[shooter.teamIndex] !== 'female') ||
-        (rawCustomShot === 'beer' && this.teamDivisions[shooter.teamIndex] !== 'male')
+          (rawCustomShot === 'beer' && this.teamDivisions[shooter.teamIndex] !== 'male')
           ? null
           : rawCustomShot;
       // Si el tirador es un jugador fichado estrella, dispara su propio Súper Tiro especial!
-      // Si usa el tiro base ('classic') y es división masculina (♂), dispara el TIRO FUEGO de la portada!
-      const rawResolved: SuperShotType =
+      // Todos los tiros (incluidos Clásico y Fuego) son unisex excepto Corazón (♀) y Cerveza (♂)
+      const superType: SuperShotType =
         shooter.recruitSuperShot && (!shooter.isCaptain || !customShot)
           ? shooter.recruitSuperShot
           : customShot ?? this.teams[shooter.teamIndex].superShot;
-      const superType: SuperShotType =
-        rawResolved === 'classic' && this.teamDivisions[shooter.teamIndex] === 'male'
-          ? 'fire'
-          : rawResolved;
       let speed =
         superType === 'bowling'
           ? 155
@@ -2265,12 +2294,12 @@ export class GameEngine {
       }
       let vz =
         superType === 'shark' ||
-        superType === 'rhino' ||
-        superType === 'trex' ||
-        superType === 'purpleflame' ||
-        superType === 'rock' ||
-        superType === 'water' ||
-        superType === 'mole'
+          superType === 'rhino' ||
+          superType === 'trex' ||
+          superType === 'purpleflame' ||
+          superType === 'rock' ||
+          superType === 'water' ||
+          superType === 'mole'
           ? 0
           : superType === 'phoenix'
             ? 145
@@ -2334,7 +2363,7 @@ export class GameEngine {
             ? '#38bdf8'
             : superType === 'meteor' || superType === 'bomb' || superType === 'phoenix'
               ? '#f97316'
-              : superType === 'lightning' || superType === 'bees' || superType === 'beer'
+              : superType === 'lightning' || superType === 'thunder' || superType === 'bees' || superType === 'beer'
                 ? '#fde047'
                 : superType === 'freeze'
                   ? '#67e8f9'
@@ -2383,8 +2412,8 @@ export class GameEngine {
       );
       if (bonusPts > 0) {
         audio.superShotBoosted(bonusPts);
-        if (superType === 'lightning') audio.thunder();
-      } else if (superType === 'lightning') {
+        if (superType === 'lightning' || superType === 'thunder') audio.thunder();
+      } else if (superType === 'lightning' || superType === 'thunder') {
         audio.thunder();
       } else {
         audio.superShot();
@@ -2926,8 +2955,8 @@ export class GameEngine {
           this.practiceMode && !this.practiceDummiesActive
             ? []
             : this.players.filter(
-                (m) => m.teamIndex === gk.teamIndex && !m.isKeeper && m.koTimer <= 0
-              );
+              (m) => m.teamIndex === gk.teamIndex && !m.isKeeper && m.koTimer <= 0
+            );
         if (mates.length > 0) {
           // Evaluar qué compañero tiene MÁS espacio libre (más lejos del rival más cercano)
           let bestTarget = mates[0];
@@ -3187,10 +3216,11 @@ export class GameEngine {
       if (p.rockCooldown > 0) p.rockCooldown = Math.max(0, p.rockCooldown - dt);
       if (p.tornadoCooldown > 0) p.tornadoCooldown = Math.max(0, p.tornadoCooldown - dt);
 
-      // Regeneración pasiva de resistencia del arquero: recupera 1 raya (+30 HP) cada 20s (-5s vs antes!)
+      // Regeneración pasiva de resistencia del arquero: recupera 1 raya (+30 HP) cada 20s (¡15s si es Arquero Épico!)
       if (p.isKeeper && p.koTimer <= 0 && p.hp > 0 && p.hp < p.maxHp) {
         this.keeperRegenTimer[p.teamIndex] += dt;
-        if (this.keeperRegenTimer[p.teamIndex] >= 20) {
+        const regenSec = p.recruitTrait === 'keeper' ? 15 : 20;
+        if (this.keeperRegenTimer[p.teamIndex] >= regenSec) {
           this.keeperRegenTimer[p.teamIndex] = 0;
           p.hp = Math.min(p.maxHp, p.hp + 30);
           p.flashTimer = 0.25;
@@ -3245,7 +3275,7 @@ export class GameEngine {
 
       // Estado KO (sale volando por los aires con ojos brotados y rebota en el piso y muros!)
       if (p.koTimer > 0) {
-        p.koTimer -= dt;
+        p.koTimer -= dt * (p.recruitTrait === 'medic' ? 1.65 : 1);
         p.state = 'ko';
         p.vx *= 0.92;
         p.vy *= 0.92;
@@ -3654,8 +3684,9 @@ export class GameEngine {
               break;
             }
 
-            // Barrida, Agarrón, Plancha y Batidora SIEMPRE quitan exactamente 1 sola raya (nunca 2 de golpe!)
-            const dmg = this.oneBarDamage(other);
+            // Barrida, Agarrón, Plancha y Batidora quitan 1 raya (+35% daño si es Noqueador!)
+            const baseDmg = this.oneBarDamage(other);
+            const dmg = p.recruitTrait === 'brawler' ? Math.round(baseDmg * 1.35) : baseDmg;
             const knockX = other.x - p.x || p.facing;
             const knockY = other.y - p.y;
             const moveType = p.state as 'slide' | 'shoulder' | 'hurricane' | 'dive';
@@ -3924,19 +3955,28 @@ export class GameEngine {
           this.ball.vz = 155;
         }
       } else if (this.ball.superType === 'lightning') {
-        // ¡Tiro Relámpago va DERECHO al arco: cae un rayo del cielo en cada rival que se atraviese y electrocuta charcos en cancha mojada!
+        // ¡Tiro Relámpago clásico en zig-zag eléctrico brillante!
+        const perpX = -this.ball.superBaseDirY;
+        const perpY = this.ball.superBaseDirX;
+        const zig = Math.sign(Math.sin(this.ball.superTimer * 22)) * 340;
+        this.ball.vx = this.ball.superBaseDirX * 245 + perpX * zig * 0.42;
+        this.ball.vy = this.ball.superBaseDirY * 245 + perpY * zig * 0.42;
+      } else if (this.ball.superType === 'thunder') {
+        // ¡Tiro Trueno va DERECHO al arco: cae un trueno del cielo en cada rival que toca y electrocuta charcos en cancha mojada!
         this.ball.vx = this.ball.superBaseDirX * 255;
         this.ball.vy = this.ball.superBaseDirY * 255;
-        // Si cruza un charco de la cancha mojada (Tormenta), electrocuta a TODOS los rivales que estén en ese charco!
         if (this.pitch.id === 'storm' && this.activePuddles.length > 0) {
+          const thunderUpg = this.ball.lastTouchTeam === 0 && playerProfile.isSuperShotUpgraded('thunder');
+          const extraRad = thunderUpg ? 18 : 10;
+          const shockDur = thunderUpg ? 3.0 : 2.2;
           for (const pud of this.activePuddles) {
             const dBall = Math.hypot(this.ball.x - pud.x, (this.ball.y - pud.y) / 0.65);
             if (dBall <= pud.r + 12) {
               for (const pl of this.players) {
                 if (pl.teamIndex === this.ball.lastTouchTeam || pl.koTimer > 0 || pl.shockTimer > 0.4) continue;
                 const dPl = Math.hypot(pl.x - pud.x, (pl.y - pud.y) / 0.65);
-                if (dPl <= pud.r + 10) {
-                  pl.shockTimer = Math.max(pl.shockTimer, 2.2);
+                if (dPl <= pud.r + extraRad) {
+                  pl.shockTimer = Math.max(pl.shockTimer, shockDur);
                   this.spawnImpact(pl.x, pl.y, pl.z + 4, '#38bdf8', '#fde047', 1.35, '⚡ ¡CHARCO!', 0.04);
                 }
               }
@@ -4037,9 +4077,48 @@ export class GameEngine {
       } else if (this.ball.superType === 'rock' || this.ball.superType === 'water') {
         this.ball.z = 2;
         this.ball.vz = 0;
-      } else if (this.ball.superType === 'eagle' || this.ball.superType === 'prism') {
+      } else if (this.ball.superType === 'eagle' || this.ball.superType === 'prism' || this.ball.superType === 'mirage') {
         this.ball.z = 12;
         this.ball.vz = 0;
+      } else if (this.ball.superType === 'kangaroo') {
+        this.ball.vx = this.ball.superBaseDirX * 215;
+        this.ball.vy = this.ball.superBaseDirY * 215;
+        if (this.ball.z <= 1 && this.ball.vz <= 5) {
+          const upg = this.ball.lastTouchTeam === 0 && playerProfile.isSuperShotUpgraded('kangaroo');
+          this.ball.vz = upg ? 255 : 225;
+          audio.wallBounce();
+        }
+      } else if (this.ball.superType === 'blackhole') {
+        this.ball.vx = this.ball.superBaseDirX * 190;
+        this.ball.vy = this.ball.superBaseDirY * 190;
+        this.ball.z = 12;
+        this.ball.vz = 0;
+        const upg = this.ball.lastTouchTeam === 0 && playerProfile.isSuperShotUpgraded('blackhole');
+        const pullR = upg ? 95 : 74;
+        for (const opp of this.players) {
+          if (opp.teamIndex === this.ball.lastTouchTeam || opp.isKeeper || this.isIncapacitated(opp)) continue;
+          const dx = this.ball.x - opp.x;
+          const dy = this.ball.y - opp.y;
+          const d = Math.hypot(dx, dy);
+          if (d < pullR && d > 8) {
+            opp.x += (dx / d) * 120 * dt;
+            opp.y += (dy / d) * 120 * dt;
+          }
+        }
+      } else if (this.ball.superType === 'quake') {
+        this.ball.vx = this.ball.superBaseDirX * 205;
+        this.ball.vy = this.ball.superBaseDirY * 205;
+        this.ball.z = 0;
+        this.ball.vz = 0;
+        this.shakeTimer = Math.max(this.shakeTimer, 0.12);
+        const upg = this.ball.lastTouchTeam === 0 && playerProfile.isSuperShotUpgraded('quake');
+        const quakeR = upg ? 42 : 28;
+        for (const opp of this.players) {
+          if (opp.teamIndex === this.ball.lastTouchTeam || opp.isKeeper || this.isIncapacitated(opp) || opp.z > 4) continue;
+          if (Math.hypot(opp.x - this.ball.x, opp.y - this.ball.y) < quakeR) {
+            opp.vz = Math.max(opp.vz, 135);
+          }
+        }
       } else if (this.ball.superType === 'tornado') {
         // ¡Tiro Tornado alto que va DERECHO al arco y CHUPA hacia adentro a los rivales cercanos!
         this.ball.z = 0;
@@ -4223,10 +4302,21 @@ export class GameEngine {
       }
     }
 
-    // Integrar posición del balón
+    // Integrar posición del balón (con blindaje anti-NaN para evitar que la cámara se salga o ponga pantalla negra!)
+    if (!Number.isFinite(this.ball.vx)) this.ball.vx = 0;
+    if (!Number.isFinite(this.ball.vy)) this.ball.vy = 0;
+    if (!Number.isFinite(this.ball.vz)) this.ball.vz = 0;
     this.ball.x += this.ball.vx * dt;
     this.ball.y += this.ball.vy * dt;
     this.ball.z += this.ball.vz * dt;
+    if (!Number.isFinite(this.ball.x) || !Number.isFinite(this.ball.y)) {
+      this.ball.x = (GAME_CONFIG.FIELD_LEFT + GAME_CONFIG.FIELD_RIGHT) * 0.5;
+      this.ball.y = (GAME_CONFIG.FIELD_TOP + GAME_CONFIG.FIELD_BOTTOM) * 0.5;
+      this.ball.z = 0;
+      this.ball.vx = 0;
+      this.ball.vy = 0;
+      this.ball.vz = 0;
+    }
     this.ball.spin += Math.hypot(this.ball.vx, this.ball.vy) * dt * 0.05;
 
     // Gravedad y rebote (los Súper Tiros ignoran la fricción; Meteorito y Fénix controlan su propia altura!)
@@ -4345,17 +4435,17 @@ export class GameEngine {
                 ? 26
                 : isBigHeart
                   ? 23
-                : isDragon
-                  ? 22
-                  : isGiantBowling
-                    ? 21
-                    : p.isKeeper
-                      ? p.state === 'dive'
-                        ? 31
-                        : 19
-                      : jumpingIntoMeteor
-                        ? 16
-                        : 11;
+                  : isDragon
+                    ? 22
+                    : isGiantBowling
+                      ? 21
+                      : p.isKeeper
+                        ? p.state === 'dive'
+                          ? p.recruitTrait === 'keeper' ? 34 : 31
+                          : p.recruitTrait === 'keeper' ? 21 : 19
+                        : jumpingIntoMeteor
+                          ? 16
+                          : 11;
         const zReach =
           p.state === 'hurricane'
             ? 30
@@ -4381,9 +4471,9 @@ export class GameEngine {
               // Mejoras Nv.2 de Tiros Aéreos Legendarios dejan estado adicional al arquero (retraso de recuperación / aturdimiento / abducción)!
               this.keeperRegenTimer[p.teamIndex] =
                 keeperShotUpgraded &&
-                (this.ball.superType === 'phoenix' ||
-                  this.ball.superType === 'meteor' ||
-                  this.ball.superType === 'dragon')
+                  (this.ball.superType === 'phoenix' ||
+                    this.ball.superType === 'meteor' ||
+                    this.ball.superType === 'dragon')
                   ? -12
                   : 0;
 
@@ -4412,6 +4502,13 @@ export class GameEngine {
               } else if (keeperShotUpgraded && this.ball.superType === 'meteor') {
                 p.shockTimer = Math.max(p.shockTimer, 1.5);
                 this.spawnImpact(p.x, p.y, p.z + 8, '#f97316', '#fef08a', 1.4, '☄️ ¡IMPACTO +12s!', 0.06);
+              }
+
+              if (this.ball.superType === 'thunder') {
+                // ¡Cae un relámpago inmediato del cielo sobre el arquero y vuelve a sonar el trueno al final!
+                this.spawnImpact(p.x, p.y, p.z + 6, '#38bdf8', '#fde047', 1.5, '⚡ ¡TRUENO!', 0.05);
+                audio.thunder();
+                audio.playSample('./assets/sfx_lightning_bolt.mp3', 1.1, 0.62);
               }
 
               // Cada punto restante del Súper Tiro (3 - defensas que lo golpearon) equivale a 1 raya (30 HP) del arquero!
@@ -4570,11 +4667,12 @@ export class GameEngine {
               }
 
               // Si es Tiro Bomba TNT -> deja rastro de pólvora / piso quemado al estallar!
-              if (st === 'lightning') {
-                // ¡Cae un relámpago del cielo directo sobre el jugador que se atravesó y lo electrocuta!
-                p.shockTimer = Math.max(p.shockTimer, 2.1);
-                this.spawnImpact(p.x, p.y, p.z + 4, '#38bdf8', '#fde047', 1.4, '⚡ ¡RAYO!', 0.05);
-                audio.playSample('./assets/sfx_lightning_bolt.mp3', 0.72);
+              if (st === 'thunder') {
+                // ¡Cae un relámpago inmediato del cielo sobre cada jugador que se atraviese y lo electrocuta!
+                const shockDur = upgraded ? 3.0 : 2.1;
+                p.shockTimer = Math.max(p.shockTimer, shockDur);
+                this.spawnImpact(p.x, p.y, p.z + 4, '#38bdf8', '#fde047', 1.45, '⚡ ¡TRUENO!', 0.05);
+                audio.thunder();
               }
               if (st === 'bomb') {
                 if (this.meteorCraters.length >= 4) this.meteorCraters.shift();
@@ -4849,10 +4947,10 @@ export class GameEngine {
       fieldTornado: this.fieldTornado,
       ...(includeStatic
         ? {
-            activeRocks: this.activeRocks,
-            activeSandPits: this.activeSandPits,
-            activePuddles: this.activePuddles,
-          }
+          activeRocks: this.activeRocks,
+          activeSandPits: this.activeSandPits,
+          activePuddles: this.activePuddles,
+        }
         : {}),
       ball: {
         x: Math.round(this.ball.x * 10) / 10,

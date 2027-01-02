@@ -270,7 +270,9 @@ export function drawLayeredPlayer(
     p.cosmetics.skinStyle === 'hd' ||
     p.cosmetics.skinStyle === 'hd_ego' ||
     p.cosmetics.skinStyle === 'hd_crimson' ||
-    p.cosmetics.skinStyle === 'hd_legend';
+    p.cosmetics.skinStyle === 'hd_legend' ||
+    p.cosmetics.skinStyle === 'hd_instinct' ||
+    p.cosmetics.skinStyle === 'hd_glitch';
   if ((p.invulnTimer ?? 0) > 0) {
     ctx.globalAlpha = 0.42 + Math.sin(p.animTime * 36) * 0.22;
   }

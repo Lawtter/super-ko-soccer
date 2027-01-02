@@ -73,11 +73,13 @@ const DEFAULT_PROFILE: PlayerProfileData = {
   winStreak: 0,
   ownedIds: [
     'skin_8bit',
+    'aura_none',
     'hair_default',
     'beard_none',
     'acc_default',
     'kit_default',
     'shot_default',
+    'shot_fire',
   ],
   ownedHairColors: ['hc_black', 'hc_brown', 'hc_blonde'],
   upgradedSuperShots: [],
@@ -88,6 +90,7 @@ const DEFAULT_PROFILE: PlayerProfileData = {
   },
   equipped: {
     skin: 'skin_8bit',
+    aura: 'aura_none',
     hair: 'hair_default',
     beard: 'beard_none',
     accessory: 'acc_default',
@@ -121,8 +124,8 @@ class PlayerProfileStore {
       if (!raw) return structuredClone(DEFAULT_PROFILE);
       const parsed = JSON.parse(raw) as Partial<PlayerProfileData>;
       return {
-        coins: Math.max(typeof parsed.coins === 'number' ? parsed.coins : DEFAULT_PROFILE.coins, 9999),
-        diamonds: Math.max(typeof parsed.diamonds === 'number' ? parsed.diamonds : DEFAULT_PROFILE.diamonds, 999),
+        coins: typeof parsed.coins === 'number' ? parsed.coins : DEFAULT_PROFILE.coins,
+        diamonds: typeof parsed.diamonds === 'number' ? parsed.diamonds : DEFAULT_PROFILE.diamonds,
         winStreak: typeof parsed.winStreak === 'number' ? parsed.winStreak : 0,
         ownedIds: Array.isArray(parsed.ownedIds)
           ? Array.from(new Set([...DEFAULT_PROFILE.ownedIds, ...parsed.ownedIds]))
@@ -173,11 +176,28 @@ class PlayerProfileStore {
 
   /** Modo pruebas: desbloquea todos los artículos, colores y suma monedas/diamantes para testear todo */
   public unlockAllForTesting(): void {
-    this.data.coins = Math.max(this.data.coins, 999);
-    this.data.diamonds = Math.max(this.data.diamonds, 99);
+    this.data.coins = Math.max(this.data.coins, 9999);
+    this.data.diamonds = Math.max(this.data.diamonds, 999);
     this.data.ownedIds = SHOP_CATALOG.map((i) => i.id);
     this.data.ownedHairColors = AVATAR_HAIR_COLORS.map((c) => c.id);
     this.data.ownedRecruits = RECRUIT_PLAYERS.map((r) => r.id);
+    this.save();
+  }
+
+  /** Modo pruebas: reinicia la tienda como jugador nuevo (sin compras, 50 ⚽ y 0 💎) para revisar todos los precios */
+  public resetShopForTesting(): void {
+    this.data.coins = 50;
+    this.data.diamonds = 0;
+    this.data.ownedIds = [...DEFAULT_PROFILE.ownedIds];
+    this.data.ownedHairColors = [...DEFAULT_PROFILE.ownedHairColors];
+    this.data.upgradedSuperShots = [];
+    this.data.ownedRecruits = [];
+    this.data.lineup = {
+      male: [null, null, null, null, null, null],
+      female: [null, null, null, null, null, null],
+    };
+    this.data.equipped = { ...DEFAULT_PROFILE.equipped };
+    this.data.avatar.hairColorId = 'hc_black';
     this.save();
   }
 
@@ -185,14 +205,27 @@ class PlayerProfileStore {
     return this.data.ownedRecruits.includes(recruitId);
   }
 
-  public buyRecruit(recruit: RecruitPlayerDef): 'owned' | 'bought' | 'insufficient' {
+  public buyRecruit(
+    recruit: RecruitPlayerDef,
+    payWith?: 'coins' | 'diamonds'
+  ): 'owned' | 'bought' | 'insufficient' {
     if (this.isRecruitOwned(recruit.id)) return 'owned';
-    if (recruit.currency === 'diamonds') {
-      if (this.data.diamonds < recruit.price) return 'insufficient';
-      this.data.diamonds -= recruit.price;
+    const useDiamonds =
+      payWith === 'diamonds'
+        ? true
+        : payWith === 'coins'
+          ? false
+          : recruit.currency === 'diamonds';
+    const cost =
+      useDiamonds && recruit.currency !== 'diamonds' && recruit.altDiamondPrice
+        ? recruit.altDiamondPrice
+        : recruit.price;
+    if (useDiamonds) {
+      if (this.data.diamonds < cost) return 'insufficient';
+      this.data.diamonds -= cost;
     } else {
-      if (this.data.coins < recruit.price) return 'insufficient';
-      this.data.coins -= recruit.price;
+      if (this.data.coins < cost) return 'insufficient';
+      this.data.coins -= cost;
     }
     this.data.ownedRecruits.push(recruit.id);
     // Si su posición recomendada está libre, asignarlo automáticamente!
@@ -211,7 +244,10 @@ class PlayerProfileStore {
   public getRecruitAtSlot(gender: GenderDivision, slotIdx: number): RecruitPlayerDef | undefined {
     const id = this.getLineup(gender)[slotIdx];
     if (!id || !this.isRecruitOwned(id)) return undefined;
-    return getRecruitById(id);
+    const rec = getRecruitById(id);
+    // Regla estricta: un jugador masculino jamás puede jugar en equipo femenino ni viceversa
+    if (!rec || rec.gender !== gender) return undefined;
+    return rec;
   }
 
   public getRecruitAssignedSlot(gender: GenderDivision, recruitId: string): number {
@@ -224,6 +260,9 @@ class PlayerProfileStore {
     if (!line) return;
     if (recruitId) {
       if (!this.isRecruitOwned(recruitId)) return;
+      const rec = getRecruitById(recruitId);
+      // Prohibir asignar jugador de otra división
+      if (!rec || rec.gender !== gender) return;
       // Quitar de cualquier posición anterior para no duplicar al jugador en cancha
       for (let i = 0; i < line.length; i++) {
         if (line[i] === recruitId) line[i] = null;
@@ -282,18 +321,31 @@ class PlayerProfileStore {
     return 'bought';
   }
 
-  public buyOrEquip(item: ShopItem): 'equipped' | 'bought' | 'insufficient' {
+  public buyOrEquip(
+    item: ShopItem,
+    payWith?: 'coins' | 'diamonds'
+  ): 'equipped' | 'bought' | 'insufficient' {
     if (this.isOwned(item.id)) {
       this.data.equipped[item.category] = item.id;
       this.save();
       return 'equipped';
     }
-    if (item.currency === 'diamonds') {
-      if (this.data.diamonds < item.price) return 'insufficient';
-      this.data.diamonds -= item.price;
+    const useDiamonds =
+      payWith === 'diamonds'
+        ? true
+        : payWith === 'coins'
+          ? false
+          : item.currency === 'diamonds';
+    const cost =
+      useDiamonds && item.currency !== 'diamonds' && item.altDiamondPrice
+        ? item.altDiamondPrice
+        : item.price;
+    if (useDiamonds) {
+      if (this.data.diamonds < cost) return 'insufficient';
+      this.data.diamonds -= cost;
     } else {
-      if (this.data.coins < item.price) return 'insufficient';
-      this.data.coins -= item.price;
+      if (this.data.coins < cost) return 'insufficient';
+      this.data.coins -= cost;
     }
     this.data.ownedIds.push(item.id);
     this.data.equipped[item.category] = item.id;
@@ -317,6 +369,9 @@ class PlayerProfileStore {
 
     const skinItem = this.getEquippedItem('skin');
     if (skinItem?.skinStyle) out.skinStyle = skinItem.skinStyle;
+
+    const auraItem = this.getEquippedItem('aura');
+    out.auraStyle = auraItem?.auraStyle ?? 'none';
 
     const hairItem = this.getEquippedItem('hair');
     if (hairItem?.hairStyle) out.hairStyle = hairItem.hairStyle;
@@ -384,6 +439,8 @@ class PlayerProfileStore {
       // El aura dorada VIP legendaria queda exclusiva para el capitán; los compañeros usan HD o Pixelado según tu skin!
       out.skinStyle =
         skinItem.skinStyle === 'hd_legend' ||
+        skinItem.skinStyle === 'hd_instinct' ||
+        skinItem.skinStyle === 'hd_glitch' ||
         skinItem.skinStyle === 'hd_ego' ||
         skinItem.skinStyle === 'hd_crimson'
           ? 'hd'
@@ -498,9 +555,9 @@ class PlayerProfileStore {
     if (this.data.dailyDate !== today || !Array.isArray(this.data.dailyMissions) || this.data.dailyMissions.length === 0) {
       this.data.dailyDate = today;
       this.data.dailyMissions = [
-        { id: 'goals3', title: '⚽ Marca 3 goles en partidos', target: 3, progress: 0, rewardCoins: 40, claimed: false },
-        { id: 'kos4', title: '💥 Consigue 4 KOs en partidos', target: 4, progress: 0, rewardCoins: 45, claimed: false },
-        { id: 'supers3', title: '⚡ Dispara 3 Súper Tiros', target: 3, progress: 0, rewardCoins: 50, claimed: false },
+        { id: 'goals3', title: '⚽ Marca 3 goles en partidos', target: 3, progress: 0, rewardCoins: 4, claimed: false },
+        { id: 'kos4', title: '💥 Consigue 4 KOs en partidos', target: 4, progress: 0, rewardCoins: 5, claimed: false },
+        { id: 'supers3', title: '⚡ Dispara 3 Súper Tiros', target: 3, progress: 0, rewardCoins: 6, claimed: false },
       ];
       this.save();
     }
@@ -520,9 +577,18 @@ class PlayerProfileStore {
     return m.rewardCoins;
   }
 
+  public addDiamonds(amount: number): void {
+    if (amount <= 0) return;
+    this.data.diamonds += Math.round(amount);
+    this.save();
+  }
+
   /**
-   * Economía:
-   * - Partidos, rachas, copas y misiones diarias premian con ⚽ Balones.
+   * Economía anti-farmeo (incluso jugando varias horas al día):
+   * - Amistoso CPU: 1 ⚽ derrota / 2 ⚽ victoria (+1 ⚽ si marca 3+ goles).
+   * - Online / Wi-Fi: DOBLE (2 ⚽ derrota / 4 ⚽ victoria +1 ⚽ si marca 3+ goles).
+   * - Racha de 3 victorias: +3 ⚽ bonus.
+   * - Campeón Copa Mundial: +15 ⚽ bonus.
    * - 💎 Diamantes son moneda premium exclusiva de compra con dinero real en la Tienda.
    */
   public grantMatchRewards(
@@ -530,22 +596,25 @@ class PlayerProfileStore {
     kos: number,
     won: boolean,
     wonCup: boolean,
-    superShots = 0
+    superShots = 0,
+    isOnline = false
   ): MatchRewardBreakdown {
-    const matchCoins = 5;
-    let bonusCoins = (won ? 3 : 0) + Math.min(5, goals);
+    const mult = isOnline ? 2 : 1;
+    const matchCoins = 1 * mult;
+    const goalBonus = goals >= 3 ? 1 : 0;
+    let bonusCoins = (won ? 1 * mult : 0) + goalBonus;
 
     if (won) {
       this.data.winStreak += 1;
-      if (this.data.winStreak % 5 === 0) {
-        bonusCoins += 20;
+      if (this.data.winStreak % 3 === 0) {
+        bonusCoins += 3;
       }
     } else {
       this.data.winStreak = 0;
     }
 
     if (wonCup) {
-      bonusCoins += 150;
+      bonusCoins += 15;
     }
     const totalCoins = matchCoins + bonusCoins;
 

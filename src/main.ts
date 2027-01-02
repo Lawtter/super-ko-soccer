@@ -111,7 +111,9 @@ function sendHostSnapshot(dt: number, force = false): void {
 const lanClient = new LanClient({
   onRooms: (rooms) => lanLobby.setRooms(rooms),
   onStatusChange: () => lanLobby.refresh(),
+  onMatchmakingWaiting: (waiting) => lanLobby.setMatchmakingWaiting(waiting),
   onRoomCreated: (room) => {
+    lanLobby.setMatchmakingWaiting(false);
     lanLobby.syncRoom(room);
     lanLobby.setStatus(`Sala ${room.code} creada. ¡Comparte el código o entra desde el otro celular!`, 'ok');
     lanLobby.refresh();
@@ -1014,9 +1016,21 @@ menuHomeBtn?.addEventListener('click', () => {
 canvas.addEventListener('pointerdown', (e) => {
   if (shopModal.openState) return;
   audio.unlock();
+  // Intentar bloquear orientación horizontal nativa cuando el navegador lo permita
+  try {
+    const orient = window.screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> };
+    orient?.lock?.('landscape').catch(() => {});
+  } catch {
+    // Safari iOS u otro navegador sin lock nativo (ya está cubierto por rotación automática CSS 90°)
+  }
   const rect = canvas.getBoundingClientRect();
-  const cx = ((e.clientX - rect.left) / rect.width) * GAME_CONFIG.CANVAS_W;
-  const cy = ((e.clientY - rect.top) / rect.height) * GAME_CONFIG.CANVAS_H;
+  const portraitRotated = window.innerHeight > window.innerWidth && window.innerWidth <= 900;
+  const cx = portraitRotated
+    ? ((e.clientY - rect.top) / rect.height) * GAME_CONFIG.CANVAS_W
+    : ((e.clientX - rect.left) / rect.width) * GAME_CONFIG.CANVAS_W;
+  const cy = portraitRotated
+    ? (1 - (e.clientX - rect.left) / rect.width) * GAME_CONFIG.CANVAS_H
+    : ((e.clientY - rect.top) / rect.height) * GAME_CONFIG.CANVAS_H;
 
   if (screen === 'title') {
     enterFullscreen();
@@ -1107,29 +1121,35 @@ canvas.addEventListener('pointerdown', (e) => {
 
       if (cx < GAME_CONFIG.CANVAS_W / 2) {
         selectState.cursorRow = 0;
-        selectState.userTeamIdx = (selectState.userTeamIdx + 1) % TEAMS.length;
+        const step = cx < 18 + cardW / 2 ? -1 : 1;
+        selectState.userTeamIdx = (selectState.userTeamIdx + step + TEAMS.length) % TEAMS.length;
         if (selectState.userTeamIdx === selectState.cpuTeamIdx) {
-          selectState.cpuTeamIdx = (selectState.cpuTeamIdx + 1) % TEAMS.length;
+          selectState.userTeamIdx = (selectState.userTeamIdx + step + TEAMS.length) % TEAMS.length;
         }
         audio.blip();
       } else if (selectState.mode === 'quick') {
         selectState.cursorRow = 1;
-        selectState.cpuTeamIdx = (selectState.cpuTeamIdx + 1) % TEAMS.length;
+        const step = cx < rightCardX + cardW / 2 ? -1 : 1;
+        selectState.cpuTeamIdx = (selectState.cpuTeamIdx + step + TEAMS.length) % TEAMS.length;
         if (selectState.cpuTeamIdx === selectState.userTeamIdx) {
-          selectState.cpuTeamIdx = (selectState.cpuTeamIdx + 1) % TEAMS.length;
+          selectState.cpuTeamIdx = (selectState.cpuTeamIdx + step + TEAMS.length) % TEAMS.length;
         }
         audio.blip();
       }
     } else if (cy >= 142 && cy <= 190) {
+      const halfW = 188;
+      const rightX = GAME_CONFIG.CANVAS_W - 18 - halfW;
       if (cx < GAME_CONFIG.CANVAS_W / 2) {
         if (selectState.mode === 'quick') {
           selectState.cursorRow = 2;
-          selectState.pitchIdx = (selectState.pitchIdx + 1) % PITCHES.length;
+          const step = cx < 18 + halfW / 2 ? -1 : 1;
+          selectState.pitchIdx = (selectState.pitchIdx + step + PITCHES.length) % PITCHES.length;
           audio.blip();
         }
       } else {
         selectState.cursorRow = 3;
-        selectState.tacticIdx = (selectState.tacticIdx + 1) % TACTICS.length;
+        const step = cx < rightX + halfW / 2 ? -1 : 1;
+        selectState.tacticIdx = (selectState.tacticIdx + step + TACTICS.length) % TACTICS.length;
         audio.blip();
       }
     } else if (cy >= 195) {
@@ -1932,12 +1952,24 @@ function syncTouchVisibility(): void {
 let lastTs = performance.now();
 let rafId = 0;
 function loop(now: number): void {
-  const dt = Math.min(0.05, (now - lastTs) / 1000);
-  lastTs = now;
-  syncTouchVisibility();
-  update(dt);
-  render();
   rafId = requestAnimationFrame(loop);
+  const dt = Math.max(0, Math.min(0.05, (now - lastTs) / 1000));
+  lastTs = now;
+  try {
+    syncTouchVisibility();
+    update(dt);
+    render();
+  } catch (err) {
+    // Blindaje anti-pantalla negra: si ocurre un error puntual en un cuadro, recuperamos el contexto sin congelar el juego!
+    console.error('[SuperKOSoccer frame error]', err);
+    try {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalAlpha = 1;
+      ctx.shadowBlur = 0;
+    } catch {
+      // ignore
+    }
+  }
 }
 
 rafId = requestAnimationFrame(loop);
