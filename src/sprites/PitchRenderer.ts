@@ -82,7 +82,8 @@ export function drawPitch(
   activeRocks?: PitchRock[],
   activeSandPits?: SandPit[],
   activePuddles?: RainPuddle[],
-  lightning?: LightningRenderState | null
+  lightning?: LightningRenderState | null,
+  hypeMode = false
 ): void {
   const {
     FIELD_LEFT,
@@ -115,8 +116,18 @@ export function drawPitch(
   const midX = Math.round((FIELD_LEFT + FIELD_RIGHT) / 2 - camX);
   const midY = Math.round((FIELD_TOP + FIELD_BOTTOM) / 2 - camY);
 
-  ctx.strokeStyle = pitch.lineColor;
-  ctx.lineWidth = 2;
+  // En los últimos 30 segundos (Modo Hype), todas las líneas del campo cambian de colores neón dinámicamente!
+  const hypeHue = (performance.now() * 0.22) % 360;
+  const lineCol = hypeMode ? `hsl(${hypeHue}, 96%, 64%)` : pitch.lineColor;
+
+  ctx.save();
+  ctx.strokeStyle = lineCol;
+  ctx.fillStyle = hypeMode ? lineCol : '#ffffff';
+  ctx.lineWidth = hypeMode ? 2.4 : 2;
+  if (hypeMode) {
+    ctx.shadowColor = lineCol;
+    ctx.shadowBlur = 8;
+  }
 
   // Perímetro
   ctx.strokeRect(L, T, R - L, B - T);
@@ -131,7 +142,6 @@ export function drawPitch(
   ctx.arc(midX, midY, 32, 0, Math.PI * 2);
   ctx.stroke();
 
-  ctx.fillStyle = '#ffffff';
   ctx.fillRect(midX - 2, midY - 2, 4, 4);
 
   // Área grande izquierda
@@ -186,6 +196,7 @@ export function drawPitch(
   ctx.beginPath();
   ctx.arc(L, B, cornerR, Math.PI * 1.5, Math.PI * 2);
   ctx.stroke();
+  ctx.restore();
   ctx.restore();
 
   // Charcos ORGÁNICOS grandes de lluvia (~70% de la cancha) con reflejos y chisporroteo eléctrico!
@@ -1438,6 +1449,325 @@ function drawBallCore(
     ctx.beginPath();
     ctx.arc(bx, by - 4, 14, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
+    return;
+  }
+
+  // --- TIRO ROCA (Peñasco gigante giratorio con grietas ardientes y escombros) ---
+  if (ball.superType === 'rock') {
+    const now = performance.now() / 1000;
+    const dir = (ball.vx ?? 1) >= 0 ? 1 : -1;
+    ctx.save();
+    // Estela de polvo y piedras rodando
+    for (let i = 1; i <= 5; i++) {
+      const px = bx - dir * (i * 11);
+      ctx.fillStyle = `rgba(120, 113, 108, ${0.42 - i * 0.06})`;
+      ctx.beginPath();
+      ctx.arc(px, by + 2 - (i % 2) * 3, 5 + i * 1.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.translate(bx, by - bz - 6);
+    ctx.rotate(now * 8 * dir);
+    // Roca poligonal irregular
+    const rockPts = [
+      [14, -2], [11, 10], [2, 14], [-10, 11], [-14, 1], [-11, -10], [-1, -14], [10, -11],
+    ];
+    ctx.fillStyle = '#57534e';
+    ctx.strokeStyle = '#1c1917';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    rockPts.forEach(([x, y], idx) => (idx === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Faceta iluminada superior
+    ctx.fillStyle = '#a8a29e';
+    ctx.beginPath();
+    ctx.moveTo(-8, -9);
+    ctx.lineTo(4, -11);
+    ctx.lineTo(8, -2);
+    ctx.lineTo(-3, 0);
+    ctx.closePath();
+    ctx.fill();
+    // Grietas minerales doradas/naranjas
+    ctx.strokeStyle = '#f97316';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-6, -4);
+    ctx.lineTo(1, 1);
+    ctx.lineTo(7, -3);
+    ctx.moveTo(1, 1);
+    ctx.lineTo(-2, 9);
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+
+  // --- TIRO HOJA (Torbellino de hojas verdes cortantes girando alrededor del balón) ---
+  if (ball.superType === 'leaf') {
+    const now = performance.now() / 1000;
+    const dir = (ball.vx ?? 1) >= 0 ? 1 : -1;
+    ctx.save();
+    // Hojas flotantes en la estela
+    for (let i = 0; i < 8; i++) {
+      const lx = bx - dir * (10 + i * 11) + Math.sin(now * 14 + i * 2) * 5;
+      const ly = by - bz + Math.cos(now * 12 + i * 1.7) * 9;
+      ctx.save();
+      ctx.translate(lx, ly);
+      ctx.rotate(now * 10 + i * 1.2);
+      ctx.fillStyle = i % 2 === 0 ? '#22c55e' : '#86efac';
+      ctx.strokeStyle = '#14532d';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 5.2, 2.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+    // Núcleo verde brillante con 6 hojas cortantes girando
+    ctx.translate(bx, by - bz);
+    const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, 16);
+    glow.addColorStop(0, '#dcfce7');
+    glow.addColorStop(0.55, 'rgba(34, 197, 94, 0.85)');
+    glow.addColorStop(1, 'rgba(21, 128, 61, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(0, 0, 16, 0, Math.PI * 2);
+    ctx.fill();
+    for (let k = 0; k < 6; k++) {
+      const a = now * 16 + (k * Math.PI) / 3;
+      ctx.save();
+      ctx.rotate(a);
+      ctx.fillStyle = '#4ade80';
+      ctx.strokeStyle = '#052e16';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(4, 0);
+      ctx.quadraticCurveTo(11, -5, 16, 0);
+      ctx.quadraticCurveTo(11, 5, 4, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.restore();
+    return;
+  }
+
+  // --- TIRO VIENTO (Cono huracanado expansivo con cintas de aire que empuja rivales!) ---
+  if (ball.superType === 'wind') {
+    const now = performance.now() / 1000;
+    const dir = (ball.vx ?? 1) >= 0 ? 1 : -1;
+    ctx.save();
+    ctx.translate(bx, by - bz);
+    // Ondas de choque expansivas de viento
+    for (let i = 0; i < 4; i++) {
+      const phase = ((now * 5 + i * 0.25) % 1);
+      const rx = 8 + phase * 18;
+      const ry = 10 + phase * 22;
+      ctx.strokeStyle = `rgba(224, 242, 254, ${(1 - phase) * 0.85})`;
+      ctx.lineWidth = 2.4 - phase * 1.4;
+      ctx.beginPath();
+      ctx.ellipse(-dir * phase * 28, 0, rx * 0.45, ry, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    // Cono de aire turquesa-blanco
+    const coneGrad = ctx.createLinearGradient(dir * 16, 0, -dir * 68, 0);
+    coneGrad.addColorStop(0, 'rgba(240, 249, 255, 0.92)');
+    coneGrad.addColorStop(0.5, 'rgba(56, 189, 248, 0.45)');
+    coneGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    ctx.fillStyle = coneGrad;
+    ctx.beginPath();
+    ctx.moveTo(dir * 16, 0);
+    ctx.lineTo(-dir * 68, -24);
+    ctx.lineTo(-dir * 68, 24);
+    ctx.closePath();
+    ctx.fill();
+    // Cintas espirales aerodinámicas
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+    ctx.lineWidth = 1.8;
+    for (let s = -1; s <= 1; s += 2) {
+      ctx.beginPath();
+      for (let t = 0; t <= 12; t++) {
+        const px = dir * 10 - dir * t * 5.2;
+        const py = Math.sin(now * 22 + t * 0.7 + s) * (4 + t * 1.4) * s;
+        if (t === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+    return;
+  }
+
+  // --- TIRO AGUA (Gran oleaje marino con espuma blanca y gotas avanzando al arco!) ---
+  if (ball.superType === 'water') {
+    const now = performance.now() / 1000;
+    const dir = (ball.vx ?? 1) >= 0 ? 1 : -1;
+    ctx.save();
+    ctx.translate(bx, by + 2);
+    // Cuerpo de la gran ola azul
+    const wGrad = ctx.createLinearGradient(0, -28, 0, 6);
+    wGrad.addColorStop(0, '#7dd3fc');
+    wGrad.addColorStop(0.45, '#0284c7');
+    wGrad.addColorStop(1, '#1e3a8a');
+    ctx.fillStyle = wGrad;
+    ctx.strokeStyle = '#e0f2fe';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(-dir * 46, 4);
+    ctx.quadraticCurveTo(-dir * 22, -16, -dir * 4, -26);
+    ctx.quadraticCurveTo(dir * 16, -28, dir * 14, -10);
+    ctx.quadraticCurveTo(dir * 4, -18, -dir * 2, -6);
+    ctx.quadraticCurveTo(dir * 10, 0, dir * 18, 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Cresta de espuma blanca espumosa
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+    for (let i = 0; i < 6; i++) {
+      const fx = dir * (12 - i * 5) + Math.sin(now * 16 + i) * 2;
+      const fy = -22 + i * 3 + Math.cos(now * 14 + i) * 1.5;
+      ctx.beginPath();
+      ctx.arc(fx, fy, 3.8 - i * 0.3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Gotas salpicando en el aire
+    ctx.fillStyle = '#bae6fd';
+    for (let i = 0; i < 5; i++) {
+      const dx = -dir * (10 + ((now * 60 + i * 17) % 36));
+      const dy = -12 - Math.abs(Math.sin(now * 10 + i * 2)) * 16;
+      ctx.beginPath();
+      ctx.arc(dx, dy, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+    return;
+  }
+
+  // --- TIRO ÁGUILA (Águila dorada-blanca en picada ultra veloz con estela supersónica!) ---
+  if (ball.superType === 'eagle') {
+    const now = performance.now() / 1000;
+    const dir = (ball.vx ?? 1) >= 0 ? 1 : -1;
+    const flap = Math.sin(now * 28) * 5;
+    ctx.save();
+    ctx.translate(bx, by - bz);
+    // Estela supersónica dorada
+    const streak = ctx.createLinearGradient(dir * 16, 0, -dir * 75, 0);
+    streak.addColorStop(0, 'rgba(254, 240, 138, 0.95)');
+    streak.addColorStop(0.5, 'rgba(245, 158, 11, 0.55)');
+    streak.addColorStop(1, 'rgba(245, 158, 11, 0)');
+    ctx.fillStyle = streak;
+    ctx.beginPath();
+    ctx.moveTo(dir * 16, 0);
+    ctx.lineTo(-dir * 75, -10);
+    ctx.lineTo(-dir * 75, 10);
+    ctx.closePath();
+    ctx.fill();
+    // Alas extendidas majestuosas
+    ctx.fillStyle = '#fef3c7';
+    ctx.strokeStyle = '#92400e';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(dir * 14, 0);
+    ctx.quadraticCurveTo(-dir * 4, -18 - flap, -dir * 22, -16 - flap);
+    ctx.lineTo(-dir * 10, -2);
+    ctx.lineTo(-dir * 22, 16 + flap);
+    ctx.quadraticCurveTo(-dir * 4, 18 + flap, dir * 14, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Pico dorado afilado y ojo feroz
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.moveTo(dir * 14, -2.5);
+    ctx.lineTo(dir * 22, 0.5);
+    ctx.lineTo(dir * 14, 3);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#090d16';
+    ctx.beginPath();
+    ctx.arc(dir * 10, -1.5, 1.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    return;
+  }
+
+  // --- TIRO TOPO (Túnel subterráneo con montículo de tierra moviéndose y terrones volando!) ---
+  if (ball.superType === 'mole') {
+    const now = performance.now() / 1000;
+    const dir = (ball.vx ?? 1) >= 0 ? 1 : -1;
+    const groundY = by + 3;
+    ctx.save();
+    // Surco / túnel de tierra removida detrás del topo
+    for (let i = 6; i >= 1; i--) {
+      const mx = bx - dir * (i * 12);
+      ctx.fillStyle = `rgba(120, 53, 15, ${0.82 - i * 0.1})`;
+      ctx.beginPath();
+      ctx.ellipse(mx, groundY, 9, 4.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Montículo principal activo rompiendo el césped
+    ctx.fillStyle = '#78350f';
+    ctx.strokeStyle = '#451a03';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(bx - 16, groundY + 2);
+    ctx.quadraticCurveTo(bx, groundY - 16 - Math.abs(Math.sin(now * 24)) * 4, bx + 16, groundY + 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Terrones y piedras saltando hacia arriba
+    for (let i = 0; i < 6; i++) {
+      const phase = ((now * 6 + i * 0.22) % 1);
+      const tx = bx + Math.sin(i * 2.4) * (10 + phase * 12);
+      const ty = groundY - 6 - Math.sin(phase * Math.PI) * 18;
+      ctx.fillStyle = i % 2 === 0 ? '#92400e' : '#d97706';
+      ctx.beginPath();
+      ctx.arc(tx, ty, 2.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+    return;
+  }
+
+  // --- TIRO PANTALLA DE LUZ DE COLORES (Muro prismático arcoíris deslumbrante!) ---
+  if (ball.superType === 'prism') {
+    const now = performance.now() / 1000;
+    const dir = (ball.vx ?? 1) >= 0 ? 1 : -1;
+    const rainbow = ['#ef4444', '#f97316', '#facc15', '#22c55e', '#06b6d4', '#3b82f6', '#a855f7'];
+    ctx.save();
+    ctx.translate(bx, by - bz);
+    // Estela de franjas de luz multicolor
+    const bandH = 6.2;
+    const startY = -(rainbow.length * bandH) / 2;
+    rainbow.forEach((col, idx) => {
+      const y0 = startY + idx * bandH;
+      const g = ctx.createLinearGradient(dir * 10, y0, -dir * 66, y0);
+      g.addColorStop(0, col);
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g;
+      ctx.globalAlpha = 0.78;
+      ctx.fillRect(dir > 0 ? -66 : -10, y0, 76, bandH + 0.5);
+    });
+    // Pantalla frontal luminosa blanca-prisma
+    ctx.globalAlpha = 0.95;
+    const screenGrad = ctx.createLinearGradient(0, startY - 4, 0, -startY + 4);
+    rainbow.forEach((col, idx) => screenGrad.addColorStop(idx / (rainbow.length - 1), col));
+    ctx.fillStyle = screenGrad;
+    ctx.shadowColor = '#ffffff';
+    ctx.shadowBlur = 14;
+    ctx.fillRect(dir * 4 - 4, startY - 3, 8, rainbow.length * bandH + 6);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(dir * 4 - 1.5, startY, 3, rainbow.length * bandH);
+    // Destellos de estrellas prismáticas
+    for (let s = 0; s < 5; s++) {
+      const sy = startY + ((s * 9 + now * 45) % (rainbow.length * bandH));
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(dir * 6 + Math.sin(now * 20 + s) * 3, sy, 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
     return;
   }

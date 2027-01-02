@@ -771,7 +771,93 @@ function getHairOverlaySheet(
 const CUSTOM_MALE_HAIRS = new Set(['bald', 'receding', 'afro', 'mohawk', 'dreads', 'quiff', 'mullet']);
 const CUSTOM_FEMALE_HAIRS = new Set(['bald', 'ponytail', 'long', 'pigtails', 'bun', 'braids', 'afro']);
 
+type BakedSlotKind = 'base' | 'actions' | 'run8' | 'hurricane8';
+
+interface BakedHairBundleConfig {
+  base: string;
+  actions: string;
+  run8: string;
+  hurricane8: string;
+}
+
+/**
+ * Cortes de cabello "horneados" 2D HD completos (4 hojas nativas por corte: base 3x2, acciones 3x2, carrera 8x1 y batidora 8x1).
+ * Al estar dibujados en castaño base, el shader recolorea automáticamente a CUALQUIER color de pelo elegido en la Tienda!
+ */
+const BAKED_HAIR_URLS: Record<string, BakedHairBundleConfig> = {
+  'male:afro': {
+    base: './assets/player_chibi_male_afro_sheet.jpg',
+    actions: './assets/player_chibi_male_afro_actions_sheet.jpg',
+    run8: './assets/player_chibi_male_afro_run8.jpg',
+    hurricane8: './assets/player_chibi_male_afro_hurricane8.jpg',
+  },
+  'male:mohawk': {
+    base: './assets/player_chibi_male_mohawk_sheet.jpg',
+    actions: './assets/player_chibi_male_mohawk_actions_sheet.jpg',
+    run8: './assets/player_chibi_male_mohawk_run8.jpg',
+    hurricane8: './assets/player_chibi_male_mohawk_hurricane8.jpg',
+  },
+  'male:dreads': {
+    base: './assets/player_chibi_male_dreads_sheet.jpg',
+    actions: './assets/player_chibi_male_dreads_actions_sheet.jpg',
+    run8: './assets/player_chibi_male_dreads_run8.jpg',
+    hurricane8: './assets/player_chibi_male_dreads_hurricane8.jpg',
+  },
+};
+
+const bakedRawRegistry = new Map<string, RawSheetData>();
+const bakedCacheRegistry = new Map<string, Map<string, HTMLCanvasElement>>();
+
+function getBakedHairKey(cosmetics: RenderablePlayer['cosmetics']): string | null {
+  const hs = cosmetics.hairStyle;
+  if (!hs) return null;
+  const g = cosmetics.gender === 'female' ? 'female' : 'male';
+  const key = `${g}:${hs}`;
+  return key in BAKED_HAIR_URLS ? key : null;
+}
+
+function getBakedHairSheet(
+  bakedKey: string,
+  kind: BakedSlotKind,
+  isPixelMode: boolean,
+  jerseyHex: string,
+  shortsHex: string,
+  skinHex: string,
+  hairHex: string,
+  isKeeper: boolean
+): HTMLCanvasElement | null {
+  const cfg = BAKED_HAIR_URLS[bakedKey];
+  if (!cfg) return null;
+  const regKey = `${bakedKey}|${kind}|${isPixelMode ? 'px' : 'hd'}`;
+  let raw = bakedRawRegistry.get(regKey);
+  if (!raw) {
+    const isStrip = kind === 'run8' || kind === 'hurricane8';
+    raw = { img: null, loaded: false, pixels: null, w: 0, h: 0, cols: isStrip ? 8 : 3, rows: isStrip ? 1 : 2, chroma: 'green' };
+    bakedRawRegistry.set(regKey, raw);
+  }
+  let cache = bakedCacheRegistry.get(regKey);
+  if (!cache) {
+    cache = new Map<string, HTMLCanvasElement>();
+    bakedCacheRegistry.set(regKey, cache);
+  }
+  const isStrip = kind === 'run8' || kind === 'hurricane8';
+  const targetW = isStrip ? (isPixelMode ? 400 : 1120) : isPixelMode ? 216 : 720;
+  return getCachedRecolor(
+    raw,
+    cache,
+    cfg[kind],
+    targetW,
+    jerseyHex,
+    shortsHex,
+    skinHex,
+    hairHex,
+    isKeeper,
+    isPixelMode
+  );
+}
+
 function usesCustomBaldBaseCosmetics(cosmetics: RenderablePlayer['cosmetics']): boolean {
+  if (getBakedHairKey(cosmetics)) return false;
   const hs = cosmetics.hairStyle;
   if (!hs) return false;
   return cosmetics.gender === 'female'
@@ -810,41 +896,52 @@ function renderPlayerSpriteInternal(
   const isFemale = p.cosmetics.gender === 'female';
   const skinHex = p.cosmetics.skin || '#f1c27d';
   const hairHex = p.cosmetics.hairColor || '#451a03';
-  const useBald = usesCustomBaldBase(p);
+  const bakedKey = getBakedHairKey(p.cosmetics);
+  const useBald = !bakedKey && usesCustomBaldBase(p);
   const baldSheet = useBald
     ? getBaldSheet(isFemale, isPixelMode, p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
     : null;
-  const mainSheet = baldSheet
-    ? baldSheet
-    : isPixelMode
-      ? getPixelSheet(false, p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
-      : getMainSheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper);
-  // ¡Si usa base calva (peinado personalizado de la Tienda), usamos las carreras fluidas de 8 cuadros calvas (Google Flow) en HD y Pixel-Art!
-  const run8Sheet = baldSheet
-    ? getBaldRun8Sheet(isFemale, isPixelMode, p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
-    : isPixelMode
-      ? getPixelRun8Sheet(isFemale, p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
-      : getRun8Sheet(isFemale, p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper);
-  const actionsSheet = baldSheet
-    ? getBaldActionsSheet(isFemale, isPixelMode, p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
-    : isPixelMode
-      ? getPixelActionsSheet(isFemale, p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
-      : isFemale
-        ? getFemaleActionsSheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
-        : getActionsSheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper);
-  const hurricane8Sheet = baldSheet
-    ? getBaldHurricane8Sheet(isFemale, isPixelMode, p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
-    : !isFemale
-      ? isPixelMode
-        ? getPixelHurricane8Sheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
-        : getHurricane8Sheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
-      : null;
-  const femaleSheet = isFemale
-    ? baldSheet
+  const mainSheet = bakedKey
+    ? getBakedHairSheet(bakedKey, 'base', isPixelMode, p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
+    : baldSheet
       ? baldSheet
       : isPixelMode
-        ? getPixelSheet(true, p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
-        : getFemaleSheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
+        ? getPixelSheet(false, p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
+        : getMainSheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper);
+  // ¡Si usa corte horneado completo (ej. Afro 2D HD) o base calva, cargamos su tira de 8 cuadros nativa!
+  const run8Sheet = bakedKey
+    ? getBakedHairSheet(bakedKey, 'run8', isPixelMode, p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
+    : baldSheet
+      ? getBaldRun8Sheet(isFemale, isPixelMode, p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
+      : isPixelMode
+        ? getPixelRun8Sheet(isFemale, p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
+        : getRun8Sheet(isFemale, p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper);
+  const actionsSheet = bakedKey
+    ? getBakedHairSheet(bakedKey, 'actions', isPixelMode, p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
+    : baldSheet
+      ? getBaldActionsSheet(isFemale, isPixelMode, p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
+      : isPixelMode
+        ? getPixelActionsSheet(isFemale, p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
+        : isFemale
+          ? getFemaleActionsSheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
+          : getActionsSheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper);
+  const hurricane8Sheet = bakedKey
+    ? getBakedHairSheet(bakedKey, 'hurricane8', isPixelMode, p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
+    : baldSheet
+      ? getBaldHurricane8Sheet(isFemale, isPixelMode, p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
+      : !isFemale
+        ? isPixelMode
+          ? getPixelHurricane8Sheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
+          : getHurricane8Sheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
+        : null;
+  const femaleSheet = isFemale
+    ? bakedKey
+      ? mainSheet
+      : baldSheet
+        ? baldSheet
+        : isPixelMode
+          ? getPixelSheet(true, p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
+          : getFemaleSheet(p.cosmetics.jerseyPrimary, p.cosmetics.shortsColor, skinHex, hairHex, p.isKeeper)
     : null;
   if (!mainSheet) return false;
 
@@ -882,6 +979,7 @@ function renderPlayerSpriteInternal(
   let offsetY = 0;
   let scaleX = 1;
   let scaleY = 1;
+  // Todos los cortes horneados mantienen exactamente la misma altura real de cuerpo (31.5px) que el jugador estándar!
   let drawH = 34.4;
 
   if (p.state === 'ko' || p.state === 'thrown') {
@@ -920,7 +1018,7 @@ function renderPlayerSpriteInternal(
     cellH = hurricane8Sheet.height;
     col = Math.floor(p.animTime * 22) % 8;
     row = 0;
-    drawH = baldSheet ? 38.0 : 34;
+    drawH = bakedKey ? 34.4 : baldSheet ? 38.0 : 34;
     offsetY = -2;
   } else if (p.state === 'hurricane' && actionsSheet) {
     // ¡ANIMACIÓN GIRATORIA 360° DE BATIDORA CON ESTELA DE VIENTO!
@@ -1012,8 +1110,8 @@ function renderPlayerSpriteInternal(
         : Math.floor(p.animTime * 11) % 8;
     row = 0;
     const isJogging = (p.moveSpeed ?? 65) < 44;
-    // Calibración exacta por fillRatio real (0.955 hombre -> 32.5, 0.871 mujer -> 35.6, calvos 0.80 -> 38.2 = todos 31.0px reales!)
-    drawH = baldSheet ? 38.2 : isFemale ? 35.6 : 32.5;
+    // Calibración exacta por fillRatio real (Afro base=0.916, run8=0.923 -> 34.1px = idéntico 31.5px real parado y corriendo!)
+    drawH = bakedKey ? 34.1 : baldSheet ? 38.2 : isFemale ? 35.6 : 32.5;
     offsetY = isJogging ? 0 : -0.5;
     rot = isJogging ? -0.04 : 0.03;
   } else if (p.state === 'run' || p.state === 'jump') {
@@ -1992,23 +2090,26 @@ export function drawChibiPortrait(
   const isPixel = cosmetics.skinStyle === '8bit';
   const skinHex = cosmetics.skin || '#f1c27d';
   const hairHex = cosmetics.hairColor || '#451a03';
-  const useBald = usesCustomBaldBaseCosmetics(cosmetics);
+  const bakedKey = getBakedHairKey(cosmetics);
+  const useBald = !bakedKey && usesCustomBaldBaseCosmetics(cosmetics);
 
-  const sheet = useBald
-    ? getBaldSheet(isFemale, isPixel, cosmetics.jerseyPrimary, cosmetics.shortsColor, skinHex, hairHex, isKeeper)
-    : isPixel
-      ? getPixelSheet(isFemale, cosmetics.jerseyPrimary, cosmetics.shortsColor, skinHex, hairHex, isKeeper)
-      : isFemale
-        ? getFemaleSheet(cosmetics.jerseyPrimary, cosmetics.shortsColor, skinHex, hairHex, isKeeper)
-        : getMainSheet(cosmetics.jerseyPrimary, cosmetics.shortsColor, skinHex, hairHex, isKeeper);
+  const sheet = bakedKey
+    ? getBakedHairSheet(bakedKey, 'base', isPixel, cosmetics.jerseyPrimary, cosmetics.shortsColor, skinHex, hairHex, isKeeper)
+    : useBald
+      ? getBaldSheet(isFemale, isPixel, cosmetics.jerseyPrimary, cosmetics.shortsColor, skinHex, hairHex, isKeeper)
+      : isPixel
+        ? getPixelSheet(isFemale, cosmetics.jerseyPrimary, cosmetics.shortsColor, skinHex, hairHex, isKeeper)
+        : isFemale
+          ? getFemaleSheet(cosmetics.jerseyPrimary, cosmetics.shortsColor, skinHex, hairHex, isKeeper)
+          : getMainSheet(cosmetics.jerseyPrimary, cosmetics.shortsColor, skinHex, hairHex, isKeeper);
   if (!sheet) return false;
 
   const cellW = sheet.width / 3;
   const cellH = sheet.height / 2;
   // Usamos la pose de patada/grito (boca abierta expresiva!) para el Cut-In:
-  // en hoja femenina (y pixel-art no-calvo) está en (col 2, row 0); en hoja masculina / bald masculina en (col 0, row 1)!
-  const col = isFemale || (isPixel && !useBald) ? 2 : 0;
-  const row = isFemale || (isPixel && !useBald) ? 0 : 1;
+  // en hoja femenina (y pixel-art no-calvo/no-horneado) está en (col 2, row 0); en hoja masculina / bald / horneada en (col 0, row 1)!
+  const col = isFemale || (isPixel && !useBald && !bakedKey) ? 2 : 0;
+  const row = isFemale || (isPixel && !useBald && !bakedKey) ? 0 : 1;
 
   ctx.save();
   ctx.beginPath();

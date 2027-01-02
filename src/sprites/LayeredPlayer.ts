@@ -51,14 +51,17 @@ export interface RenderablePlayer {
   overdriveLevel?: number;
   /** Temporizador > 0 cuando el jugador está hablando / pidiendo el pase con C sostenido */
   callPassTimer?: number;
-  /** Flecha de apuntado manual para TIRO (B) o PASE (C) */
-  aimArrow?: { dx: number; dy: number; superReady: boolean; chargePulse: number; mode?: 'shot' | 'pass' };
+  /** Flecha de apuntado manual para TIRO (B), PASE (C), BARRIDA (A) o AGARRE (B) */
+  aimArrow?: { dx: number; dy: number; superReady: boolean; chargePulse: number; mode?: 'shot' | 'pass' | 'slide' | 'grab' };
   /** Temporizador > 0 de invisibilidad/invulnerabilidad breve al driblar con A */
   invulnTimer?: number;
   /** Progreso 0..1 de carga del agarrón (manteniendo B sin balón) */
   grabChargeRatio?: number;
   /** Progreso 0..1 de carga de la barrida (manteniendo A sin balón) */
   slideChargeRatio?: number;
+  /** Emote rápido flotante sobre el jugador */
+  emoteText?: string;
+  emoteTimer?: number;
   cosmetics: PlayerCosmetics;
 }
 
@@ -105,23 +108,40 @@ export function drawLayeredPlayer(
   if (p.aimArrow && p.state !== 'ko') {
     const { dx, dy, superReady, chargePulse, mode } = p.aimArrow;
     const isPass = mode === 'pass';
+    const isSlideAim = mode === 'slide';
     const ang = Math.atan2(dy, dx);
-    const len = superReady ? 34 : 26 + Math.min(8, chargePulse * 4);
+    const len = superReady ? 38 : 26 + Math.min(10, chargePulse * 8);
     const colMain = isPass
       ? superReady
         ? '#38bdf8'
         : '#4ade80'
-      : superReady
-        ? '#facc15'
-        : '#38bdf8';
+      : isSlideAim
+        ? superReady
+          ? '#facc15'
+          : '#22c55e'
+        : superReady
+          ? '#facc15'
+          : '#38bdf8';
     const colGlow = isPass
       ? superReady
         ? 'rgba(56, 189, 248, 0.85)'
         : 'rgba(74, 222, 128, 0.82)'
+      : isSlideAim
+        ? superReady
+          ? 'rgba(250, 204, 21, 0.9)'
+          : 'rgba(34, 197, 94, 0.85)'
+        : superReady
+          ? 'rgba(250, 204, 21, 0.85)'
+          : 'rgba(56, 189, 248, 0.78)';
+    const tipCol = isPass
+      ? superReady
+        ? '#e0f2fe'
+        : '#dcfce7'
       : superReady
-        ? 'rgba(250, 204, 21, 0.85)'
-        : 'rgba(56, 189, 248, 0.78)';
-    const tipCol = isPass ? (superReady ? '#e0f2fe' : '#dcfce7') : superReady ? '#fef08a' : '#e0f2fe';
+        ? '#fef08a'
+        : isSlideAim
+          ? '#bbf7d0'
+          : '#e0f2fe';
     ctx.save();
     ctx.translate(sx, sy);
     ctx.rotate(ang);
@@ -163,6 +183,27 @@ export function drawLayeredPlayer(
     ctx.beginPath();
     ctx.ellipse(sx, sy + 1, 10 + gr * 12, 5 + gr * 6, 0, 0, Math.PI * 2);
     ctx.stroke();
+    ctx.restore();
+  }
+
+  // Burbuja flotante de Emote Rápido sobre el capitán!
+  if (p.emoteText && (p.emoteTimer ?? 0) > 0) {
+    const alpha = Math.min(1, (p.emoteTimer ?? 0) * 1.4);
+    const floatY = sy - p.z - 39 - Math.sin((p.emoteTimer ?? 0) * 5) * 1.5;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.font = '800 7px "Segoe UI", system-ui, sans-serif';
+    const tw = Math.max(28, ctx.measureText(p.emoteText).width + 10);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.roundRect(sx - tw / 2, floatY - 7, tw, 13, 6);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#fef08a';
+    ctx.textAlign = 'center';
+    ctx.fillText(p.emoteText, sx, floatY + 2);
     ctx.restore();
   }
 

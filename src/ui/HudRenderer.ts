@@ -174,17 +174,21 @@ export function drawHud(ctx: CanvasRenderingContext2D, engine: GameEngine): void
 
   // RELOJ CIRCULAR METÁLICO CENTRAL (estilo referencia Chibi-Anime!)
   ctx.save();
-  // Aro exterior brillante cian/acero
+  const hypePulse = engine.isHypeMode && Math.floor(performance.now() / 220) % 2 === 0;
+  // Aro exterior brillante cian/acero (o fuego dorado-rojo en Modo Hype últimos 30s!)
   const ringGrad = ctx.createLinearGradient(clockCx, clockCy - 19, clockCx, clockCy + 19);
-  ringGrad.addColorStop(0, '#e0f2fe');
-  ringGrad.addColorStop(0.5, '#38bdf8');
-  ringGrad.addColorStop(1, '#1e3a8a');
+  ringGrad.addColorStop(0, engine.isHypeMode ? '#fef08a' : '#e0f2fe');
+  ringGrad.addColorStop(0.5, engine.isHypeMode ? '#f97316' : '#38bdf8');
+  ringGrad.addColorStop(1, engine.isHypeMode ? '#dc2626' : '#1e3a8a');
   ctx.beginPath();
   ctx.arc(clockCx, clockCy, 19.5, 0, Math.PI * 2);
   ctx.fillStyle = '#090d16';
   ctx.fill();
-  ctx.strokeStyle = engine.clockSec < 15 && !engine.isGoldenGoal ? '#ef4444' : ringGrad;
-  ctx.lineWidth = 2.6;
+  ctx.strokeStyle =
+    (engine.clockSec < 15 && !engine.isGoldenGoal && !engine.practiceMode) || hypePulse
+      ? '#ef4444'
+      : ringGrad;
+  ctx.lineWidth = engine.isHypeMode ? 3.0 : 2.6;
   ctx.stroke();
 
   // Aro interior sutil
@@ -195,16 +199,27 @@ export function drawHud(ctx: CanvasRenderingContext2D, engine: GameEngine): void
   ctx.stroke();
 
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#7dd3fc';
+  ctx.fillStyle = engine.practiceMode ? '#4ade80' : engine.isHypeMode ? '#fde047' : '#7dd3fc';
   ctx.font = 'bold 6.5px monospace';
-  ctx.fillText(engine.isGoldenGoal ? 'ORO' : `${engine.half}T`, clockCx, clockCy - 5.5);
+  ctx.fillText(
+    engine.practiceMode ? 'PRÁC' : engine.isGoldenGoal ? 'ORO' : engine.isHypeMode ? '🔥2T' : `${engine.half}T`,
+    clockCx,
+    clockCy - 5.5
+  );
 
   const mins = Math.floor(engine.clockSec / 60);
   const secs = Math.floor(engine.clockSec % 60);
   const timeStr = `${mins}:${secs.toString().padStart(2, '0')}`;
-  ctx.fillStyle = engine.clockSec < 15 && !engine.isGoldenGoal ? '#f87171' : '#ffffff';
+  ctx.fillStyle =
+    engine.practiceMode
+      ? '#86efac'
+      : engine.clockSec < 15 && !engine.isGoldenGoal
+        ? '#f87171'
+        : engine.isHypeMode
+          ? '#fde047'
+          : '#ffffff';
   ctx.font = '900 10.5px monospace';
-  ctx.fillText(engine.isGoldenGoal ? '∞' : timeStr, clockCx, clockCy + 7.5);
+  ctx.fillText(engine.isGoldenGoal || engine.practiceMode ? '∞' : timeStr, clockCx, clockCy + 7.5);
   ctx.restore();
 
   // --- ALA DERECHA METÁLICA: MINIMAPA EN VIVO ---

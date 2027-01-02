@@ -26,7 +26,14 @@ export type SuperShotType =
   | 'kame'
   | 'destructodisc'
   | 'spiralbeam'
-  | 'purpleflame';
+  | 'purpleflame'
+  | 'rock'
+  | 'leaf'
+  | 'wind'
+  | 'water'
+  | 'eagle'
+  | 'mole'
+  | 'prism';
 
 export type HeadAccessory = 'none' | 'headband' | 'cap' | 'shades' | 'crown' | 'bow';
 
@@ -131,6 +138,13 @@ export const SUPER_SHOT_NAMES: Record<SuperShotType, string> = {
   destructodisc: 'TIRO DISCO ELÉCTRICO',
   spiralbeam: 'TIRO RAYO ESPIRAL',
   purpleflame: 'TIRO LLAMA PÚRPURA',
+  rock: 'TIRO ROCA',
+  leaf: 'TIRO HOJA',
+  wind: 'TIRO VIENTO',
+  water: 'TIRO AGUA',
+  eagle: 'TIRO ÁGUILA',
+  mole: 'TIRO TOPO',
+  prism: 'TIRO PANTALLA DE LUZ',
 };
 
 export const TEAMS: TeamDef[] = [

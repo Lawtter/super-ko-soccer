@@ -263,9 +263,31 @@ export class ShopModal {
     ];
     const ck = playerProfile.data.customKit ?? {
       enabled: false,
+      teamName: '',
       jerseyPrimary: '#facc15',
       shortsColor: '#2563eb',
     };
+
+    const nameRow = document.createElement('div');
+    nameRow.className = 'av-row';
+    nameRow.innerHTML = `<span class="av-label">Equipo:</span>`;
+    const teamInput = document.createElement('input');
+    teamInput.type = 'text';
+    teamInput.maxLength = 14;
+    teamInput.placeholder = 'Tu Club (ej. LAW FC)';
+    teamInput.value = ck.teamName ?? '';
+    teamInput.style.cssText =
+      'width:130px;padding:3px 7px;border-radius:8px;border:1px solid rgba(148,163,184,0.45);background:rgba(15,23,42,0.85);color:#fef08a;font-weight:800;font-size:11px;outline:none;';
+    teamInput.addEventListener('change', () => {
+      playerProfile.setCustomTeamName(teamInput.value);
+      this.feedbackEl.textContent = teamInput.value.trim()
+        ? `🏟️ ¡Equipo "${teamInput.value.trim().toUpperCase()}" guardado!`
+        : '🏟️ Nombre personalizado limpiado';
+      this.feedbackEl.className = 'shop-feedback ok';
+      audio.blip();
+    });
+    nameRow.appendChild(teamInput);
+    this.avatarControlsEl.appendChild(nameRow);
 
     const jRow = document.createElement('div');
     jRow.className = 'av-row';

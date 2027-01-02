@@ -11,10 +11,23 @@ import type { GenderDivision, PlayerCosmetics, SuperShotType } from '../data/tea
 
 const STORAGE_KEY = 'super_ko_soccer_profile_v2';
 
+export interface DailyMissionState {
+  id: 'goals3' | 'kos4' | 'supers3';
+  title: string;
+  target: number;
+  progress: number;
+  rewardCoins: number;
+  claimed: boolean;
+}
+
 export interface PlayerProfileData {
   coins: number;
   diamonds: number;
-  winStreak: number; // Cada 5 victorias seguidas -> +3 diamantes!
+  winStreak: number; // Cada 5 victorias seguidas -> +20 ⚽ Balones extra!
+  nickname?: string;
+  logoId?: string;
+  dailyDate?: string;
+  dailyMissions?: DailyMissionState[];
   ownedIds: string[];
   ownedHairColors: string[];
   /** Súper Tiros mejorados a Nivel 2 (efecto especial adicional activado) */
@@ -31,6 +44,7 @@ export interface PlayerProfileData {
   };
   customKit?: {
     enabled: boolean;
+    teamName?: string;
     jerseyPrimary: string;
     shortsColor: string;
   };
@@ -334,9 +348,26 @@ class PlayerProfileStore {
     return out;
   }
 
-  public setCustomKit(jerseyPrimary: string, shortsColor: string, enabled = true): void {
-    this.data.customKit = { enabled, jerseyPrimary, shortsColor };
+  public setCustomKit(jerseyPrimary: string, shortsColor: string, enabled = true, teamName?: string): void {
+    const prevName = this.data.customKit?.teamName ?? '';
+    this.data.customKit = {
+      enabled,
+      teamName: teamName !== undefined ? teamName : prevName,
+      jerseyPrimary,
+      shortsColor,
+    };
     this.save();
+  }
+
+  public setCustomTeamName(teamName: string): void {
+    const cur = this.data.customKit ?? { enabled: true, jerseyPrimary: '#facc15', shortsColor: '#1d4ed8' };
+    this.data.customKit = { ...cur, enabled: true, teamName: teamName.trim().slice(0, 14) };
+    this.save();
+  }
+
+  public getCustomTeamName(): string | null {
+    const name = this.data.customKit?.enabled ? this.data.customKit.teamName?.trim() : '';
+    return name ? name.toUpperCase() : null;
   }
 
   public toggleCustomKit(enabled: boolean): void {
@@ -380,6 +411,39 @@ class PlayerProfileStore {
     return shotItem?.superShot ?? 'classic';
   }
 
+  /** Cambia al siguiente Súper Tiro comprado (para alternar directo desde el menú de Nuevo Partido!) */
+  public cycleOwnedSuperShot(division: 'male' | 'female'): boolean {
+    const owned = SHOP_CATALOG.filter(
+      (it) =>
+        it.category === 'supershot' &&
+        this.isOwned(it.id) &&
+        (!it.genderOnly || it.genderOnly === division)
+    );
+    if (owned.length <= 1) return false;
+    const curId = this.data.equipped.supershot;
+    const idx = owned.findIndex((it) => it.id === curId);
+    const next = owned[(idx + 1) % owned.length];
+    this.data.equipped.supershot = next.id;
+    this.save();
+    return true;
+  }
+
+  /** Cambia a la siguiente Aura / Skin comprada (para alternar directo desde el menú de Nuevo Partido!) */
+  public cycleOwnedAura(): boolean {
+    const owned = SHOP_CATALOG.filter((it) => it.category === 'skin' && this.isOwned(it.id));
+    if (owned.length <= 1) return false;
+    const curId = this.data.equipped.skin;
+    const idx = owned.findIndex((it) => it.id === curId);
+    const next = owned[(idx + 1) % owned.length];
+    this.data.equipped.skin = next.id;
+    this.save();
+    return true;
+  }
+
+  public getOwnedCount(category: ShopCategory): number {
+    return SHOP_CATALOG.filter((it) => it.category === category && this.isOwned(it.id)).length;
+  }
+
   public isSuperShotUpgraded(shot: SuperShotType): boolean {
     return this.data.upgradedSuperShots.includes(shot);
   }
@@ -400,37 +464,101 @@ class PlayerProfileStore {
     return 'bought';
   }
 
+  public getNickname(): string {
+    return this.data.nickname?.trim() || 'Walter';
+  }
+
+  public setNickname(name: string): void {
+    this.data.nickname = name.trim().slice(0, 14) || 'Walter';
+    this.save();
+  }
+
+  public getLogoId(): string {
+    return this.data.logoId || 'lion';
+  }
+
+  public setLogoId(id: string): void {
+    this.data.logoId = id;
+    this.save();
+  }
+
+  /** Calcula el rango competitivo actual basado en victorias y copas (listo para el Online!) */
+  public getCompetitiveRank(): { name: string; badge: string; color: string; points: number } {
+    const pts = this.data.stats.matchesWon * 25 + this.data.stats.cupsWon * 150 + this.data.stats.totalGoals * 3;
+    if (pts >= 1000) return { name: 'LEYENDA', badge: '👑', color: '#facc15', points: pts };
+    if (pts >= 550) return { name: 'PLATINO', badge: '💠', color: '#38bdf8', points: pts };
+    if (pts >= 280) return { name: 'ORO', badge: '🥇', color: '#fbbf24', points: pts };
+    if (pts >= 100) return { name: 'PLATA', badge: '🥈', color: '#cbd5e1', points: pts };
+    return { name: 'BRONCE', badge: '🥉', color: '#d97706', points: pts };
+  }
+
+  /** Devuelve las 3 Misiones Diarias del día actual (reinician automáticamente cada día, premian solo con ⚽ Balones) */
+  public getDailyMissions(): DailyMissionState[] {
+    const today = new Date().toISOString().slice(0, 10);
+    if (this.data.dailyDate !== today || !Array.isArray(this.data.dailyMissions) || this.data.dailyMissions.length === 0) {
+      this.data.dailyDate = today;
+      this.data.dailyMissions = [
+        { id: 'goals3', title: '⚽ Marca 3 goles en partidos', target: 3, progress: 0, rewardCoins: 40, claimed: false },
+        { id: 'kos4', title: '💥 Consigue 4 KOs en partidos', target: 4, progress: 0, rewardCoins: 45, claimed: false },
+        { id: 'supers3', title: '⚡ Dispara 3 Súper Tiros', target: 3, progress: 0, rewardCoins: 50, claimed: false },
+      ];
+      this.save();
+    }
+    return this.data.dailyMissions;
+  }
+
+  public hasClaimableDailyMission(): boolean {
+    return this.getDailyMissions().some((m) => !m.claimed && m.progress >= m.target);
+  }
+
+  public claimDailyMission(id: DailyMissionState['id']): number {
+    const m = this.getDailyMissions().find((x) => x.id === id);
+    if (!m || m.claimed || m.progress < m.target) return 0;
+    m.claimed = true;
+    this.data.coins += m.rewardCoins;
+    this.save();
+    return m.rewardCoins;
+  }
+
   /**
-   * Economía estilo Valery:
-   * - +5 monedas base por partido + bono por victoria/goles
-   * - Racha de 5 victorias seguidas = +3 diamantes!
-   * - Campeón de la Copa = +5 diamantes!
+   * Economía:
+   * - Partidos, rachas, copas y misiones diarias premian con ⚽ Balones.
+   * - 💎 Diamantes son moneda premium exclusiva de compra con dinero real en la Tienda.
    */
   public grantMatchRewards(
     goals: number,
     kos: number,
     won: boolean,
-    wonCup: boolean
+    wonCup: boolean,
+    superShots = 0
   ): MatchRewardBreakdown {
     const matchCoins = 5;
-    const bonusCoins = (won ? 3 : 0) + Math.min(5, goals);
-    const totalCoins = matchCoins + bonusCoins;
+    let bonusCoins = (won ? 3 : 0) + Math.min(5, goals);
 
-    let streakDiamonds = 0;
     if (won) {
       this.data.winStreak += 1;
       if (this.data.winStreak % 5 === 0) {
-        streakDiamonds = 3;
+        bonusCoins += 20;
       }
     } else {
       this.data.winStreak = 0;
     }
 
-    const cupDiamonds = wonCup ? 10 : 0;
-    const totalDiamonds = streakDiamonds + cupDiamonds;
+    if (wonCup) {
+      bonusCoins += 150;
+    }
+    const totalCoins = matchCoins + bonusCoins;
+
+    // Actualizar progreso de Misiones Diarias
+    const missions = this.getDailyMissions();
+    for (const m of missions) {
+      if (m.claimed) continue;
+      if (m.id === 'goals3') m.progress = Math.min(m.target, m.progress + goals);
+      if (m.id === 'kos4') m.progress = Math.min(m.target, m.progress + kos);
+      if (m.id === 'supers3') m.progress = Math.min(m.target, m.progress + superShots);
+    }
 
     this.data.coins += totalCoins;
-    this.data.diamonds += totalDiamonds;
     this.data.stats.matchesPlayed += 1;
     if (won) this.data.stats.matchesWon += 1;
     if (wonCup) this.data.stats.cupsWon += 1;
@@ -442,9 +570,9 @@ class PlayerProfileStore {
       matchCoins,
       bonusCoins,
       totalCoins,
-      streakDiamonds,
-      cupDiamonds,
-      totalDiamonds,
+      streakDiamonds: 0,
+      cupDiamonds: 0,
+      totalDiamonds: 0,
       winStreak: this.data.winStreak,
     };
   }

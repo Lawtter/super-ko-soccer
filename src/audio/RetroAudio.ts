@@ -1,6 +1,60 @@
+export type AudioChannel = 'bgm' | 'sfx' | 'combat' | 'superShots';
+
+const AUDIO_PREFS_KEY = 'super_ko_soccer_audio_v1';
+
 class RetroAudio {
   private ctx: AudioContext | null = null;
   public muted = false;
+  public channels: Record<AudioChannel, boolean> = {
+    bgm: true,
+    sfx: true,
+    combat: true,
+    superShots: true,
+  };
+
+  constructor() {
+    this.loadChannelPrefs();
+  }
+
+  private loadChannelPrefs(): void {
+    try {
+      const raw = localStorage.getItem(AUDIO_PREFS_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as Partial<Record<AudioChannel, boolean>>;
+      if (typeof parsed.bgm === 'boolean') this.channels.bgm = parsed.bgm;
+      if (typeof parsed.sfx === 'boolean') this.channels.sfx = parsed.sfx;
+      if (typeof parsed.combat === 'boolean') this.channels.combat = parsed.combat;
+      if (typeof parsed.superShots === 'boolean') this.channels.superShots = parsed.superShots;
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  public setChannel(ch: AudioChannel, enabled: boolean): void {
+    this.channels[ch] = enabled;
+    try {
+      localStorage.setItem(AUDIO_PREFS_KEY, JSON.stringify(this.channels));
+    } catch {
+      // ignore
+    }
+    if (ch === 'bgm') {
+      if (enabled && !this.muted) {
+        this.startBgm();
+      } else {
+        this.stopBgmOnly();
+      }
+    } else if (ch === 'superShots' && !enabled) {
+      this.stopAllSuperShotAudio();
+    }
+  }
+
+  private stopBgmOnly(): void {
+    this.bgmRunning = false;
+    if (this.bgmTimer !== null) {
+      window.clearInterval(this.bgmTimer);
+      this.bgmTimer = null;
+    }
+  }
 
   // --- Motor de Música de Fondo (Ritmo Reguetón / Dembow 96 BPM) ---
   private bgmTimer: number | null = null;
@@ -8,6 +62,8 @@ class RetroAudio {
   private bgmMaster: GainNode | null = null;
   private bgmDuckUntil = 0;
   private bgmRunning = false;
+  private inMatch = false;
+  private hypeMode = false;
   private noiseBuf: AudioBuffer | null = null;
   private beesAudioEl: HTMLAudioElement | null = null;
   private stompTimer: number | null = null;
@@ -17,7 +73,7 @@ class RetroAudio {
 
   /** Reproduce un archivo de audio real (.mp3/.wav) de impacto corto (no se corta al terminar el tiro) */
   public playSample(url: string, volume = 0.85): void {
-    if (this.muted || typeof Audio === 'undefined') return;
+    if (this.muted || !this.channels.superShots || typeof Audio === 'undefined') return;
     let base = this.sampleCache.get(url);
     if (!base) {
       base = new Audio(url);
@@ -31,7 +87,7 @@ class RetroAudio {
 
   /** Reproduce un audio de Súper Tiro que se detiene automáticamente en cuanto termina el tiro! */
   public playSuperSample(url: string, volume = 0.92, loop = false): void {
-    if (this.muted || typeof Audio === 'undefined') return;
+    if (this.muted || !this.channels.superShots || typeof Audio === 'undefined') return;
     let base = this.sampleCache.get(url);
     if (!base) {
       base = new Audio(url);
@@ -90,9 +146,27 @@ class RetroAudio {
     return this.ctx;
   }
 
+  /** Controla si el jugador está dentro de un partido activo (Partido = Electro-Reguetón 100 BPM; Menús = Electrónica suave a volumen bajo!) */
+  public setInMatch(active: boolean): void {
+    if (this.inMatch === active) {
+      if (!this.muted && this.channels.bgm && !this.bgmRunning) {
+        this.startBgm();
+      }
+      return;
+    }
+    this.inMatch = active;
+    if (this.bgmRunning) {
+      this.stopBgmOnly();
+      this.bgmStep = 0;
+    }
+    if (!this.muted && this.channels.bgm) {
+      this.startBgm();
+    }
+  }
+
   public unlock(): void {
     this.ensure();
-    if (!this.muted) {
+    if (!this.muted && this.channels.bgm) {
       this.startBgm();
     }
   }
@@ -108,18 +182,260 @@ class RetroAudio {
     return this.muted;
   }
 
-  /** Inicia la música de fondo: Electro-Reguetón club 100 BPM (inspirado en onda 2008 Tainy/synth-dembow, 100% original libre de copyright) */
+  /** Activa la música dramática épica (132 BPM) cuando faltan 30 segundos del 2do tiempo (Modo Hype)! */
+  public setHypeMode(hype: boolean): void {
+    if (this.hypeMode === hype) return;
+    this.hypeMode = hype;
+    if (this.inMatch && this.bgmRunning) {
+      this.stopBgmOnly();
+      this.bgmStep = 0;
+      if (!this.muted && this.channels.bgm) {
+        this.startBgm();
+      }
+    }
+  }
+
+  /** Inicia la música de fondo: en Partido normal = Electro-Reguetón 100 BPM; en Últimos 30s = Épica Dramática 132 BPM; en Menús = Electrónica chill */
   public startBgm(): void {
-    if (this.muted || this.bgmRunning) return;
+    if (this.muted || !this.channels.bgm || this.bgmRunning) return;
     const ctx = this.ensure();
     if (!ctx) return;
     this.bgmRunning = true;
-    const stepMs = 150; // 100 BPM en semicorcheas (groove club electro-dembow con pegada!)
+    const stepMs = this.inMatch ? (this.hypeMode ? 113.6 : 150) : 129.3;
     this.bgmTimer = window.setInterval(() => {
-      if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
-      this.playReggaetonStep(this.bgmStep);
-      this.bgmStep = (this.bgmStep + 1) % 256; // 16 compases: Intro Arp -> Hook Club -> Verso Groove -> Clímax Drop
+      if (this.muted || !this.channels.bgm || !this.ctx || this.ctx.state !== 'running') return;
+      if (this.inMatch && this.hypeMode) {
+        this.playHypeFinalStep(this.bgmStep);
+        this.bgmStep = (this.bgmStep + 1) % 128;
+      } else if (this.inMatch) {
+        this.playReggaetonStep(this.bgmStep);
+        this.bgmStep = (this.bgmStep + 1) % 256;
+      } else {
+        this.playMenuElectronicStep(this.bgmStep);
+        this.bgmStep = (this.bgmStep + 1) % 128;
+      }
     }, stepMs);
+  }
+
+  /** Música épica/dramática de tensión a 132 BPM exclusiva para los ÚLTIMOS 30 SEGUNDOS (Modo Hype) */
+  private playHypeFinalStep(step: number): void {
+    const ctx = this.ctx;
+    const out = this.bgmMaster;
+    if (!ctx || !out) return;
+    const now = ctx.currentTime;
+    const inBar = step % 16;
+    const bar8 = Math.floor(step / 16); // 0..7
+    const bar = bar8 % 4; // Progresión épica dramática en Do menor armónica: Cm -> Ab -> Fm -> G7
+    const isClimax = bar8 >= 4;
+
+    const targetVol = now < this.bgmDuckUntil ? 0.06 : 0.29;
+    out.gain.setTargetAtTime(targetVol, now, 0.04);
+
+    // 1) Bombo de latido rápido / urgencia (pasos 0, 4, 8, 12 + redoble en 14-15 del último compás)
+    if (inBar === 0 || inBar === 4 || inBar === 8 || inBar === 12 || (bar === 3 && inBar >= 14)) {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(175, now);
+      osc.frequency.exponentialRampToValueAtTime(42, now + 0.085);
+      g.gain.setValueAtTime(0.56, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+      osc.connect(g);
+      g.connect(out);
+      osc.start(now);
+      osc.stop(now + 0.14);
+    }
+
+    // 2) Caja intensa de marcha épica (pasos 4, 12 + semicorcheas de tensión en compás 3)
+    if (inBar === 4 || inBar === 12 || (bar === 3 && inBar >= 12)) {
+      if (this.noiseBuf) {
+        const src = ctx.createBufferSource();
+        src.buffer = this.noiseBuf;
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(2200, now);
+        bp.Q.value = 1.0;
+        const ng = ctx.createGain();
+        ng.gain.setValueAtTime(0.3, now);
+        ng.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+        src.connect(bp);
+        bp.connect(ng);
+        ng.connect(out);
+        src.start(now);
+        src.stop(now + 0.085);
+      }
+    }
+
+    // 3) Bajo galopante dramático en semicorcheas (Cm -> Ab -> Fm -> G)
+    const bassRoots = [65.41, 51.91, 87.31, 98.0]; // C2, Ab1, F2, G2
+    if (inBar % 2 === 0) {
+      const root = bassRoots[bar];
+      const freq = inBar % 4 === 2 ? root * 2 : root;
+      const osc = ctx.createOscillator();
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(640, now);
+      const g = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(freq, now);
+      g.gain.setValueAtTime(0.22, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+      osc.connect(lp);
+      lp.connect(g);
+      g.connect(out);
+      osc.start(now);
+      osc.stop(now + 0.12);
+    }
+
+    // 4) Stabs orquestales/brass dramáticos en tiempos fuertes (0, 6, 12)
+    if (inBar === 0 || inBar === 6 || inBar === 12) {
+      const chords: number[][] = [
+        [261.63, 311.13, 392.0], // Cm
+        [207.65, 261.63, 311.13], // Ab
+        [174.61, 207.65, 261.63], // Fm
+        [196.0, 246.94, 293.66], // G
+      ];
+      chords[bar].forEach((cf) => {
+        const osc = ctx.createOscillator();
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(isClimax ? 2800 : 1900, now);
+        lp.frequency.exponentialRampToValueAtTime(620, now + 0.22);
+        const g = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(cf, now);
+        g.gain.setValueAtTime(0.068, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+        osc.connect(lp);
+        lp.connect(g);
+        g.connect(out);
+        osc.start(now);
+        osc.stop(now + 0.25);
+      });
+    }
+
+    // 5) Arpegio agudo de tensión + melodía heroica final!
+    const tensionArps: number[][] = [
+      [523.25, 622.25, 783.99, 1046.5], // Cm
+      [415.3, 523.25, 622.25, 830.61],  // Ab
+      [349.23, 415.3, 523.25, 698.46],  // Fm
+      [392.0, 493.88, 587.33, 783.99],  // G
+    ];
+    const arpFreq = tensionArps[bar][inBar % 4] * (isClimax && inBar % 8 >= 4 ? 1.5 : 1);
+    const osc = ctx.createOscillator();
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(3200, now);
+    const g = ctx.createGain();
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(arpFreq, now);
+    g.gain.setValueAtTime(isClimax ? 0.065 : 0.048, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.095);
+    osc.connect(lp);
+    lp.connect(g);
+    g.connect(out);
+    osc.start(now);
+    osc.stop(now + 0.1);
+  }
+
+  /** Música electrónica suave / synth-lobby a bajo volumen para pantalla de inicio, selección, tienda y copa */
+  private playMenuElectronicStep(step: number): void {
+    const ctx = this.ctx;
+    const out = this.bgmMaster;
+    if (!ctx || !out) return;
+    const now = ctx.currentTime;
+    const inBar = step % 16;
+    const bar8 = Math.floor(step / 16); // 0..7
+    const bar = bar8 % 4; // Am -> F -> C -> G (ambiente electrónico moderno y relajado)
+    const isLift = bar8 >= 4;
+
+    // Volumen deliberadamente más bajo y agradable para los menús
+    out.gain.setTargetAtTime(0.115, now, 0.08);
+
+    // 1) Bombo electrónico suave four-on-the-floor
+    if (inBar === 0 || inBar === 4 || inBar === 8 || inBar === 12) {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(118, now);
+      osc.frequency.exponentialRampToValueAtTime(42, now + 0.11);
+      g.gain.setValueAtTime(0.36, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+      osc.connect(g);
+      g.connect(out);
+      osc.start(now);
+      osc.stop(now + 0.17);
+    }
+
+    // 2) Hi-hat electrónico suave en contratiempo
+    if ((inBar % 4 === 2 || (isLift && inBar % 2 === 1)) && this.noiseBuf) {
+      const src = ctx.createBufferSource();
+      src.buffer = this.noiseBuf;
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.setValueAtTime(8400, now);
+      const hg = ctx.createGain();
+      hg.gain.setValueAtTime(inBar % 4 === 2 ? 0.075 : 0.028, now);
+      hg.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+      src.connect(hp);
+      hp.connect(hg);
+      hg.connect(out);
+      src.start(now);
+      src.stop(now + 0.05);
+    }
+
+    // 3) Pad / acorde electrónico cálido flotante al inicio de cada compás
+    if (inBar === 0) {
+      const pads: number[][] = [
+        [220.0, 261.63, 329.63], // Am
+        [174.61, 220.0, 261.63], // F
+        [261.63, 329.63, 392.0], // C
+        [196.0, 246.94, 293.66], // G
+      ];
+      pads[bar].forEach((pf) => {
+        const osc = ctx.createOscillator();
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(isLift ? 1200 : 820, now);
+        const g = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(pf, now);
+        g.gain.setValueAtTime(0.005, now);
+        g.gain.linearRampToValueAtTime(0.075, now + 0.25);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 1.85);
+        osc.connect(lp);
+        lp.connect(g);
+        g.connect(out);
+        osc.start(now);
+        osc.stop(now + 1.9);
+      });
+    }
+
+    // 4) Arpegio cristalino electrónico minimalista (estilo lobby moderno)
+    const arps: number[][] = [
+      [440.0, 523.25, 659.25, 880.0], // Am
+      [349.23, 440.0, 523.25, 698.46], // F
+      [523.25, 659.25, 783.99, 1046.5], // C
+      [392.0, 493.88, 587.33, 783.99], // G
+    ];
+    if (inBar % 2 === 0) {
+      const note = arps[bar][(inBar / 2) % 4];
+      const osc = ctx.createOscillator();
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(isLift ? 2600 : 1800, now);
+      lp.frequency.exponentialRampToValueAtTime(600, now + 0.16);
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(note, now);
+      g.gain.setValueAtTime(isLift ? 0.085 : 0.06, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
+      osc.connect(lp);
+      lp.connect(g);
+      g.connect(out);
+      osc.start(now);
+      osc.stop(now + 0.2);
+    }
   }
 
   public stopBgm(): void {
@@ -133,7 +449,7 @@ class RetroAudio {
 
   /** Inicia el audio real de terremoto (en loop) hasta que termine el Tiro Terremoto */
   public startQuakeLoop(): void {
-    if (this.muted || typeof Audio === 'undefined') return;
+    if (this.muted || !this.channels.superShots || typeof Audio === 'undefined') return;
     this.stopQuakeLoop();
     const el = new Audio('./assets/sfx_quake_rumble.mp3');
     el.loop = true;
@@ -155,6 +471,7 @@ class RetroAudio {
 
   /** Inicia pisadas rítmicas continuas de Rinoceronte o T-Rex (más graves y fuertes!) hasta que termine el tiro */
   public startStompLoop(kind: 'rhino' | 'trex'): void {
+    if (!this.channels.superShots) return;
     const ctx = this.ensure();
     if (!ctx) return;
     this.stopStompLoop();
@@ -214,7 +531,7 @@ class RetroAudio {
 
   /** Inicia el audio real de enjambre de abejas (en loop) hasta que termine el tiro! */
   public startBeesSwarm(): void {
-    if (this.muted || typeof Audio === 'undefined') return;
+    if (this.muted || !this.channels.superShots || typeof Audio === 'undefined') return;
     this.stopBeesSwarm();
     const el = new Audio('./assets/sfx_bees_swarm.mp3');
     el.loop = true;
@@ -447,6 +764,7 @@ class RetroAudio {
 
   /** ¡BUUUUUMMM!!! Estallido cinematográfico masivo cuando detona el Tiro Bomba TNT */
   public bombExplosion(): void {
+    if (!this.channels.superShots) return;
     const ctx = this.ensure();
     if (!ctx) return;
     const now = ctx.currentTime;
@@ -509,6 +827,7 @@ class RetroAudio {
 
   /** Sonido temático cinematográfico de cada Súper Tiro (síntesis multicapa con distorsión y formantes!) */
   public playSuperShotMusic(superType?: string): void {
+    if (!this.channels.superShots) return;
     const ctx = this.ensure();
     if (!ctx) return;
     const now = ctx.currentTime;
@@ -970,6 +1289,142 @@ class RetroAudio {
       return;
     }
 
+    // 14I) TIRO ROCA -> Retumbo pesado de piedra rodando + golpe seco de peñasco
+    if (superType === 'rock') {
+      this.bgmDuckUntil = now + 1.4;
+      this.tone(110, 32, 0.38, 'sawtooth', 0.32, 0);
+      const grind = makeNoise(1.0);
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(340, now);
+      lp.frequency.exponentialRampToValueAtTime(140, now + 0.95);
+      const rg = ctx.createGain();
+      rg.gain.setValueAtTime(0.36, now);
+      rg.gain.exponentialRampToValueAtTime(0.001, now + 1.0);
+      grind.connect(lp);
+      lp.connect(rg);
+      rg.connect(ctx.destination);
+      grind.start(now);
+      grind.stop(now + 1.02);
+      return;
+    }
+
+    // 14J) TIRO HOJA -> Remolino crujiente y cortante de hojas en el viento
+    if (superType === 'leaf') {
+      this.bgmDuckUntil = now + 1.25;
+      [0, 0.16, 0.34, 0.54].forEach((d, i) => {
+        const sw = makeNoise(0.24);
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(1400 + i * 260, now + d);
+        bp.frequency.exponentialRampToValueAtTime(3200, now + d + 0.12);
+        bp.Q.value = 2.4;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.22, now + d);
+        g.gain.exponentialRampToValueAtTime(0.001, now + d + 0.22);
+        sw.connect(bp);
+        bp.connect(g);
+        g.connect(ctx.destination);
+        sw.start(now + d);
+        sw.stop(now + d + 0.24);
+      });
+      return;
+    }
+
+    // 14K) TIRO VIENTO -> Ráfaga huracanada expansiva silbante
+    if (superType === 'wind') {
+      this.bgmDuckUntil = now + 1.5;
+      const gust = makeNoise(1.25);
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(420, now);
+      bp.frequency.exponentialRampToValueAtTime(1850, now + 0.45);
+      bp.frequency.exponentialRampToValueAtTime(360, now + 1.2);
+      bp.Q.value = 3.1;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.04, now);
+      g.gain.linearRampToValueAtTime(0.42, now + 0.25);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 1.24);
+      gust.connect(bp);
+      bp.connect(g);
+      g.connect(ctx.destination);
+      gust.start(now);
+      gust.stop(now + 1.26);
+      return;
+    }
+
+    // 14L) TIRO AGUA -> Rompiente de gran oleaje marino
+    if (superType === 'water') {
+      this.bgmDuckUntil = now + 1.5;
+      const wave = makeNoise(1.3);
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(320, now);
+      lp.frequency.exponentialRampToValueAtTime(2200, now + 0.42);
+      lp.frequency.exponentialRampToValueAtTime(480, now + 1.25);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.04, now);
+      g.gain.linearRampToValueAtTime(0.44, now + 0.36);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 1.28);
+      wave.connect(lp);
+      lp.connect(g);
+      g.connect(ctx.destination);
+      wave.start(now);
+      wave.stop(now + 1.3);
+      return;
+    }
+
+    // 14M) TIRO ÁGUILA -> Chillido agudo de águila + corte supersónico veloz!
+    if (superType === 'eagle') {
+      this.bgmDuckUntil = now + 1.25;
+      this.tone(2450, 1650, 0.22, 'sawtooth', 0.16, 0);
+      this.tone(2100, 1180, 0.28, 'triangle', 0.14, 0.14);
+      const zip = makeNoise(0.45);
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.setValueAtTime(1800, now + 0.08);
+      const zg = ctx.createGain();
+      zg.gain.setValueAtTime(0.32, now + 0.08);
+      zg.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+      zip.connect(hp);
+      hp.connect(zg);
+      zg.connect(ctx.destination);
+      zip.start(now + 0.08);
+      zip.stop(now + 0.52);
+      return;
+    }
+
+    // 14N) TIRO TOPO -> Excavación rápida bajo tierra + temblor terroso
+    if (superType === 'mole') {
+      this.bgmDuckUntil = now + 1.45;
+      [0, 0.18, 0.36, 0.54, 0.72, 0.9].forEach((d) => {
+        this.tone(115, 42, 0.14, 'triangle', 0.28, d);
+        const dirt = makeNoise(0.16);
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(520, now + d);
+        const dg = ctx.createGain();
+        dg.gain.setValueAtTime(0.24, now + d);
+        dg.gain.exponentialRampToValueAtTime(0.001, now + d + 0.15);
+        dirt.connect(lp);
+        lp.connect(dg);
+        dg.connect(ctx.destination);
+        dirt.start(now + d);
+        dirt.stop(now + d + 0.16);
+      });
+      return;
+    }
+
+    // 14O) TIRO PANTALLA DE LUZ -> Acorde brillante prismático multicolor!
+    if (superType === 'prism') {
+      this.bgmDuckUntil = now + 1.45;
+      [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98].forEach((freq, idx) => {
+        this.tone(freq, freq * 1.12, 0.42, 'sine', 0.11, idx * 0.06);
+        this.tone(freq * 2, freq * 2.05, 0.28, 'triangle', 0.05, idx * 0.06 + 0.03);
+      });
+      return;
+    }
+
     // 15) FUEGO / METEORITO / CLÁSICO -> Paso supersónico de avión / cometa en llamas!
     const dur = 1.25;
     const jet = makeNoise(dur);
@@ -1033,52 +1488,63 @@ class RetroAudio {
   }
 
   public blip(): void {
+    if (!this.channels.sfx) return;
     this.tone(520, 680, 0.06, 'square', 0.08);
   }
 
   public confirm(): void {
+    if (!this.channels.sfx) return;
     this.tone(440, 440, 0.06, 'square', 0.09, 0);
     this.tone(660, 880, 0.1, 'square', 0.1, 0.06);
   }
 
   /** Destello sonoro nítido al llegar al 100% de carga del agarre (Botón B) */
   public grabMaxReady(): void {
+    if (!this.channels.sfx) return;
     this.tone(880, 1046, 0.065, 'triangle', 0.14, 0);
     this.tone(1318, 1568, 0.11, 'sine', 0.16, 0.055);
   }
 
   public pass(): void {
+    if (!this.channels.sfx) return;
     this.tone(240, 110, 0.08, 'triangle', 0.15);
   }
 
   public kick(): void {
+    if (!this.channels.sfx) return;
     this.tone(190, 65, 0.11, 'square', 0.14);
   }
 
   public jump(): void {
+    if (!this.channels.sfx) return;
     this.tone(260, 560, 0.12, 'square', 0.08);
   }
 
   public hurricane(): void {
+    if (!this.channels.combat) return;
     this.tone(320, 620, 0.08, 'sawtooth', 0.11, 0);
     this.tone(360, 680, 0.08, 'sawtooth', 0.11, 0.09);
     this.tone(400, 740, 0.09, 'sawtooth', 0.11, 0.18);
   }
 
   public tackle(): void {
+    if (!this.channels.combat) return;
     this.tone(150, 55, 0.12, 'sawtooth', 0.14);
   }
 
   public wallBounce(): void {
+    if (!this.channels.sfx) return;
     this.tone(160, 95, 0.07, 'triangle', 0.14);
   }
 
   public ko(): void {
+    if (!this.channels.combat) return;
     this.tone(360, 90, 0.16, 'sawtooth', 0.16, 0);
     this.tone(180, 55, 0.2, 'square', 0.14, 0.09);
   }
 
   public superShot(): void {
+    if (!this.channels.superShots) return;
     this.tone(280, 920, 0.16, 'sawtooth', 0.15, 0);
     this.tone(680, 160, 0.22, 'square', 0.14, 0.12);
   }
@@ -1095,6 +1561,7 @@ class RetroAudio {
 
   /** Sonido especial distinto por cada nivel de carga de Batidora (+1, +2, +3 MAX) en un Súper Tiro */
   public superShotBoosted(level: number): void {
+    if (!this.channels.superShots) return;
     if (level <= 1) {
       // Nivel 1 (+1): Descarga eléctrica ascendente dorada
       this.tone(310, 1080, 0.18, 'sawtooth', 0.16, 0);
@@ -1120,6 +1587,7 @@ class RetroAudio {
   }
 
   public whistle(): void {
+    if (!this.channels.sfx) return;
     this.tone(1320, 1360, 0.14, 'sine', 0.1, 0);
     this.tone(1340, 1280, 0.2, 'sine', 0.1, 0.17);
   }
@@ -1167,6 +1635,7 @@ class RetroAudio {
   }
 
   public goal(): void {
+    if (!this.channels.sfx) return;
     const notes = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5];
     const times = [0, 0.1, 0.2, 0.3, 0.45, 0.58];
     const durs = [0.09, 0.09, 0.09, 0.13, 0.11, 0.28];

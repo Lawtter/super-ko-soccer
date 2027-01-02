@@ -8,6 +8,9 @@ export interface InputSnapshot {
   bJustPressed: boolean;
   aReleased?: boolean;
   bReleased?: boolean;
+  aAimX?: number;
+  aAimY?: number;
+  aAimActive?: boolean;
   bAimX?: number;
   bAimY?: number;
   bAimActive?: boolean;
@@ -36,6 +39,9 @@ export class InputManager {
   private touchSwipeJumpQueued = false;
   private touchBSwipeUpQueued = false;
   private touchDraggingChord = false;
+  private touchAAimX = 0;
+  private touchAAimY = 0;
+  private touchAAimActive = false;
   private touchBAimX = 0;
   private touchBAimY = 0;
   private touchBAimActive = false;
@@ -64,12 +70,46 @@ export class InputManager {
   private cHoldFired = false;
   private suppressReleaseChord = false;
   private lastPollTime = performance.now();
+  private resetTouchFn: (() => void) | null = null;
 
   constructor() {
     window.addEventListener('keydown', this.onKeyDown, { passive: false });
     window.addEventListener('keyup', this.onKeyUp);
     window.addEventListener('blur', this.onBlur);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.resetTouchButtons();
+    });
     this.setupTouchControls();
+  }
+
+  /** Limpia cualquier botón táctil o estado de carga/arrastre que haya quedado pegado (gol, pausa, saque, cambio de pantalla) */
+  public resetTouchButtons(): void {
+    this.resetTouchFn?.();
+    this.touchA = false;
+    this.touchB = false;
+    this.touchJump = false;
+    this.touchAAimActive = false;
+    this.touchAAimX = 0;
+    this.touchAAimY = 0;
+    this.touchBAimActive = false;
+    this.touchBAimX = 0;
+    this.touchBAimY = 0;
+    this.touchCAimActive = false;
+    this.touchCAimX = 0;
+    this.touchCAimY = 0;
+    this.touchSwipeJumpQueued = false;
+    this.touchBSwipeUpQueued = false;
+    this.touchDraggingChord = false;
+    this.pendingA = 0;
+    this.pendingB = 0;
+    this.pendingC = 0;
+    this.pendingCTapMs = 0;
+    this.cHoldMs = 0;
+    this.cHoldFired = false;
+    this.suppressReleaseChord = false;
+    this.prevA = false;
+    this.prevB = false;
+    this.prevJump = false;
   }
 
   private onKeyDown = (e: KeyboardEvent): void => {
@@ -92,10 +132,7 @@ export class InputManager {
 
   private onBlur = (): void => {
     this.keys.clear();
-    this.touchDir = { x: 0, y: 0 };
-    this.touchA = false;
-    this.touchB = false;
-    this.touchJump = false;
+    this.resetTouchButtons();
   };
 
   private setupTouchControls(): void {
@@ -166,11 +203,38 @@ export class InputManager {
         startAction: string;
         startX: number;
         startY: number;
+        startTime: number;
         dragging: boolean;
         slidToOther: HTMLButtonElement | null;
         bSwipedUpNoBall?: boolean;
       }
     >();
+
+    const syncButtonsFromOrigins = () => {
+      let hasA = false;
+      let hasB = false;
+      let hasJump = false;
+      for (const o of pointerOrigins.values()) {
+        if (o.startAction === 'a') hasA = true;
+        if (o.startAction === 'b') hasB = true;
+        if (o.startAction === 'jump') hasJump = true;
+      }
+      this.touchA = hasA;
+      this.touchB = hasB;
+      this.touchJump = hasJump;
+      actionButtons.forEach((b) => {
+        const act = b.dataset.action;
+        const active = (act === 'a' && hasA) || (act === 'b' && hasB) || (act === 'jump' && hasJump);
+        b.classList.toggle('pressed', active);
+      });
+    };
+
+    this.resetTouchFn = () => {
+      pointerOrigins.clear();
+      this.touchDir.x = 0;
+      this.touchDir.y = 0;
+      actionButtons.forEach((b) => b.classList.remove('pressed'));
+    };
 
     const setActionState = (action: string | undefined, btn: HTMLButtonElement, pressed: boolean) => {
       btn.classList.toggle('pressed', pressed);
@@ -201,6 +265,7 @@ export class InputManager {
           startAction: action,
           startX: e.clientX,
           startY: e.clientY,
+          startTime: performance.now(),
           dragging: false,
           slidToOther: null,
         });
@@ -211,14 +276,16 @@ export class InputManager {
         const origin = pointerOrigins.get(e.pointerId);
         if (!origin) return;
 
-        // Botón B (TIRO / AGARRE): si arrastras la yema hasta el botón C (arriba) -> ¡SALTA SIEMPRE (con o sin balón)!
-        // Si mantienes/arrastras alrededor de B sin tocar C -> apunta el tiro manual 360° y carga Súper Tiro!
+        // Botón B (TIRO / AGARRE): si arrastras RÁPIDO la yema hacia C (< 170ms) -> ¡SALTA!
+        // Si ya estás manteniendo B para cargar TIRO o AGARRE (>= 170ms) -> arrastrar apunta 360° SIN saltar!
         if (origin.startAction === 'b') {
+          const holdMs = performance.now() - origin.startTime;
+          const canSwipeJump = holdMs < 170 && !this.touchBAimActive;
           const cBtn = actionButtons.find((b) => b.dataset.action === 'jump');
           let hitC = false;
-          if (cBtn) {
+          if (cBtn && canSwipeJump) {
             const r = cBtn.getBoundingClientRect();
-            const pad = 18; // margen amplio para detectar al instante cuando la yema llega a C!
+            const pad = 18;
             hitC =
               e.clientX >= r.left - pad &&
               e.clientX <= r.right + pad &&
@@ -251,9 +318,9 @@ export class InputManager {
           } else {
             this.touchBAimActive = false;
           }
-          // Si NO tiene balón, arrastrar B hacia arriba (> 24px) también salta SIN bloquear el futuro hitC si lleva balón!
+          // Solo si fue un gesto rápido hacia arriba (< 170ms) sin haber empezado a cargar -> salta!
           const dyUp = origin.startY - e.clientY;
-          if (!origin.bSwipedUpNoBall && dyUp >= 24) {
+          if (canSwipeJump && !origin.bSwipedUpNoBall && dyUp >= 24) {
             origin.bSwipedUpNoBall = true;
             this.touchBSwipeUpQueued = true;
           }
@@ -279,29 +346,20 @@ export class InputManager {
           return;
         }
 
-        // Botón A (BARRIDA): arrastrar la yema HACIA ARRIBA -> ¡SALTA AL INSTANTE (con o sin balón)!
+        // Botón A (BARRIDA): si arrastras RÁPIDO hacia arriba (< 170ms) -> ¡SALTA!
+        // Si ya estás cargando la BARRIDA (>= 170ms) -> arrastrar apunta la barrida 360° y NUNCA salta!
         if (origin.startAction !== 'a') return;
 
+        const holdMsA = performance.now() - origin.startTime;
+        const canSwipeJumpA = holdMsA < 170 && !this.touchAAimActive;
         const dyUp = origin.startY - e.clientY; // positivo = arrastrando hacia arriba
-
-        // Apenas la yema sube > 10px desde A, cancelamos barrida accidental
-        if (!origin.dragging && dyUp > 10) {
-          origin.dragging = true;
-          this.pendingA = 0;
-          this.pendingB = 0;
-          this.pendingC = 0;
-          this.pendingCTapMs = 0;
-          this.cHoldMs = 0;
-          this.cHoldFired = true;
-          syncDraggingFlag();
-        }
 
         if (origin.slidToOther) return;
 
-        // Al arrastrar hacia arriba (> 24px) o llegar al botón C superior -> ¡SALTA AL INSTANTE!
+        // Al arrastrar RÁPIDO hacia arriba (> 24px) o llegar al botón C antes de empezar a cargar -> ¡SALTA!
         const cBtn = actionButtons.find((b) => b.dataset.action === 'jump');
         let hitTopBtn = false;
-        if (cBtn) {
+        if (cBtn && canSwipeJumpA) {
           const r = cBtn.getBoundingClientRect();
           const pad = 12;
           hitTopBtn =
@@ -311,12 +369,32 @@ export class InputManager {
             e.clientY <= r.bottom + pad;
         }
 
-        if (dyUp >= 24 || hitTopBtn) {
+        if (canSwipeJumpA && (dyUp >= 24 || hitTopBtn)) {
           origin.dragging = true;
           origin.slidToOther = cBtn ?? origin.startBtn;
           if (cBtn) cBtn.classList.add('pressed');
+          this.touchAAimActive = false;
+          this.pendingA = 0;
+          this.pendingB = 0;
+          this.pendingC = 0;
+          this.pendingCTapMs = 0;
+          this.cHoldMs = 0;
+          this.cHoldFired = true;
           this.touchSwipeJumpQueued = true;
           syncDraggingFlag();
+          return;
+        }
+
+        // Apuntado manual 360° de la BARRIDA mientras cargas A!
+        const vxA = e.clientX - origin.startX;
+        const vyA = e.clientY - origin.startY;
+        const distA = Math.hypot(vxA, vyA);
+        if (distA >= 10) {
+          this.touchAAimX = vxA / distA;
+          this.touchAAimY = vyA / distA;
+          this.touchAAimActive = true;
+        } else {
+          this.touchAAimActive = false;
         }
       });
 
@@ -324,6 +402,11 @@ export class InputManager {
         const origin = pointerOrigins.get(e.pointerId);
         if (origin?.slidToOther && origin.slidToOther !== origin.startBtn) {
           origin.slidToOther.classList.remove('pressed');
+        }
+        if (origin?.startAction === 'a') {
+          this.touchAAimActive = false;
+          this.touchAAimX = 0;
+          this.touchAAimY = 0;
         }
         if (origin?.startAction === 'b') {
           this.touchBAimActive = false;
@@ -346,11 +429,12 @@ export class InputManager {
         }
         pointerOrigins.delete(e.pointerId);
         syncDraggingFlag();
-        setActionState(action, btn, false);
+        syncButtonsFromOrigins();
       };
 
       btn.addEventListener('pointerup', releasePointer);
       btn.addEventListener('pointercancel', releasePointer);
+      btn.addEventListener('lostpointercapture', releasePointer);
     });
   }
 
@@ -523,6 +607,11 @@ export class InputManager {
           }
         }
 
+        // Botón C (PASE): si está arrastrando flecha manual (touchCAimActive), no dispara tap/hold extra al soltar!
+        if (this.touchCAimActive) {
+          this.cHoldFired = true;
+          this.pendingCTapMs = 0;
+        }
         // Botón C (PASE): sostenido >= 220ms -> PASE ALTO / PEDIR PASE; 1 toque -> espera 155ms y sale PASE BAJO; 2 toques -> PASE ALTO!
         if (cHeld && !this.cHoldFired) {
           this.cHoldMs += elapsedMs;
@@ -533,7 +622,7 @@ export class InputManager {
           }
         }
         if (rawCRelease) {
-          if (!this.cHoldFired) {
+          if (!this.cHoldFired && !this.touchCAimActive) {
             this.pendingCTapMs = 155;
           }
           this.cHoldMs = 0;
@@ -557,6 +646,9 @@ export class InputManager {
       bJustPressed,
       aReleased,
       bReleased,
+      aAimX: this.touchAAimX,
+      aAimY: this.touchAAimY,
+      aAimActive: this.touchAAimActive,
       bAimX: this.touchBAimX,
       bAimY: this.touchBAimY,
       bAimActive: this.touchBAimActive,

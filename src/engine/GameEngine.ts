@@ -105,6 +105,9 @@ export interface PlayerEntity extends RenderablePlayer {
   grabChargePower: number;
   /** Nivel de carga de la barrida actual (0..1) para mayor alcance en distancia y área */
   slideChargePower: number;
+  /** Emote rápido flotando sobre el capitán */
+  emoteText?: string;
+  emoteTimer?: number;
   cosmetics: PlayerCosmetics;
 }
 
@@ -155,7 +158,10 @@ export class GameEngine {
   public p2Controlled = false;
   private lightningCooldown = 8;
   public fieldTornado: FieldTornado | null = null;
+  public fieldTornados: FieldTornado[] = [];
   private tornadoSpawnTimer = 18;
+  private lastTornadoDir: { dx: number; dy: number } | null = null;
+  private lastSandstormDir: { x: number; y: number } | null = null;
   public difficulty: DifficultyDef;
   public division: GenderDivision;
   public teamDivisions: [GenderDivision, GenderDivision];
@@ -217,27 +223,46 @@ export class GameEngine {
     intensity: 0,
   };
 
-  /** Carga del agarre sosteniendo B sin balón (por equipo 0 / 1) */
+  /** Carga del agarre sosteniendo B sin balón + dirección 360° (por equipo 0 / 1) */
   public grabChargeState: [
-    { active: boolean; chargeTime: number },
-    { active: boolean; chargeTime: number },
+    { active: boolean; chargeTime: number; dx: number; dy: number },
+    { active: boolean; chargeTime: number; dx: number; dy: number },
   ] = [
-    { active: false, chargeTime: 0 },
-    { active: false, chargeTime: 0 },
+    { active: false, chargeTime: 0, dx: 1, dy: 0 },
+    { active: false, chargeTime: 0, dx: -1, dy: 0 },
   ];
 
-  /** Carga de la barrida sosteniendo A sin balón (por equipo 0 / 1) */
+  /** Carga de la barrida sosteniendo A sin balón + dirección 360° (por equipo 0 / 1) */
   public slideChargeState: [
-    { active: boolean; chargeTime: number },
-    { active: boolean; chargeTime: number },
+    { active: boolean; chargeTime: number; dx: number; dy: number },
+    { active: boolean; chargeTime: number; dx: number; dy: number },
   ] = [
-    { active: false, chargeTime: 0 },
-    { active: false, chargeTime: 0 },
+    { active: false, chargeTime: 0, dx: 1, dy: 0 },
+    { active: false, chargeTime: 0, dx: -1, dy: 0 },
   ];
 
   /** Recarga de 15s del Driblado con A sostenido (se reduce -5s al pasar a un aliado y recibirla de vuelta!) */
   public dribbleDashCooldown: [number, number] = [0, 0];
   private dribbleDashPassedToAlly: [boolean, boolean] = [false, false];
+  /** Recarga de 4.5s del salto corto con balón controlado para esquivar golpes sin frenar la corrida */
+  public ballJumpCooldown: [number, number] = [0, 0];
+
+  /** Modo Hype en los últimos 30 segundos del 2do tiempo (Súper Tiro +30% más rápido!) */
+  public isHypeMode = false;
+  private hypeBannerShown = false;
+  /** Cámara lenta breve (0.65s) al anotar un golazo con Súper Tiro */
+  public goalSlowMoTimer = 0;
+  /** Modo Entrenamiento Libre (sin reloj, tu capitán + 1 aliado + 2 dummies rivales + arquero rival) */
+  public practiceMode = false;
+  /** Si es false = Dummies quietos para ensayar combos; si es true = Dummies en defensa suave para ensayar esquives */
+  public practiceDummiesActive = false;
+  /** Estadísticas del partido para la tarjeta final / MVP */
+  public superShotsFired: [number, number] = [0, 0];
+  /** Si es true (Semifinal y Gran Final del Mundial), los Súper Tiros de la CPU tienen +1 punto oculto (4 puntos totales) */
+  public cpuFortifiedSuper = false;
+  /** Bloqueo breve para que el jugador que acaba de pasar/patear no golpee ni atrape 2 veces seguidas su propio balón */
+  private lastReleasedByPlayerId: number | null = null;
+  private lastReleasedLockTimer = 0;
 
   /** Estado de apuntado manual + carga de Súper Tiro manteniendo B sostenido (por equipo 0 / 1) */
   public shotAimState: [
@@ -642,10 +667,10 @@ export class GameEngine {
     return this.getAttackDir(p.teamIndex) === 1 ? p.x >= midX : p.x <= midX;
   }
 
-  public canUseSuperShot(p: PlayerEntity): boolean {
+  public canUseSuperShot(p: PlayerEntity, extraHoldBonus = 0): boolean {
     if (this.superCharge[p.teamIndex] < GAME_CONFIG.SUPER_MAX) return false;
-    // ¡Con 2 o más cargas de Batidora (⚡+2 / 👑+3 MAX), puedes disparar el Súper Tiro desde tu propio arco!
-    if (this.superPowerBonus[p.teamIndex] >= 2) return true;
+    // ¡Con 2 o más cargas efectivas (orbes de Batidora + 1 carga oculta por cada 2 cargas de B sostenido), puedes disparar de arco a arco!
+    if (this.superPowerBonus[p.teamIndex] + extraHoldBonus >= 2) return true;
     return this.isInAttackingHalf(p);
   }
 
@@ -741,12 +766,70 @@ export class GameEngine {
     audio.whistle();
   }
 
+  /** Activa el Modo Entrenamiento Libre (cancha sin reloj, tu capitán + 1 aliado + 2 Dummies rivales + arquero rival) */
+  public enablePracticeMode(): void {
+    this.practiceMode = true;
+    this.practiceDummiesActive = false;
+    this.clockSec = 999;
+    let allyCount = 0;
+    let dummyCount = 0;
+    this.players = this.players.filter((p) => {
+      if (p.teamIndex === 0) {
+        if (p.isCaptain) return true;
+        if (!p.isKeeper && allyCount < 1) {
+          allyCount++;
+          return true;
+        }
+        return false;
+      }
+      if (p.isKeeper) return true;
+      if (dummyCount < 2) {
+        dummyCount++;
+        return true;
+      }
+      return false;
+    });
+    this.resetPositions(0);
+    // Posicionar los 2 Dummies rivales cómodamente en zona ofensiva para practicar combos de inmediato!
+    const midX = (GAME_CONFIG.FIELD_LEFT + GAME_CONFIG.FIELD_RIGHT) * 0.5;
+    const midY = (GAME_CONFIG.FIELD_TOP + GAME_CONFIG.FIELD_BOTTOM) * 0.5;
+    let dIdx = 0;
+    for (const p of this.players) {
+      if (p.teamIndex === 1 && !p.isKeeper) {
+        p.homeX = midX + 58;
+        p.homeY = dIdx === 0 ? midY - 30 : midY + 30;
+        p.x = p.homeX;
+        p.y = p.homeY;
+        dIdx++;
+      }
+    }
+    this.showBanner('🏟️ ENTRENAMIENTO LIBRE', 'PRUEBA COMBOS CON LOS 2 DUMMIES Y SÚPER TIROS', 2.0, '#38bdf8');
+  }
+
+  /** Devuelve el balón inmediatamente al pie del capitán en Entrenamiento Libre */
+  public practiceGiveBall(): void {
+    if (!this.practiceMode) return;
+    const cap = this.getUserCaptain();
+    this.giveBallTo(cap);
+    this.spawnImpact(cap.x, cap.y, cap.z + 8, '#38bdf8', '#ffffff', 0.85, '⚽ ¡LISTO!', 0);
+    audio.blip();
+  }
+
+  /** Llena la barra de Súper Tiro al 100% al instante en Entrenamiento Libre */
+  public practiceFillSuper(): void {
+    if (!this.practiceMode) return;
+    this.superCharge[0] = GAME_CONFIG.SUPER_MAX;
+    this.superFlashTimer[0] = 0.45;
+    audio.confirm();
+  }
+
   private addSuperCharge(team: 0 | 1, amount: number): void {
     const prev = this.superCharge[team];
     const hasComboStar =
       team === 0 &&
       this.players.some((pl) => pl.teamIndex === 0 && pl.recruitTrait === 'combo' && pl.koTimer <= 0);
-    const boosted = hasComboStar ? amount * 1.3 : amount;
+    let boosted = hasComboStar ? amount * 1.3 : amount;
+    if (this.isHypeMode) boosted *= 1.3;
     this.superCharge[team] = Math.min(GAME_CONFIG.SUPER_MAX, prev + boosted);
     if (amount >= 10) {
       this.superFlashTimer[team] = 0.35;
@@ -817,6 +900,28 @@ export class GameEngine {
     this.banner = { text, subtext, timer: duration, color };
   }
 
+  /** Limpia inmediatamente cualquier estado de carga/apuntado activo (tras gol, saque, pausa o entretiempo) */
+  public clearChargeStates(): void {
+    for (let t = 0; t < 2; t++) {
+      this.grabChargeState[t].active = false;
+      this.grabChargeState[t].chargeTime = 0;
+      this.slideChargeState[t].active = false;
+      this.slideChargeState[t].chargeTime = 0;
+      this.shotAimState[t].active = false;
+      this.shotAimState[t].chargeTime = 0;
+      this.passAimState[t].active = false;
+      this.passAimState[t].holdTime = 0;
+    }
+    for (const p of this.players) {
+      p.grabChargeRatio = 0;
+      p.slideChargeRatio = 0;
+      p.tacticalTargetX = undefined;
+      p.tacticalTargetY = undefined;
+      p.tacticalTimer = 0;
+    }
+    this.selectedTacticalAllyId = null;
+  }
+
   public update(dt: number, input: InputSnapshot, p2Input?: InputSnapshot): void {
     if (this.shakeTimer > 0) this.shakeTimer = Math.max(0, this.shakeTimer - dt);
     if (this.superFlashTimer[0] > 0) this.superFlashTimer[0] = Math.max(0, this.superFlashTimer[0] - dt);
@@ -833,21 +938,25 @@ export class GameEngine {
     }
 
     if (this.phase === 'paused') {
+      this.clearChargeStates();
       if (input.startJustPressed) this.phase = 'playing';
       return;
     }
 
     if (this.phase === 'playing' && input.startJustPressed) {
       this.phase = 'paused';
+      this.clearChargeStates();
       audio.blip();
       return;
     }
 
     if (this.phase === 'halftime' || this.phase === 'fulltime') {
+      this.clearChargeStates();
       return;
     }
 
     if (this.phase === 'kickoff') {
+      this.clearChargeStates();
       this.phaseTimer -= dt;
       this.players.forEach((p) => (p.animTime += dt));
       if (this.phaseTimer <= 0) {
@@ -860,10 +969,13 @@ export class GameEngine {
     }
 
     if (this.phase === 'goal') {
+      this.clearChargeStates();
+      const effDt = this.goalSlowMoTimer > 0 ? dt * 0.28 : dt;
+      if (this.goalSlowMoTimer > 0) this.goalSlowMoTimer = Math.max(0, this.goalSlowMoTimer - dt);
       this.phaseTimer -= dt;
-      this.updateBall(dt);
+      this.updateBall(effDt);
       this.players.forEach((p) => {
-        p.animTime += dt;
+        p.animTime += effDt;
         if (p.koTimer > 0) {
           p.state = 'ko';
         } else if (p.teamIndex === this.lastScorerTeam) {
@@ -886,8 +998,22 @@ export class GameEngine {
     }
 
     // --- FASE PLAYING ---
-    if (!this.isGoldenGoal) {
+    if (this.practiceMode) {
+      // En entrenamiento libre el reloj no corre y la barra solo recarga extra cuando TÚ tienes el balón!
+      if (this.getUserCaptain().hasBall) {
+        this.addSuperCharge(0, 14 * dt);
+      }
+    } else if (!this.isGoldenGoal) {
       this.clockSec -= dt;
+      // ¡MODO HYPE en los últimos 30 segundos del 2do tiempo!
+      if (this.half === 2 && this.clockSec <= 30 && this.clockSec > 0) {
+        this.isHypeMode = true;
+        if (!this.hypeBannerShown) {
+          this.hypeBannerShown = true;
+          this.showBanner('🔥 ¡ÚLTIMOS 30 SEGUNDOS!', 'MODO HYPE · SÚPER TIRO +30% MÁS RÁPIDO', 1.85, '#f97316');
+          audio.confirm();
+        }
+      }
       if (this.clockSec > 0 && this.clockSec <= 10) {
         const secNum = Math.ceil(this.clockSec);
         if (secNum < this.lastCountdownSec) {
@@ -1039,9 +1165,36 @@ export class GameEngine {
           if (st.cooldown <= 0) {
             st.active = true;
             st.timer = 5.5;
-            st.dirX = Math.random() < 0.5 ? 1 : -1;
-            st.dirY = (Math.random() - 0.5) * 0.5;
-            this.showBanner('🏜️ ¡TORMENTA DE ARENA!', st.dirX > 0 ? 'VIENTO FUERTE ➔' : '⬅ VIENTO FUERTE', 1.6, '#f59e0b');
+            if (this.lastSandstormDir) {
+              // Siguiente tormenta SIEMPRE en dirección opuesta exacta para que sea 100% parejo!
+              st.dirX = -this.lastSandstormDir.x;
+              st.dirY = -this.lastSandstormDir.y;
+              this.lastSandstormDir = null;
+            } else {
+              const dirs = [
+                { x: 1, y: 0 },
+                { x: -1, y: 0 },
+                { x: 0, y: 1 },
+                { x: 0, y: -1 },
+                { x: 0.78, y: 0.62 },
+                { x: -0.78, y: -0.62 },
+                { x: 0.78, y: -0.62 },
+                { x: -0.78, y: 0.62 },
+              ];
+              const pick = dirs[Math.floor(Math.random() * dirs.length)];
+              st.dirX = pick.x;
+              st.dirY = pick.y;
+              this.lastSandstormDir = { x: pick.x, y: pick.y };
+            }
+            const arrow =
+              Math.abs(st.dirX) > 0.3 && Math.abs(st.dirY) > 0.3
+                ? st.dirX > 0
+                  ? st.dirY > 0 ? '↘ VIENTO DIAGONAL' : '↗ VIENTO DIAGONAL'
+                  : st.dirY > 0 ? '↙ VIENTO DIAGONAL' : '↖ VIENTO DIAGONAL'
+                : Math.abs(st.dirX) >= Math.abs(st.dirY)
+                  ? st.dirX > 0 ? 'VIENTO FUERTE ➔' : '⬅ VIENTO FUERTE'
+                  : st.dirY > 0 ? '⬇ VIENTO FUERTE' : '⬆ VIENTO FUERTE';
+            this.showBanner('🏜️ ¡TORMENTA DE ARENA!', arrow, 1.6, '#f59e0b');
           }
         }
       }
@@ -1157,96 +1310,102 @@ export class GameEngine {
     }
   }
 
-  /** Tornado ambiental exclusivo de Tierra y Piedras: cruza lentamente levantando a todos (excepto arqueros!) */
+  /** 2 Tornados ambientales en Tierra y Piedras: alternan dirección contraria en cada oleada, quitan 1 raya y aturden igual que un rayo! */
   private updateFieldTornado(dt: number): void {
     if (this.pitch.id !== 'rocks') return;
-    if (!this.fieldTornado) {
+    if (this.fieldTornados.length === 0) {
       this.tornadoSpawnTimer -= dt;
       if (this.tornadoSpawnTimer <= 0) {
-        const fromLeft = Math.random() < 0.5;
-        const diagonal = Math.random() < 0.55;
-        const startX = fromLeft ? GAME_CONFIG.FIELD_LEFT - 16 : GAME_CONFIG.FIELD_RIGHT + 16;
-        const startY = diagonal
-          ? Math.random() < 0.5
-            ? GAME_CONFIG.FIELD_TOP + 16
-            : GAME_CONFIG.FIELD_BOTTOM - 16
-          : GAME_CONFIG.FIELD_TOP + 26 + Math.random() * (GAME_CONFIG.FIELD_BOTTOM - GAME_CONFIG.FIELD_TOP - 52);
-
-        const targetX = fromLeft ? GAME_CONFIG.FIELD_RIGHT + 24 : GAME_CONFIG.FIELD_LEFT - 24;
-        const targetY = diagonal
-          ? startY < GAME_CONFIG.WORLD_H / 2
-            ? GAME_CONFIG.FIELD_BOTTOM - 14
-            : GAME_CONFIG.FIELD_TOP + 14
-          : startY;
-
-        const dx = targetX - startX;
-        const dy = targetY - startY;
-        const len = Math.hypot(dx, dy) || 1;
-        const speed = 46; // Velocidad moderada/lenta para poder verlo venir y esquivarlo!
-        this.fieldTornado = {
-          x: startX,
-          y: startY,
-          vx: (dx / len) * speed,
-          vy: (dy / len) * speed,
-          radius: 46, // Tornado grande que abarca mucho más espacio en la cancha!
+        let dirX: number;
+        let dirY: number;
+        if (this.lastTornadoDir) {
+          dirX = -this.lastTornadoDir.dx;
+          dirY = -this.lastTornadoDir.dy;
+          this.lastTornadoDir = null;
+        } else {
+          const dirs = [
+            { dx: 1, dy: 0 },
+            { dx: -1, dy: 0 },
+            { dx: 0.78, dy: 0.62 },
+            { dx: -0.78, dy: -0.62 },
+            { dx: 0.78, dy: -0.62 },
+            { dx: -0.78, dy: 0.62 },
+          ];
+          const pick = dirs[Math.floor(Math.random() * dirs.length)];
+          dirX = pick.dx;
+          dirY = pick.dy;
+          this.lastTornadoDir = { dx: dirX, dy: dirY };
+        }
+        const speed = 46;
+        const midY = (GAME_CONFIG.FIELD_TOP + GAME_CONFIG.FIELD_BOTTOM) * 0.5;
+        const spawnOne = (offsetY: number, staggerX: number): FieldTornado => {
+          const sx = dirX >= 0 ? GAME_CONFIG.FIELD_LEFT - 18 - staggerX : GAME_CONFIG.FIELD_RIGHT + 18 + staggerX;
+          const sy = clamp(midY + offsetY, GAME_CONFIG.FIELD_TOP + 22, GAME_CONFIG.FIELD_BOTTOM - 22);
+          return { x: sx, y: sy, vx: dirX * speed, vy: dirY * speed, radius: 42 };
         };
-        this.showBanner('🌪️ ¡TORNADO GIGANTE!', '¡ESQUÍVALO O SALDRÁS VOLANDO!', 1.25, '#38bdf8');
+        this.fieldTornados = [spawnOne(-44, 0), spawnOne(44, 48)];
+        this.fieldTornado = this.fieldTornados[0];
+        this.showBanner('🌪️ ¡DOBLE TORNADO!', '¡ESQUÍVALOS O QUEDARÁS ATURDIDO!', 1.35, '#38bdf8');
         audio.hurricane();
       }
       return;
     }
 
-    const tor = this.fieldTornado;
-    tor.x += tor.vx * dt;
-    tor.y += tor.vy * dt;
+    for (let ti = this.fieldTornados.length - 1; ti >= 0; ti--) {
+      const tor = this.fieldTornados[ti];
+      tor.x += tor.vx * dt;
+      tor.y += tor.vy * dt;
 
-    // Levanta por los aires a cualquier jugador de campo que toque y le quita 1 punto (¡a los arqueros NO les hace nada!)
-    for (const p of this.players) {
-      if (p.isKeeper || p.koTimer > 0 || p.tornadoCooldown > 0) continue;
-      if (Math.hypot(p.x - tor.x, p.y - tor.y) < tor.radius) {
-        p.tornadoCooldown = 1.6;
-        p.vz = 230;
-        const flingAngle = Math.random() * Math.PI * 2;
-        p.vx = Math.cos(flingAngle) * 125;
-        p.vy = Math.sin(flingAngle) * 115;
-        p.flashTimer = 0.25;
-        // Quita 1 punto (1 raya); si pierde el 3er punto queda KO hasta recargar!
-        p.hp = Math.max(0, p.hp - Math.ceil(p.maxHp / 3));
-        if (p.hp <= 0) {
-          p.koTimer = GAME_CONFIG.KO_DURATION;
-          p.state = 'ko';
-          p.stateTimer = 0;
-          audio.ko();
-        } else {
-          p.state = 'hurt';
-          p.stateTimer = 1.0;
-          audio.jump();
+      // Levanta a cualquier jugador de campo que toque, le quita 1 punto (1 raya) y lo inhabilita 3s (igual que el rayo!)
+      for (const p of this.players) {
+        if (p.isKeeper || p.koTimer > 0 || p.tornadoCooldown > 0) continue;
+        if (Math.hypot(p.x - tor.x, p.y - tor.y) < tor.radius) {
+          p.tornadoCooldown = 3.2;
+          p.vz = 215;
+          const flingAngle = Math.random() * Math.PI * 2;
+          p.vx = Math.cos(flingAngle) * 115;
+          p.vy = Math.sin(flingAngle) * 105;
+          p.flashTimer = 0.3;
+          p.hp = Math.max(0, p.hp - this.oneBarDamage(p));
+          if (p.hp <= 0) {
+            p.koTimer = GAME_CONFIG.KO_DURATION;
+            p.state = 'ko';
+            p.stateTimer = 0;
+            audio.ko();
+          } else {
+            p.shockTimer = 3.0;
+            p.state = 'hurt';
+            p.stateTimer = 3.0;
+            audio.tackle();
+          }
+          if (p.hasBall) {
+            p.hasBall = false;
+            this.ball.ownerId = null;
+            this.ball.vx = Math.cos(flingAngle) * 90;
+            this.ball.vy = Math.sin(flingAngle) * 90;
+            this.ball.vz = 145;
+          }
+          this.shakeTimer = Math.max(this.shakeTimer, 0.14);
         }
-        if (p.hasBall) {
-          p.hasBall = false;
-          this.ball.ownerId = null;
-          this.ball.vx = Math.cos(flingAngle) * 90;
-          this.ball.vy = Math.sin(flingAngle) * 90;
-          this.ball.vz = 150;
-        }
-        this.shakeTimer = Math.max(this.shakeTimer, 0.14);
+      }
+
+      if (this.ball.ownerId === null && Math.hypot(this.ball.x - tor.x, this.ball.y - tor.y) < tor.radius) {
+        this.ball.vz = Math.max(this.ball.vz, 130);
+      }
+
+      if (
+        tor.x < GAME_CONFIG.FIELD_LEFT - 95 ||
+        tor.x > GAME_CONFIG.FIELD_RIGHT + 95 ||
+        tor.y < GAME_CONFIG.FIELD_TOP - 80 ||
+        tor.y > GAME_CONFIG.FIELD_BOTTOM + 80
+      ) {
+        this.fieldTornados.splice(ti, 1);
       }
     }
 
-    // También eleva el balón si está suelto dentro del tornado
-    if (this.ball.ownerId === null && Math.hypot(this.ball.x - tor.x, this.ball.y - tor.y) < tor.radius) {
-      this.ball.vz = Math.max(this.ball.vz, 130);
-    }
-
-    // Desaparece al salir de la cancha y programa el siguiente
-    if (
-      tor.x < GAME_CONFIG.FIELD_LEFT - 45 ||
-      tor.x > GAME_CONFIG.FIELD_RIGHT + 45 ||
-      tor.y < GAME_CONFIG.FIELD_TOP - 45 ||
-      tor.y > GAME_CONFIG.FIELD_BOTTOM + 45
-    ) {
-      this.fieldTornado = null;
-      this.tornadoSpawnTimer = 24 + Math.random() * 14;
+    this.fieldTornado = this.fieldTornados[0] ?? null;
+    if (this.fieldTornados.length === 0) {
+      this.tornadoSpawnTimer = 22 + Math.random() * 12;
     }
   }
 
@@ -1366,27 +1525,30 @@ export class GameEngine {
     if (cap.koTimer <= 0 && cap.frozenTimer <= 0 && cap.state !== 'slide' && cap.state !== 'shoulder' && cap.state !== 'hurricane') {
       const inSandPit = cap.z <= 2 && this.getSandPitAt(cap.x, cap.y) !== null;
       const isChargingShot = this.shotAimState[teamIndex].active;
+      const shotChargeTier = isChargingShot
+        ? Math.min(3, Math.floor(this.shotAimState[teamIndex].chargeTime / 2))
+        : 0;
+      const shotChargeSpeedMult =
+        shotChargeTier >= 3 ? 0.38 : shotChargeTier === 2 ? 0.46 : shotChargeTier === 1 ? 0.58 : 0.72;
       const grabChargeCur = this.grabChargeState[teamIndex];
       const slideChargeCur = this.slideChargeState[teamIndex];
       const isChargingTackle = grabChargeCur.active || slideChargeCur.active;
       const isTackleMaxCharged =
         (grabChargeCur.active && grabChargeCur.chargeTime >= 0.93) ||
         (slideChargeCur.active && slideChargeCur.chargeTime >= 0.93);
-      // Al saltar con el balón avanza mucho menos horizontalmente (0.42x) que corriendo (0.78x).
+      // Salto corto con balón mantiene la velocidad normal de dominio (0.78x) para esquivar golpes ágilmente!
+      // Al cargar Súper Tiro con B sostenido (3 cargas cada 2s), cada carga reduce progresivamente la corrida (0.72 -> 0.58 -> 0.46 -> 0.38).
       // Cuando el agarre o la barrida ya están cargados al MÁXIMO, el jugador corre notablemente más lento (0.44x)!
       // En baches de arena solo reduce ~18% (0.82x).
-      const baseCarrySpeed =
-        cap.hasBall && cap.z > 0.5
-          ? cap.speed * 0.42
-          : isTackleMaxCharged
-            ? cap.speed * 0.44
-            : isChargingShot
-              ? cap.speed * 0.58
-              : isChargingTackle
-                ? cap.speed * 0.74
-                : cap.hasBall
-                  ? cap.speed * 0.78
-                  : cap.speed;
+      const baseCarrySpeed = isTackleMaxCharged
+        ? cap.speed * 0.44
+        : isChargingShot
+          ? cap.speed * shotChargeSpeedMult
+          : isChargingTackle
+            ? cap.speed * 0.74
+            : cap.hasBall
+              ? cap.speed * 0.78
+              : cap.speed;
       const moveSpeed = inSandPit ? baseCarrySpeed * 0.82 : baseCarrySpeed;
       const targetVx = input.dx * moveSpeed;
       const targetVy = input.dy * moveSpeed;
@@ -1424,14 +1586,30 @@ export class GameEngine {
     }
 
     // --- SALTO: 2 botones juntos, arrastrar A hacia arriba (siempre), o arrastrar B hacia arriba SIN balón! ---
-    const wantJump = input.abJustPressed || (!cap.hasBall && Boolean(input.bSwipeUpJustPressed));
+    // Si ya está cargando barrida (A) o agarre (B), NO debe salir salto accidental!
+    const isChargingSlideOrGrab =
+      (this.slideChargeState[teamIndex].active && this.slideChargeState[teamIndex].chargeTime >= 0.14) ||
+      (this.grabChargeState[teamIndex].active && this.grabChargeState[teamIndex].chargeTime >= 0.14);
+    const wantJump =
+      !isChargingSlideOrGrab &&
+      (input.abJustPressed || (!cap.hasBall && Boolean(input.bSwipeUpJustPressed)));
     if (wantJump && cap.koTimer <= 0 && cap.z <= 0.5 && cap.state !== 'slide') {
-      this.shotAimState[teamIndex].active = false;
-      this.shotAimState[teamIndex].chargeTime = 0;
-      cap.vz = cap.hasBall ? GAME_CONFIG.PLAYER_JUMP_BALL_VEL : GAME_CONFIG.PLAYER_JUMP_VEL;
-      cap.state = 'jump';
-      audio.jump();
-      return;
+      if (cap.hasBall && this.ballJumpCooldown[teamIndex] > 0) {
+        // Salto corto con balón aún en enfriamiento (CD 4.5s)
+      } else {
+        this.shotAimState[teamIndex].active = false;
+        this.shotAimState[teamIndex].chargeTime = 0;
+        if (cap.hasBall) {
+          // Salto corto táctico para esquivar barrida/agarre manteniendo velocidad de dominio (CD 4.5s)
+          cap.vz = GAME_CONFIG.PLAYER_JUMP_BALL_VEL * 0.72;
+          this.ballJumpCooldown[teamIndex] = 4.5;
+        } else {
+          cap.vz = GAME_CONFIG.PLAYER_JUMP_VEL;
+        }
+        cap.state = 'jump';
+        audio.jump();
+        return;
+      }
     }
 
     // --- ACCIONES EN EL AIRE (A = Cabezazo/Plancha, B = Chilena/Batidora, C = Pase aéreo) ---
@@ -1445,9 +1623,12 @@ export class GameEngine {
     ) {
       if (input.bJustPressed || input.aJustPressed || cAny) {
         const distToBall = Math.hypot(this.ball.x - cap.x, this.ball.y - cap.y);
+        const justReleasedBySelf =
+          this.lastReleasedByPlayerId === cap.id && this.lastReleasedLockTimer > 0;
         const canAerialShot =
           cap.hasBall ||
-          (!this.ball.superType &&
+          (!justReleasedBySelf &&
+            !this.ball.superType &&
             this.ball.pickupCooldown <= 0 &&
             distToBall < 44 &&
             Math.abs(this.ball.z - cap.z) < 42);
@@ -1521,10 +1702,18 @@ export class GameEngine {
       }
 
       if (input.bHeld && cap.z <= 0.5) {
+        const prevTier = aim.active ? Math.min(3, Math.floor(aim.chargeTime / 2)) : 0;
         aim.active = true;
         aim.chargeTime += dt;
-        // ¡Dejar B unido recarga la barra de Súper Tiro progresivamente (+28%/s)!
-        this.addSuperCharge(teamIndex, 28 * dt);
+        const newTier = Math.min(3, Math.floor(aim.chargeTime / 2));
+        // ¡Sistema híbrido: dejar B unido en espacios libres suma 1 carga cada 2s (3 cargas = Súper Tiro listo).
+        // Visualmente NO altera los orbes de la Batidora; internamente cada 2 cargas de B sostenido equivalen a +1 carga oculta de Batidora al disparar!
+        if (newTier > prevTier) {
+          this.addSuperCharge(teamIndex, 34);
+          const label = newTier >= 3 ? '🔥 ¡CARGA 3/3!' : `⚡ CARGA ${newTier}/3`;
+          this.spawnImpact(cap.x, cap.y, cap.z + 10, '#facc15', '#ffffff', 0.95 + newTier * 0.15, label, 0);
+          audio.grabMaxReady();
+        }
 
         // Dirección manual del tiro: prioridad al arrastre del dedo en B, luego joystick izquierdo, luego hacia el arco
         if (input.bAimActive && (Math.abs(input.bAimX ?? 0) > 0.05 || Math.abs(input.bAimY ?? 0) > 0.05)) {
@@ -1543,12 +1732,14 @@ export class GameEngine {
         }
       } else if (aim.active && (input.bReleased || !input.bHeld)) {
         // ¡Al soltar B dispara el tiro exactamente hacia la dirección apuntada!
+        // Cada 2 cargas de B sostenido (4s) equivale internamente a +1 carga oculta de Batidora al evaluar el Súper Tiro!
         const fireDx = aim.dx;
         const fireDy = aim.dy;
+        const holdBonusOrbs = Math.floor(Math.min(3, Math.floor(aim.chargeTime / 2)) / 2);
         aim.active = false;
         aim.chargeTime = 0;
-        const useSuper = this.canUseSuperShot(cap);
-        this.shootBall(cap, fireDx, fireDy, useSuper, capInPit, true);
+        const useSuper = this.canUseSuperShot(cap, holdBonusOrbs);
+        this.shootBall(cap, fireDx, fireDy, useSuper, capInPit, true, holdBonusOrbs);
         return;
       }
 
@@ -1603,7 +1794,10 @@ export class GameEngine {
     }
 
     // --- REMATE / PASE DE PRIMERA sin dejarla caer cuando viene un pase hacia ti! ---
+    const justReleasedBySelf =
+      this.lastReleasedByPlayerId === cap.id && this.lastReleasedLockTimer > 0;
     if (
+      !justReleasedBySelf &&
       !cap.hasBall &&
       ballOwner === null &&
       !this.ball.superType &&
@@ -1650,11 +1844,28 @@ export class GameEngine {
         grabCharge.chargeTime = 0;
         slideCharge.active = true;
         slideCharge.chargeTime = Math.min(1.1, slideCharge.chargeTime + dt);
+        // Dirección manual 360° de la barrida (arrastre en botón A -> joystick izquierdo -> dirección actual)
+        if (input.aAimActive && (Math.abs(input.aAimX ?? 0) > 0.05 || Math.abs(input.aAimY ?? 0) > 0.05)) {
+          slideCharge.dx = input.aAimX ?? cap.facing;
+          slideCharge.dy = input.aAimY ?? 0;
+        } else if (Math.hypot(input.dx, input.dy) > 0.15) {
+          const dlen = Math.hypot(input.dx, input.dy) || 1;
+          slideCharge.dx = input.dx / dlen;
+          slideCharge.dy = input.dy / dlen;
+        } else if (slideCharge.chargeTime <= dt * 2) {
+          slideCharge.dx = cap.facing;
+          slideCharge.dy = 0;
+        }
+        if (Math.abs(slideCharge.dx) > 0.15) {
+          cap.facing = slideCharge.dx > 0 ? 1 : -1;
+        }
       } else if (slideCharge.active && (input.aReleased || !input.aHeld)) {
         const chargeRatio = Math.min(1, slideCharge.chargeTime / 0.95);
+        const sdx = slideCharge.dx;
+        const sdy = slideCharge.dy;
         slideCharge.active = false;
         slideCharge.chargeTime = 0;
-        this.startSlideTackle(cap, input.dx, input.dy, chargeRatio);
+        this.startSlideTackle(cap, sdx, sdy, chargeRatio);
         this.commandNearestTeammatePress();
       } else if (input.aJustPressed) {
         grabCharge.active = false;
@@ -1668,11 +1879,28 @@ export class GameEngine {
         slideCharge.chargeTime = 0;
         grabCharge.active = true;
         grabCharge.chargeTime = Math.min(1.1, grabCharge.chargeTime + dt);
+        // Dirección manual 360° del agarre (arrastre en botón B -> joystick izquierdo -> dirección actual)
+        if (input.bAimActive && (Math.abs(input.bAimX ?? 0) > 0.05 || Math.abs(input.bAimY ?? 0) > 0.05)) {
+          grabCharge.dx = input.bAimX ?? cap.facing;
+          grabCharge.dy = input.bAimY ?? 0;
+        } else if (Math.hypot(input.dx, input.dy) > 0.15) {
+          const dlen = Math.hypot(input.dx, input.dy) || 1;
+          grabCharge.dx = input.dx / dlen;
+          grabCharge.dy = input.dy / dlen;
+        } else if (grabCharge.chargeTime <= dt * 2) {
+          grabCharge.dx = cap.facing;
+          grabCharge.dy = 0;
+        }
+        if (Math.abs(grabCharge.dx) > 0.15) {
+          cap.facing = grabCharge.dx > 0 ? 1 : -1;
+        }
       } else if (grabCharge.active && (input.bReleased || !input.bHeld)) {
         const chargeRatio = Math.min(1, grabCharge.chargeTime / 0.95);
+        const gdx = grabCharge.dx;
+        const gdy = grabCharge.dy;
         grabCharge.active = false;
         grabCharge.chargeTime = 0;
-        this.startShoulderTackle(cap, input.dx, input.dy, chargeRatio);
+        this.startShoulderTackle(cap, gdx, gdy, chargeRatio);
         this.commandNearestTeammatePress();
       } else if (input.bJustPressed) {
         grabCharge.active = false;
@@ -1716,10 +1944,10 @@ export class GameEngine {
     const isIce = this.pitch.id === 'ice';
     const charge = clamp(chargeRatio, 0, 1);
     p.state = 'slide';
-    p.stateTimer = GAME_CONFIG.SLIDE_DURATION * (isIce ? 1.45 : 1) * (1 + charge * 0.42);
+    p.stateTimer = GAME_CONFIG.SLIDE_DURATION * (isIce ? 1.24 : 1) * (1 + charge * 0.58);
     p.tackleConnected = false;
     p.slideChargePower = charge;
-    const spdMult = (isIce ? 1.95 : 1.65) * (1 + charge * 0.48);
+    const spdMult = (isIce ? 1.78 : 1.65) * (1 + charge * 0.62);
     p.vx = (dirX / len) * (p.speed * spdMult);
     p.vy = (dirY / len) * (p.speed * spdMult);
     p.facing = p.vx >= 0 ? 1 : -1;
@@ -1737,10 +1965,10 @@ export class GameEngine {
     const isIce = this.pitch.id === 'ice';
     const charge = clamp(chargeRatio, 0, 1);
     p.state = 'shoulder';
-    p.stateTimer = GAME_CONFIG.SHOULDER_DURATION * (isIce ? 1.4 : 1) * (1 + charge * 0.45);
+    p.stateTimer = GAME_CONFIG.SHOULDER_DURATION * (isIce ? 1.22 : 1) * (1 + charge * 0.58);
     p.tackleConnected = false;
     p.grabChargePower = charge;
-    const spdMult = (isIce ? 1.68 : 1.38) * (1 + charge * 0.52);
+    const spdMult = (isIce ? 1.52 : 1.38) * (1 + charge * 0.64);
     p.vx = (dirX / len) * (p.speed * spdMult);
     p.vy = (dirY / len) * (p.speed * spdMult);
     p.facing = p.vx >= 0 ? 1 : -1;
@@ -1874,8 +2102,9 @@ export class GameEngine {
     if (bestMate) {
       this.passBallToTarget(passer, bestMate, highCross);
     } else {
-      const spd = highCross ? 125 : 165;
-      const loft = highCross ? 205 : 42;
+      // Pase por bajo = raso y MUCHO más rápido; pase alto (2 toques C) = globo bombeado sobre defensas!
+      const spd = highCross ? 125 : 255;
+      const loft = highCross ? 215 : 16;
       this.releaseBall(passer, aimX * spd, aimY * spd, loft, null);
       this.addSuperCharge(passer.teamIndex, GAME_CONFIG.SUPER_GAIN_PASS);
       audio.pass();
@@ -1894,10 +2123,11 @@ export class GameEngine {
       const flightTime = (2 * loft) / GAME_CONFIG.GRAVITY; // ~1.48s
       speed = clamp(dist / flightTime, 105, 220);
     } else {
+      // Pase por bajo = raso y MUCHO más veloz; pase alto (2 toques C) = globo alto más lento por encima!
       speed = highCross
-        ? Math.min(145, Math.max(88, dist * 0.85))
-        : Math.min(185, Math.max(115, dist * 1.15));
-      loft = highCross ? 205 : dist > 125 ? 72 : 28;
+        ? Math.min(142, Math.max(85, dist * 0.82))
+        : Math.min(295, Math.max(195, dist * 1.75));
+      loft = highCross ? 215 : 14;
     }
     this.releaseBall(passer, (vx / dist) * speed, (vy / dist) * speed, loft, null);
     passer.facing = vx >= 0 ? 1 : -1;
@@ -1953,7 +2183,8 @@ export class GameEngine {
     dy: number,
     isSuper: boolean,
     isAerial: boolean,
-    manualAim = false
+    manualAim = false,
+    extraHoldBonus = 0
   ): void {
     const attackDir = this.getAttackDir(shooter.teamIndex);
     const goalX = this.getTargetGoalX(shooter.teamIndex);
@@ -1983,7 +2214,7 @@ export class GameEngine {
     shooter.stepsRun = 0;
     shooter.superReady = false;
 
-    if (isSuper && this.canUseSuperShot(shooter)) {
+    if (isSuper && this.canUseSuperShot(shooter, extraHoldBonus)) {
       this.superCharge[shooter.teamIndex] = 0;
       const rawCustomShot = shooter.teamIndex === 0 ? playerProfile.getEquippedSuperShotOverride() : null;
       // ¡El Tiro Corazón SOLO está habilitado para mujeres (♀) y el Tiro Cerveza SOLO para hombres (♂)!
@@ -2007,14 +2238,20 @@ export class GameEngine {
           ? 155
           : superType === 'rocket' || superType === 'rhino'
             ? 120
-            : superType === 'shark'
-              ? 240
-              : 250;
+            : superType === 'eagle'
+              ? 365
+              : superType === 'rock'
+                ? 215
+                : superType === 'mole'
+                  ? 235
+                  : superType === 'shark'
+                    ? 240
+                    : 250;
       const shotUpgraded =
         shooter.teamIndex === 0
           ? playerProfile.isSuperShotUpgraded(superType)
           : (this.teams[1].worldCups ?? 0) > 0;
-      if (shotUpgraded && (superType === 'rocket' || superType === 'spiralbeam')) {
+      if (shotUpgraded && (superType === 'rocket' || superType === 'spiralbeam' || superType === 'eagle')) {
         speed = Math.round(speed * 1.22);
       }
       if (shotUpgraded && superType === 'unicorn') {
@@ -2027,7 +2264,13 @@ export class GameEngine {
         }
       }
       let vz =
-        superType === 'shark' || superType === 'rhino' || superType === 'trex' || superType === 'purpleflame'
+        superType === 'shark' ||
+        superType === 'rhino' ||
+        superType === 'trex' ||
+        superType === 'purpleflame' ||
+        superType === 'rock' ||
+        superType === 'water' ||
+        superType === 'mole'
           ? 0
           : superType === 'phoenix'
             ? 145
@@ -2050,12 +2293,16 @@ export class GameEngine {
       this.ball.superBaseDirX = dirX;
       this.ball.superBaseDirY = dirY;
       this.ball.superTimer = 0;
-      // El Tiro Fénix aguanta 4 puntos; los demás 3 puntos. ¡Al completar las 3 cargas MAX de Batidora suma +1 punto adicional de daño!
-      const bonusPts = this.superPowerBonus[shooter.teamIndex];
+      this.superShotsFired[shooter.teamIndex] += 1;
+      // Todos los Súper Tiros (incluido Fénix tras eclosionar) tienen 3 puntos base + 1 extra si completó 3 cargas efectivas
+      // (orbes de Batidora + 1 carga oculta por cada 2 cargas de B sostenido, sin mostrarlo visualmente en los orbes!).
+      // Hándicap Mundial: en Semifinal y Gran Final, la CPU recibe +1 punto oculto fortificado (4 puntos totales)!
+      const bonusPts = Math.min(3, this.superPowerBonus[shooter.teamIndex] + extraHoldBonus);
       this.superPowerBonus[shooter.teamIndex] = 0;
       this.ball.superBonusLevel = bonusPts;
       const extraDamagePt = bonusPts >= 3 ? 1 : 0;
-      this.ball.superHitsRemaining = (superType === 'phoenix' ? 4 : 3) + extraDamagePt;
+      const isCupLastTwo = shooter.teamIndex === 1 && this.cpuFortifiedSuper;
+      this.ball.superHitsRemaining = 3 + extraDamagePt + (isCupLastTwo ? 1 : 0);
       this.ball.portalUsed = false;
       if (superType === 'phoenix') {
         this.ball.z = 2;
@@ -2177,10 +2424,14 @@ export class GameEngine {
     if (!superType) this.ball.superBonusLevel = 0;
     this.ball.trail = [];
     this.ball.pickupCooldown = 0.16;
+    this.lastReleasedByPlayerId = p.id;
+    this.lastReleasedLockTimer = 0.5;
   }
 
   private giveBallTo(p: PlayerEntity): void {
     const prevOwnerTeam = this.ball.lastTouchTeam;
+    this.lastReleasedByPlayerId = null;
+    this.lastReleasedLockTimer = 0;
     this.players.forEach((pl) => (pl.hasBall = false));
     p.hasBall = true;
     this.ball.ownerId = p.id;
@@ -2312,6 +2563,33 @@ export class GameEngine {
       if (p.isKeeper) {
         this.updateKeeperAI(p);
         continue;
+      }
+
+      // En Entrenamiento Libre, si los Dummies están en modo "Quietos", tanto los 2 dummies rivales como tu aliado
+      // permanecen quietos por defecto (tu aliado solo se mueve si le das orden táctil o te devuelve el pase si se la pasas!).
+      if (this.practiceMode && !this.practiceDummiesActive && !p.isCaptain) {
+        if (p.teamIndex === 1 && p.koTimer > 1.8) p.koTimer = 1.8;
+        if (p.teamIndex === 0 && p.hasBall) {
+          // Si le pasaste el balón al aliado en entrenamiento, te lo devuelve limpio al capitán tras 0.5s!
+          p.vx = 0;
+          p.vy = 0;
+          if (p.aiThinkTimer <= 0) {
+            this.passBallToTarget(p, this.getUserCaptain(), false);
+          }
+          continue;
+        }
+        const hasTacticalOrder = p.teamIndex === 0 && p.tacticalTimer && p.tacticalTimer > 0;
+        if (!hasTacticalOrder) {
+          const distHome = Math.hypot(p.homeX - p.x, p.homeY - p.y);
+          if (p.teamIndex === 1 && distHome > 26 && p.state === 'idle') {
+            this.steerTowards(p, p.homeX, p.homeY, p.speed * 0.55);
+          } else {
+            p.vx *= 0.8;
+            p.vy *= 0.8;
+          }
+          p.facing = p.teamIndex === 1 ? -1 : 1;
+          continue;
+        }
       }
 
       const attackDir = this.getAttackDir(p.teamIndex);
@@ -2644,9 +2922,12 @@ export class GameEngine {
       // Espera ~1.65s para que sus compañeros se abran y busquen espacio libre, luego saca ALTO!
       if (gk.aiThinkTimer <= 0) {
         gk.aiThinkTimer = 1.65;
-        const mates = this.players.filter(
-          (m) => m.teamIndex === gk.teamIndex && !m.isKeeper && m.koTimer <= 0
-        );
+        const mates =
+          this.practiceMode && !this.practiceDummiesActive
+            ? []
+            : this.players.filter(
+                (m) => m.teamIndex === gk.teamIndex && !m.isKeeper && m.koTimer <= 0
+              );
         if (mates.length > 0) {
           // Evaluar qué compañero tiene MÁS espacio libre (más lejos del rival más cercano)
           let bestTarget = mates[0];
@@ -2667,6 +2948,20 @@ export class GameEngine {
           }
           // Saque ALTO bombeado para pasar por encima de rivales sin que lo intercepten fácil!
           this.passBallToTarget(gk, bestTarget, true);
+        } else {
+          // Modo Entrenamiento Libre (o sin compañeros activos): despeja el balón hacia la mitad de la cancha!
+          const midX = (GAME_CONFIG.FIELD_LEFT + GAME_CONFIG.FIELD_RIGHT) * 0.5;
+          const midY = (GAME_CONFIG.FIELD_TOP + GAME_CONFIG.FIELD_BOTTOM) * 0.5;
+          const dx = midX - gk.x;
+          const dy = midY - gk.y;
+          const dist = Math.hypot(dx, dy) || 1;
+          const loft = 165;
+          const flightTime = (2 * loft) / GAME_CONFIG.GRAVITY;
+          const speed = clamp(dist / flightTime, 120, 230);
+          this.releaseBall(gk, (dx / dist) * speed, (dy / dist) * speed, loft, null);
+          gk.state = 'kick';
+          gk.stateTimer = 0.24;
+          audio.kick();
         }
       }
       return;
@@ -2872,6 +3167,9 @@ export class GameEngine {
       if (p.isCaptain && this.dribbleDashCooldown[p.teamIndex] > 0) {
         this.dribbleDashCooldown[p.teamIndex] = Math.max(0, this.dribbleDashCooldown[p.teamIndex] - dt);
       }
+      if (p.isCaptain && this.ballJumpCooldown[p.teamIndex] > 0) {
+        this.ballJumpCooldown[p.teamIndex] = Math.max(0, this.ballJumpCooldown[p.teamIndex] - dt);
+      }
       p.grabChargeRatio =
         p.isCaptain && this.grabChargeState[p.teamIndex].active
           ? Math.min(1, this.grabChargeState[p.teamIndex].chargeTime / 0.95)
@@ -2881,6 +3179,10 @@ export class GameEngine {
           ? Math.min(1, this.slideChargeState[p.teamIndex].chargeTime / 0.95)
           : 0;
       if (p.callPassTimer > 0) p.callPassTimer = Math.max(0, p.callPassTimer - dt);
+      if (p.emoteTimer && p.emoteTimer > 0) {
+        p.emoteTimer = Math.max(0, p.emoteTimer - dt);
+        if (p.emoteTimer <= 0) p.emoteText = undefined;
+      }
       if (p.stealCooldown > 0) p.stealCooldown = Math.max(0, p.stealCooldown - dt);
       if (p.rockCooldown > 0) p.rockCooldown = Math.max(0, p.rockCooldown - dt);
       if (p.tornadoCooldown > 0) p.tornadoCooldown = Math.max(0, p.tornadoCooldown - dt);
@@ -3291,9 +3593,9 @@ export class GameEngine {
         if ((isSlide || p.state === 'shoulder') && p.tackleConnected) {
           continue;
         }
-        const baseTackleRad = this.pitch.id === 'ice' ? 19 : 15;
-        const grabBonusRad = p.state === 'shoulder' ? (p.grabChargePower ?? 0) * 10 : 0;
-        const slideBonusRad = isSlide ? (p.slideChargePower ?? 0) * 9 : 0;
+        const baseTackleRad = this.pitch.id === 'ice' ? 17 : 15;
+        const grabBonusRad = p.state === 'shoulder' ? (p.grabChargePower ?? 0) * 16 : 0;
+        const slideBonusRad = isSlide ? (p.slideChargePower ?? 0) * 15 : 0;
         const hitRadius = isHurricane ? 24 : isDive ? 18 : baseTackleRad + grabBonusRad + slideBonusRad;
         // Si el rival salta en el momento exacto del agarre (other.z > 4), logra esquivarlo!
         const zTolerance = isHurricane ? 42 : isDive ? 28 : isSlide ? 2 : 4;
@@ -3554,6 +3856,12 @@ export class GameEngine {
     if (this.ball.pickupCooldown > 0) {
       this.ball.pickupCooldown = Math.max(0, this.ball.pickupCooldown - dt);
     }
+    if (this.lastReleasedLockTimer > 0) {
+      this.lastReleasedLockTimer = Math.max(0, this.lastReleasedLockTimer - dt);
+      if (this.lastReleasedLockTimer <= 0) {
+        this.lastReleasedByPlayerId = null;
+      }
+    }
 
     const owner = this.getBallOwner();
     if (owner) {
@@ -3674,6 +3982,63 @@ export class GameEngine {
         this.ball.vx = this.ball.superBaseDirX * 235 + perpX * wave * 0.25;
         this.ball.vy = this.ball.superBaseDirY * 235 + perpY * wave * 0.25;
         this.ball.z = Math.min(this.ball.z, 10);
+        this.ball.vz = 0;
+      } else if (this.ball.superType === 'leaf') {
+        // ¡Tiro Hoja: trayectoria curva ondulante veloz envuelta en hojas cortantes!
+        const perpX = -this.ball.superBaseDirY;
+        const perpY = this.ball.superBaseDirX;
+        const weave = Math.sin(this.ball.superTimer * 11) * 95;
+        this.ball.vx = this.ball.superBaseDirX * 255 + perpX * weave * 0.35;
+        this.ball.vy = this.ball.superBaseDirY * 255 + perpY * weave * 0.35;
+        this.ball.z = 8 + Math.sin(this.ball.superTimer * 10) * 4;
+        this.ball.vz = 0;
+      } else if (this.ball.superType === 'wind') {
+        // ¡Tiro Viento: ráfaga potente que EMPUJA Y ALEJA a los rivales cercanos a su paso!
+        this.ball.z = 10;
+        this.ball.vz = 0;
+        const isUpgradedWind =
+          this.ball.lastTouchTeam === 0
+            ? playerProfile.isSuperShotUpgraded('wind')
+            : (this.teams[1].worldCups ?? 0) > 0;
+        const gustRad = isUpgradedWind ? 84 : 62;
+        const gustForce = isUpgradedWind ? 340 : 240;
+        for (const pl of this.players) {
+          if (pl.teamIndex === this.ball.lastTouchTeam || pl.isKeeper || pl.koTimer > 0) continue;
+          const dx = pl.x - this.ball.x;
+          const dy = pl.y - this.ball.y;
+          const d = Math.hypot(dx, dy);
+          if (d > 2 && d < gustRad) {
+            const push = (1 - d / gustRad) * gustForce * dt * 4.2;
+            pl.vx += (dx / d) * push + this.ball.superBaseDirX * push * 0.35;
+            pl.vy += (dy / d) * push;
+          }
+        }
+      } else if (this.ball.superType === 'mole') {
+        // ¡Tiro Topo: se mete DEBAJO DE LA TIERRA hasta el arco y LEVANTA por los aires a los rivales en su camino!
+        this.ball.z = 0;
+        this.ball.vz = 0;
+        const isUpgradedMole =
+          this.ball.lastTouchTeam === 0
+            ? playerProfile.isSuperShotUpgraded('mole')
+            : (this.teams[1].worldCups ?? 0) > 0;
+        const popRad = isUpgradedMole ? 42 : 26;
+        for (const pl of this.players) {
+          if (pl.teamIndex === this.ball.lastTouchTeam || pl.isKeeper || pl.koTimer > 0 || pl.flashTimer > 0) continue;
+          const d = Math.hypot(pl.x - this.ball.x, pl.y - this.ball.y);
+          if (d < popRad && pl.z < 6) {
+            pl.z = 8;
+            pl.vz = 195;
+            pl.state = 'ko';
+            pl.koTimer = 1.6;
+            pl.flashTimer = 0.5;
+            this.spawnImpact(pl.x, pl.y, 4, '#92400e', '#fde68a', 1.15, '🕳️ ¡TOPO!', 0.04);
+          }
+        }
+      } else if (this.ball.superType === 'rock' || this.ball.superType === 'water') {
+        this.ball.z = 2;
+        this.ball.vz = 0;
+      } else if (this.ball.superType === 'eagle' || this.ball.superType === 'prism') {
+        this.ball.z = 12;
         this.ball.vz = 0;
       } else if (this.ball.superType === 'tornado') {
         // ¡Tiro Tornado alto que va DERECHO al arco y CHUPA hacia adentro a los rivales cercanos!
@@ -3834,8 +4199,8 @@ export class GameEngine {
           this.ball.vy = this.ball.superBaseDirY * 245 + perpY * buzz * 0.3;
         }
       } else if (this.ball.superType === 'cactus') {
-        // Fase 1 (0..1.30s): ¡El cactus gigante brota rompiendo el suelo! -> Fase 2: ¡sale disparado girando con espinas!
-        if (this.ball.superTimer < 1.3) {
+        // Fase 1 (0..0.85s): ¡El cactus gigante brota rompiendo el suelo (invulnerable)! -> Fase 2: ¡sale disparado girando con espinas!
+        if (this.ball.superTimer < 0.85) {
           this.ball.vx = 0;
           this.ball.vy = 0;
           this.ball.vz = 0;
@@ -3848,8 +4213,8 @@ export class GameEngine {
             audio.superShot();
           }
           this.ball.z = 6;
-          this.ball.vx = this.ball.superBaseDirX * 255;
-          this.ball.vy = this.ball.superBaseDirY * 255;
+          this.ball.vx = this.ball.superBaseDirX * 260;
+          this.ball.vy = this.ball.superBaseDirY * 260;
         }
       } else {
         // Bomba, Congelador, Bola Disco: impulso constante garantizado hasta la portería!
@@ -3919,7 +4284,12 @@ export class GameEngine {
           this.ball.vy *= this.pitch.ballFriction;
         }
       }
-      if (Math.hypot(this.ball.vx, this.ball.vy) < 40) {
+      const isSuperStartup =
+        (this.ball.superType === 'cactus' && this.ball.superTimer < 0.85) ||
+        (this.ball.superType === 'phoenix' && this.ball.superTimer < 0.95) ||
+        (this.ball.superType === 'bees' && this.ball.superTimer < 0.75) ||
+        (this.ball.superType === 'meteor' && this.ball.superTimer < 1.55);
+      if (!isSuperStartup && Math.hypot(this.ball.vx, this.ball.vy) < 40) {
         this.ball.superType = null;
         this.ball.trail = [];
       }
@@ -3945,11 +4315,17 @@ export class GameEngine {
     }
 
     // Intercepción / atajada del arquero / impacto con jugadores
-    if (this.ball.pickupCooldown <= 0 && this.phase === 'playing') {
+    const isSuperInvulnerableStartup =
+      (this.ball.superType === 'phoenix' && this.ball.superTimer < 0.95) ||
+      (this.ball.superType === 'cactus' && this.ball.superTimer < 0.85) ||
+      (this.ball.superType === 'bees' && this.ball.superTimer < 0.75);
+    if (!isSuperInvulnerableStartup && this.ball.pickupCooldown <= 0 && this.phase === 'playing') {
       const ballSpeed = Math.hypot(this.ball.vx, this.ball.vy);
       for (const p of this.players) {
         // Un jugador aturdido, KO, sin rayas, congelado, agarrado o lanzado NO puede cabecear ni tocar el balón!
         if (this.isIncapacitated(p) || p.stealCooldown > 0) continue;
+        // Quien acaba de soltar el pase/tiro no puede volver a golpearlo ni atraparlo inmediatamente!
+        if (p.id === this.lastReleasedByPlayerId && this.lastReleasedLockTimer > 0) continue;
         const dist = Math.hypot(p.x - this.ball.x, p.y - this.ball.y);
         const jumpingIntoMeteor = this.ball.superType === 'meteor' && p.z > 2;
         const isGiantBowling = this.ball.superType === 'bowling';
@@ -4306,7 +4682,7 @@ export class GameEngine {
 
           this.giveBallTo(p);
           if (p.isKeeper) {
-            p.aiThinkTimer = 1.65;
+            p.aiThinkTimer = this.practiceMode ? 0.65 : 1.65;
           }
           audio.pass();
           break;
@@ -4401,9 +4777,11 @@ export class GameEngine {
 
   private scoreGoal(scoringTeam: 0 | 1, goalSide: 'left' | 'right'): void {
     this.score[scoringTeam] += 1;
+    const wasSuperGoal = Boolean(this.ball.superType);
     this.lastScorerTeam = scoringTeam;
     this.phase = 'goal';
-    this.phaseTimer = 2.1;
+    this.phaseTimer = wasSuperGoal ? 2.45 : 2.1;
+    this.goalSlowMoTimer = wasSuperGoal ? 0.65 : 0;
     this.ball.ownerId = null;
     this.ball.superType = null;
     this.ball.vx *= 0.25;

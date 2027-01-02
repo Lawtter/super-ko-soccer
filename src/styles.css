@@ -2035,6 +2035,532 @@ body.in-match .btn-help-pill {
   100% { transform: scale(1.36); opacity: 0; }
 }
 
+/* --- MEZCLADOR DE AUDIO INDEPENDIENTE (EN MENÚ DE PAUSA) --- */
+.audio-mixer-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.audio-ch-btn {
+  padding: 9px 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(15, 23, 42, 0.65);
+  color: #94a3b8;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.audio-ch-btn.active {
+  border-color: rgba(56, 189, 248, 0.72);
+  background: rgba(14, 116, 144, 0.34);
+  color: #e0f2fe;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.25);
+}
+
+/* --- MINI DEMOS ANIMADAS EN GUÍA DE ENTRENAMIENTO --- */
+.help-demo {
+  position: relative;
+  height: 46px;
+  border-radius: 10px;
+  margin-bottom: 8px;
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.86), rgba(30, 41, 59, 0.68));
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  overflow: hidden;
+}
+.hd-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 900;
+  color: #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+.hd-a { background: #16a34a; border: 1.5px solid #bbf7d0; }
+.hd-b { background: #0284c7; border: 1.5px solid #bae6fd; }
+.hd-c { background: #ca8a04; border: 1.5px solid #fef08a; }
+.hd-tag {
+  font-size: 10px;
+  font-weight: 900;
+  color: #fde047;
+  letter-spacing: 0.03em;
+}
+.demo-shot .hd-arrow {
+  width: 28px;
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #38bdf8, #facc15);
+  transform-origin: left center;
+  animation: hdAimSwing 1.8s ease-in-out infinite;
+}
+.demo-shot .hd-ball {
+  font-size: 14px;
+  animation: hdBallShoot 1.8s ease-in infinite;
+}
+.demo-pass .hd-pass-low {
+  font-size: 13px;
+  animation: hdPassLow 1.4s linear infinite;
+}
+.demo-pass .hd-pass-high {
+  font-size: 13px;
+  animation: hdPassHigh 1.9s ease-in-out infinite;
+}
+.demo-jump .hd-swipe {
+  color: #fde047;
+  font-weight: 900;
+  animation: hdSwipeUp 1.2s ease-out infinite;
+}
+.demo-jump .hd-jumper {
+  font-size: 16px;
+  animation: hdHop 1.2s ease-in-out infinite;
+}
+.hd-charge-ring {
+  animation: hdChargeGlow 1.3s ease-in-out infinite;
+}
+.demo-spin .hd-cyclone {
+  font-size: 19px;
+  animation: hdSpin 0.9s linear infinite;
+}
+.demo-tactic .hd-dash-line {
+  width: 34px;
+  border-top: 2px dashed #38bdf8;
+}
+.demo-tactic .hd-ally {
+  animation: hdAllyRun 1.8s ease-in-out infinite;
+}
+@keyframes hdAimSwing {
+  0%, 100% { transform: rotate(-22deg) scaleX(0.8); }
+  50% { transform: rotate(18deg) scaleX(1.25); }
+}
+@keyframes hdBallShoot {
+  0%, 60% { transform: translateX(0) scale(1); opacity: 0.9; }
+  100% { transform: translateX(34px) scale(1.2); opacity: 0; }
+}
+@keyframes hdPassLow {
+  0% { transform: translateX(-8px); opacity: 1; }
+  100% { transform: translateX(28px); opacity: 0; }
+}
+@keyframes hdPassHigh {
+  0%, 100% { transform: translate(0, 4px); }
+  50% { transform: translate(12px, -11px); }
+}
+@keyframes hdSwipeUp {
+  0% { transform: translateY(5px); opacity: 0.3; }
+  100% { transform: translateY(-6px); opacity: 1; }
+}
+@keyframes hdHop {
+  0%, 100% { transform: translateY(3px); }
+  45% { transform: translateY(-9px); }
+}
+@keyframes hdChargeGlow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.2); transform: scale(1); }
+  70% { box-shadow: 0 0 12px 3px rgba(250, 204, 21, 0.95); transform: scale(1.12); }
+}
+@keyframes hdSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes hdAllyRun {
+  0%, 20% { transform: translateX(0); }
+  80%, 100% { transform: translateX(28px); }
+}
+
+/* --- BANDERAS MUNDIAL, BOTÓN MEJORAR Y CRÉDITOS ESTILO PELÍCULA --- */
+.wc-flag {
+  display: inline-block;
+  width: 15px;
+  height: 10px;
+  border-radius: 2px;
+  margin-right: 5px;
+  vertical-align: middle;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+.wc-footer {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.wc-btn-shop {
+  padding: 10px 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(250, 204, 21, 0.55);
+  background: linear-gradient(135deg, rgba(161, 98, 7, 0.65), rgba(30, 41, 59, 0.85));
+  color: #fef08a;
+  font-weight: 900;
+  font-size: 13px;
+  cursor: pointer;
+}
+.wc-coronation-cinema {
+  position: relative;
+  width: 100%;
+  min-height: 310px;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #000;
+  border: 1px solid rgba(250, 204, 21, 0.35);
+}
+.wc-cinema-video-phase {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 310px;
+  background: #000;
+}
+.wc-cinema-congrats {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.72);
+  border: 1px solid rgba(250, 204, 21, 0.6);
+  color: #fef08a;
+  font-weight: 900;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.wc-cinema-video {
+  width: 100%;
+  max-height: 58vh;
+  object-fit: cover;
+  display: block;
+}
+.wc-skip-to-credits,
+.wc-replay-video-btn {
+  position: absolute;
+  bottom: 12px;
+  right: 12px;
+  z-index: 4;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(15, 23, 42, 0.8);
+  color: #f8fafc;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.wc-movie-credits {
+  position: relative;
+  width: 100%;
+  height: 320px;
+  background: #000;
+  color: #f8fafc;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.wc-movie-crawl {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  animation: movieCreditsScroll 18s linear infinite;
+}
+.wc-mc-logo {
+  font-size: 24px;
+  font-weight: 900;
+  color: #facc15;
+  letter-spacing: 0.08em;
+}
+.wc-mc-sub {
+  font-size: 12px;
+  color: #94a3b8;
+  letter-spacing: 0.16em;
+}
+.wc-mc-role {
+  font-size: 11px;
+  color: #94a3b8;
+  letter-spacing: 0.14em;
+}
+.wc-mc-name {
+  font-size: 20px;
+  font-weight: 900;
+  color: #ffffff;
+  margin-top: 4px;
+}
+.wc-mc-thanks {
+  font-size: 14px;
+  font-weight: 800;
+  color: #fde047;
+  margin-top: 10px;
+}
+.wc-mc-end {
+  font-size: 13px;
+  letter-spacing: 0.25em;
+  color: #64748b;
+}
+@keyframes movieCreditsScroll {
+  0% { transform: translateY(230px); }
+  100% { transform: translateY(-340px); }
+}
+
+/* --- MISIONES DIARIAS & EMOTES RÁPIDOS --- */
+.btn-missions-pill.has-claim {
+  border-color: rgba(250, 204, 21, 0.9) !important;
+  box-shadow: 0 0 14px rgba(250, 204, 21, 0.55);
+}
+.missions-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+}
+.mission-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+}
+.mission-info {
+  flex: 1;
+}
+.mission-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: #f8fafc;
+}
+.mission-bar {
+  margin-top: 5px;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(51, 65, 85, 0.85);
+  overflow: hidden;
+}
+.mission-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #38bdf8, #facc15);
+}
+.mission-prog {
+  font-size: 10px;
+  color: #94a3b8;
+  margin-top: 3px;
+}
+.mission-claim-btn {
+  padding: 7px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(250, 204, 21, 0.65);
+  background: linear-gradient(135deg, #facc15, #f97316);
+  color: #090d16;
+  font-size: 11px;
+  font-weight: 900;
+  cursor: pointer;
+}
+.mission-claim-btn:disabled {
+  background: rgba(51, 65, 85, 0.65);
+  border-color: rgba(148, 163, 184, 0.25);
+  color: #94a3b8;
+  cursor: default;
+}
+
+.emote-fab-wrap {
+  position: absolute;
+  top: 54px;
+  right: 12px;
+  z-index: 26;
+  display: none;
+  align-items: center;
+  gap: 6px;
+}
+.emote-fab-wrap.visible {
+  display: flex;
+}
+.emote-fab {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.42);
+  background: rgba(15, 23, 42, 0.7);
+  backdrop-filter: blur(8px);
+  color: #fff;
+  font-size: 15px;
+  cursor: pointer;
+}
+.emote-tray {
+  display: none;
+  gap: 5px;
+  padding: 4px 6px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(250, 204, 21, 0.45);
+}
+.emote-tray.open {
+  display: flex;
+}
+.emote-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(30, 41, 59, 0.9);
+  font-size: 15px;
+  cursor: pointer;
+}
+
+/* --- PERFIL DE JUGADOR, LOGOS/ESCUDOS Y RANGO COMPETITIVO --- */
+.profile-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 10px;
+}
+.profile-hero-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+}
+.profile-logo-big {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 30px;
+  border: 2px solid rgba(250, 204, 21, 0.75);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+}
+.profile-nick-input {
+  width: 100%;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  background: rgba(15, 23, 42, 0.88);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 800;
+  outline: none;
+}
+.profile-rank-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(30, 41, 59, 0.85);
+  border: 1px solid rgba(250, 204, 21, 0.45);
+  font-size: 11px;
+  font-weight: 900;
+}
+.profile-stats-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.profile-stat-box {
+  padding: 8px 6px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.65);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  text-align: center;
+}
+.profile-stat-box strong {
+  display: block;
+  font-size: 16px;
+  color: #fde047;
+}
+.profile-stat-box span {
+  font-size: 10px;
+  color: #94a3b8;
+}
+.profile-logos-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.profile-logo-opt {
+  padding: 8px 6px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(148, 163, 184, 0.28);
+  background: rgba(15, 23, 42, 0.72);
+  color: #e2e8f0;
+  font-size: 10px;
+  font-weight: 800;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  cursor: pointer;
+}
+.profile-logo-opt .pl-ico {
+  font-size: 22px;
+}
+.profile-logo-opt.active {
+  border-color: #facc15;
+  background: rgba(161, 98, 7, 0.32);
+  box-shadow: 0 0 12px rgba(250, 204, 21, 0.35);
+}
+
+/* --- MINI BARRA DE ENTRENAMIENTO LIBRE --- */
+.practice-toolbar {
+  position: absolute;
+  top: 52px;
+  left: 12px;
+  z-index: 26;
+  display: none;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.practice-toolbar.visible {
+  display: flex;
+}
+.prac-btn {
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(56, 189, 248, 0.55);
+  background: rgba(15, 23, 42, 0.78);
+  backdrop-filter: blur(8px);
+  color: #e0f2fe;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.prac-btn.active {
+  border-color: #facc15;
+  color: #fef08a;
+  background: rgba(161, 98, 7, 0.55);
+}
+
+/* --- DIAGRAMA VISUAL DEL CONTROL EN GUÍA DE TRUCOS --- */
+.help-controller-banner {
+  margin: 8px 0 12px;
+  width: 100%;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+}
+.help-ctrl-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
 
 /* --- COPA DEL MUNDO: GRUPOS, LLAVE MATA-MATA Y CORONACIÓN (iOS 26 LIQUID GLASS) --- */
 .wc-overlay {

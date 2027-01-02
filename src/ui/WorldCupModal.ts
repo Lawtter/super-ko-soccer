@@ -12,7 +12,12 @@ import { audio } from '../audio/RetroAudio';
 export interface WorldCupModalCallbacks {
   onPlayCurrentMatch: () => void;
   onResetCup: () => void;
+  onOpenShop: () => void;
   onCloseToSelect: () => void;
+}
+
+function renderFlagBadge(colors: [string, string, string]): string {
+  return `<span class="wc-flag" style="background:linear-gradient(180deg, ${colors[0]} 0 33.3%, ${colors[1]} 33.3% 66.6%, ${colors[2]} 66.6% 100%)"></span>`;
 }
 
 export class WorldCupModal {
@@ -52,6 +57,7 @@ export class WorldCupModal {
         </div>
         <div class="wc-body" id="wc-body"></div>
         <div class="wc-footer">
+          <button type="button" class="wc-btn-shop" id="wc-shop-btn">🛍️ MEJORAR EQUIPO / TIRO</button>
           <button type="button" class="wc-btn-play" id="wc-play-btn">⚽ JUGAR PARTIDO</button>
         </div>
       </div>
@@ -65,6 +71,11 @@ export class WorldCupModal {
     this.playBtn = this.overlay.querySelector('#wc-play-btn')!;
     this.resetBtn = this.overlay.querySelector('#wc-reset-btn')!;
     this.closeBtn = this.overlay.querySelector('#wc-close-btn')!;
+    const shopBtn = this.overlay.querySelector('#wc-shop-btn') as HTMLButtonElement | null;
+    shopBtn?.addEventListener('click', () => {
+      audio.blip();
+      this.cbs.onOpenShop();
+    });
 
     this.tabsEl.addEventListener('click', (e) => {
       const btn = (e.target as HTMLElement | null)?.closest('.wc-tab') as HTMLElement | null;
@@ -207,7 +218,7 @@ export class WorldCupModal {
                         return `
                           <tr class="${isMe ? 'me' : ''}${idx < 2 ? ' qual' : idx === 2 ? ' third-row' : ''}">
                             <td>${idx + 1}</td>
-                            <td>${t.name}${stars}</td>
+                            <td>${renderFlagBadge(t.flagColors)}${t.name}${stars}</td>
                             <td>${r.pj}</td>
                             <td>${r.pg}-${r.pe}-${r.pp}</td>
                             <td>${r.gf}:${r.gc}</td>
@@ -240,7 +251,7 @@ export class WorldCupModal {
                   <tr class="${isMe ? 'me' : ''}${idx < 4 ? ' qual' : ''}">
                     <td>${idx + 1}${idx < 4 ? ' ✓' : ''}</td>
                     <td>${r.groupName ?? '-'}</td>
-                    <td>${t.name}</td>
+                    <td>${renderFlagBadge(t.flagColors)}${t.name}</td>
                     <td>${r.pj}</td>
                     <td>${r.gf}:${r.gc}</td>
                     <td>${dg >= 0 ? '+' + dg : dg}</td>
@@ -266,11 +277,11 @@ export class WorldCupModal {
         <div class="wc-ko-card${isUserMatch ? ' user-ko' : ''}${done ? ' done' : ''}">
           <div class="wc-ko-lbl">${label}</div>
           <div class="wc-ko-row${m.winner === m.teamA && done ? ' win' : ''}">
-            <span>${tA ? `${tA.name}${(tA.worldCups ?? 0) > 0 ? ` ★${tA.worldCups}` : ''}` : phA}</span>
+            <span>${tA ? `${renderFlagBadge(tA.flagColors)}${tA.name}${(tA.worldCups ?? 0) > 0 ? ` ★${tA.worldCups}` : ''}` : phA}</span>
             <strong>${m.scoreA ?? '-'}</strong>
           </div>
           <div class="wc-ko-row${m.winner === m.teamB && done ? ' win' : ''}">
-            <span>${tB ? `${tB.name}${(tB.worldCups ?? 0) > 0 ? ` ★${tB.worldCups}` : ''}` : phB}</span>
+            <span>${tB ? `${renderFlagBadge(tB.flagColors)}${tB.name}${(tB.worldCups ?? 0) > 0 ? ` ★${tB.worldCups}` : ''}` : phB}</span>
             <strong>${m.scoreB ?? '-'}</strong>
           </div>
         </div>
@@ -310,44 +321,90 @@ export class WorldCupModal {
     `;
   }
 
-  /** Pantalla de Coronación Mundial + Video opcional (Google Flow) + Créditos de LAW Games */
+  /** Pantalla de Coronación Mundial: Video a pantalla completa con felicitaciones -> Créditos estilo película sobre pantalla negra! */
   private renderCoronation(st: WorldCupState): void {
     const champ = TEAMS[st.userTeamIdx];
     this.titleEl.textContent = `🏆 ¡${champ.name} CAMPEÓN DEL MUNDO!`;
-    this.subEl.textContent = 'Has conquistado la Copa Mundial de Super KO Soccer (+10 💎 Diamantes)';
+    this.subEl.textContent = 'Has conquistado la Copa Mundial de Super KO Soccer (+250 ⚽ Balones)';
     this.playBtn.textContent = '🏆 JUGAR NUEVA COPA DEL MUNDO';
 
     this.bodyEl.innerHTML = `
-      <div class="wc-coronation">
-        <div class="wc-coronation-stage">
-          <video class="wc-coronation-video" id="wc-coronation-video" autoplay loop muted playsinline>
+      <div class="wc-coronation-cinema">
+        <div class="wc-cinema-video-phase" id="wc-cinema-video-phase">
+          <div class="wc-cinema-congrats">
+            ${renderFlagBadge(champ.flagColors)}
+            <span>🏆 ¡FELICITACIONES ${champ.name}, CAMPEÓN MUNDIAL! 🏆</span>
+          </div>
+          <video class="wc-cinema-video" id="wc-coronation-video" autoplay muted playsinline>
             <source src="./assets/worldcup_coronation.mp4" type="video/mp4" />
           </video>
           <div class="wc-coronation-fallback" id="wc-coronation-fallback">
             <div class="wc-trophy-glow">🏆</div>
             <div class="wc-champ-banner">¡CAMPEÓN MUNDIAL!</div>
-            <div class="wc-champ-team">${champ.name}</div>
+            <div class="wc-champ-team">${renderFlagBadge(champ.flagColors)}${champ.name}</div>
             <div class="wc-confetti">✨ 🎉 🎆 🏆 🎆 🎉 ✨</div>
           </div>
+          <button type="button" class="wc-skip-to-credits" id="wc-to-credits-btn">🎬 VER CRÉDITOS DE PELÍCULA ▸</button>
         </div>
-        <div class="wc-credits-box">
-          <div class="wc-credits-title">CRÉDITOS OFICIALES</div>
-          <div class="wc-credit-line"><span>Creador & Director del Juego</span><strong>Walter</strong></div>
-          <div class="wc-credit-line"><span>Casa de Desarrollo</span><strong>LAW Games</strong></div>
-          <div class="wc-credit-line"><span>Producción</span><strong>Super KO Soccer · 6 vs 6 Arcade</strong></div>
-          <div class="wc-credit-thanks">¡Gracias por jugar y levantar la Copa del Mundo! ⚽🏆</div>
+
+        <div class="wc-movie-credits" id="wc-movie-credits" style="display:none;">
+          <div class="wc-movie-crawl">
+            <div class="wc-mc-logo">⚽ SUPER KO SOCCER 🏆</div>
+            <div class="wc-mc-sub">EDICIÓN COPA DEL MUNDO</div>
+            <div class="wc-mc-block">
+              <div class="wc-mc-role">CREADOR &amp; DIRECTOR DEL JUEGO</div>
+              <div class="wc-mc-name">WALTER</div>
+            </div>
+            <div class="wc-mc-block">
+              <div class="wc-mc-role">CASA DE DESARROLLO</div>
+              <div class="wc-mc-name">LAW GAMES</div>
+            </div>
+            <div class="wc-mc-block">
+              <div class="wc-mc-role">DISEÑO DE GAMEPLAY &amp; SÚPER TIROS</div>
+              <div class="wc-mc-name">WALTER · LAW GAMES</div>
+            </div>
+            <div class="wc-mc-block">
+              <div class="wc-mc-role">SELECCIÓN CAMPEONA</div>
+              <div class="wc-mc-name">${champ.name}</div>
+            </div>
+            <div class="wc-mc-thanks">¡GRACIAS POR JUGAR Y LEVANTAR LA COPA DEL MUNDO!</div>
+            <div class="wc-mc-end">— FIN —</div>
+          </div>
+          <button type="button" class="wc-replay-video-btn" id="wc-replay-video-btn">↺ Ver Video de Coronación</button>
         </div>
       </div>
     `;
 
-    // Si existe public/assets/worldcup_coronation.mp4 lo reproduce; si no, muestra la animación de trofeo!
+    const videoPhase = this.bodyEl.querySelector('#wc-cinema-video-phase') as HTMLElement | null;
+    const creditsPhase = this.bodyEl.querySelector('#wc-movie-credits') as HTMLElement | null;
     const vid = this.bodyEl.querySelector('#wc-coronation-video') as HTMLVideoElement | null;
     const fb = this.bodyEl.querySelector('#wc-coronation-fallback') as HTMLElement | null;
+    const toCreditsBtn = this.bodyEl.querySelector('#wc-to-credits-btn') as HTMLButtonElement | null;
+    const replayBtn = this.bodyEl.querySelector('#wc-replay-video-btn') as HTMLButtonElement | null;
+
+    const showCredits = () => {
+      if (videoPhase) videoPhase.style.display = 'none';
+      if (creditsPhase) creditsPhase.style.display = 'flex';
+    };
+
+    toCreditsBtn?.addEventListener('click', showCredits);
+    replayBtn?.addEventListener('click', () => {
+      if (creditsPhase) creditsPhase.style.display = 'none';
+      if (videoPhase) videoPhase.style.display = 'flex';
+      if (vid) {
+        vid.currentTime = 0;
+        vid.play().catch(() => {});
+      }
+    });
+
     if (vid && fb) {
       vid.style.display = 'none';
       vid.addEventListener('canplay', () => {
         vid.style.display = 'block';
         fb.style.display = 'none';
+      });
+      vid.addEventListener('ended', () => {
+        showCredits();
       });
       vid.addEventListener('error', () => {
         vid.style.display = 'none';

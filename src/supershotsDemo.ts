@@ -42,7 +42,14 @@ type DemoShotId =
   | 'kame'
   | 'destructodisc'
   | 'spiralbeam'
-  | 'purpleflame';
+  | 'purpleflame'
+  | 'rock'
+  | 'leaf'
+  | 'wind'
+  | 'water'
+  | 'eagle'
+  | 'mole'
+  | 'prism';
 
 interface ShotSpec {
   id: DemoShotId;
@@ -101,6 +108,62 @@ const SHOTS: ShotSpec[] = [
     short: 'Estallidos de fuego morado brotando en ráfaga desde el piso',
     detail: 'Desata una cadena de pilares de llamas púrpuras que estallan consecutivamente desde el suelo avanzando hasta la portería.',
     color: '#a855f7',
+  },
+  {
+    id: 'rock',
+    emoji: '🪨',
+    name: 'TIRO ROCA',
+    short: 'Roca gigante giratoria con grietas ardientes',
+    detail: 'Peñasco rodante con grietas de magma y escombros que aplasta defensas rumbo al arco.',
+    color: '#a8a29e',
+  },
+  {
+    id: 'leaf',
+    emoji: '🍃',
+    name: 'TIRO HOJA',
+    short: 'Torbellino verde de hojas cortantes con curva veloz',
+    detail: 'Remolino de hojas afiladas que zigzaguea suavemente hacia el arco dejando estela verde.',
+    color: '#22c55e',
+  },
+  {
+    id: 'wind',
+    emoji: '💨',
+    name: 'TIRO VIENTO',
+    short: 'Ráfaga huracanada que aleja y empuja rivales',
+    detail: 'Cono expansivo de viento que empuja y despeja a los rivales cercanos a su paso.',
+    color: '#7dd3fc',
+  },
+  {
+    id: 'water',
+    emoji: '🌊',
+    name: 'TIRO AGUA',
+    short: 'Gran oleaje marino con espuma avanzando al arco',
+    detail: 'Marejada oceánica con cresta de espuma blanca y salpicaduras arrollando hacia la portería.',
+    color: '#0ea5e9',
+  },
+  {
+    id: 'eagle',
+    emoji: '🦅',
+    name: 'TIRO ÁGUILA',
+    short: 'Águila en picada ultra veloz con estela dorada',
+    detail: 'El tiro directo más veloz del juego: águila dorada en picada supersónica hacia el arco.',
+    color: '#facc15',
+  },
+  {
+    id: 'mole',
+    emoji: '🕳️',
+    name: 'TIRO TOPO',
+    short: 'Avanza bajo tierra y levanta rivales en su camino',
+    detail: 'El balón se mete debajo del césped dejando un túnel de tierra y lanza por los aires a los defensas.',
+    color: '#b45309',
+  },
+  {
+    id: 'prism',
+    emoji: '🌈',
+    name: 'TIRO PANTALLA DE LUZ',
+    short: 'Pantalla brillante de luz multicolor arcoíris',
+    detail: 'Muro luminoso con todos los colores del arcoíris y destellos estelares deslumbrando hasta el arco.',
+    color: '#f472b6',
   },
   {
     id: 'shark',
@@ -632,11 +695,31 @@ function update(dt: number): void {
       currentShot === 'kame' ||
       currentShot === 'destructodisc' ||
       currentShot === 'spiralbeam' ||
-      currentShot === 'purpleflame'
+      currentShot === 'purpleflame' ||
+      currentShot === 'rock' ||
+      currentShot === 'leaf' ||
+      currentShot === 'wind' ||
+      currentShot === 'water' ||
+      currentShot === 'eagle' ||
+      currentShot === 'mole' ||
+      currentShot === 'prism'
     ) {
-      ball.x += (currentShot === 'spiralbeam' ? 275 : currentShot === 'purpleflame' ? 225 : 240) * dt;
-      ball.y = 132;
-      ball.z = currentShot === 'purpleflame' ? 2 : 10;
+      const spd =
+        currentShot === 'eagle'
+          ? 365
+          : currentShot === 'spiralbeam'
+            ? 275
+            : currentShot === 'rock'
+              ? 210
+              : currentShot === 'purpleflame'
+                ? 225
+                : 245;
+      ball.x += spd * dt;
+      ball.y = currentShot === 'leaf' ? 132 + Math.sin(shotTime * 11) * 14 : 132;
+      ball.z =
+        currentShot === 'purpleflame' || currentShot === 'rock' || currentShot === 'water' || currentShot === 'mole'
+          ? 2
+          : 10;
     } else if (currentShot === 'shark') {
       ball.x += 200 * dt;
       ball.y = 132 + Math.sin(shotTime * 11) * 10;
@@ -1873,7 +1956,14 @@ function drawHdSuperBall(): void {
     currentShot === 'kame' ||
     currentShot === 'destructodisc' ||
     currentShot === 'spiralbeam' ||
-    currentShot === 'purpleflame'
+    currentShot === 'purpleflame' ||
+    currentShot === 'rock' ||
+    currentShot === 'leaf' ||
+    currentShot === 'wind' ||
+    currentShot === 'water' ||
+    currentShot === 'eagle' ||
+    currentShot === 'mole' ||
+    currentShot === 'prism'
   ) {
     drawBall(
       ctx,

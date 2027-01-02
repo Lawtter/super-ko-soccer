@@ -539,15 +539,32 @@ function drawTeamCard(
       : rawCustomShot;
   const shotLabel = customShot ? SUPER_SHOT_NAMES[customShot] : team.superShotName;
 
-  // Etiqueta del Súper Tiro en cápsula Liquid Glass sutil
+  // Etiqueta del Súper Tiro en cápsula Liquid Glass sutil (tocable para rotar entre tiros comprados!)
+  const multiShots = isUser && playerProfile.getOwnedCount('supershot') > 1;
   drawLiquidGlassRect(ctx, x + 8, y + 86, w - 74, 20, 10, {
-    tint: 'rgba(15, 23, 42, 0.45)',
-    border: 'rgba(255, 255, 255, 0.16)',
+    tint: multiShots ? 'rgba(30, 58, 138, 0.56)' : 'rgba(15, 23, 42, 0.45)',
+    border: multiShots ? 'rgba(250, 204, 21, 0.52)' : 'rgba(255, 255, 255, 0.16)',
   });
   ctx.textAlign = 'center';
   ctx.fillStyle = '#fef08a';
-  ctx.font = '700 7.2px -apple-system, "Segoe UI", system-ui, sans-serif';
-  ctx.fillText(`⚡ ${shotLabel}`, x + 8 + (w - 74) / 2, y + 98.5);
+  ctx.font = '700 6.8px -apple-system, "Segoe UI", system-ui, sans-serif';
+  ctx.fillText(
+    multiShots ? `⚡ ${shotLabel} ▸` : `⚡ ${shotLabel}`,
+    x + 8 + (w - 74) / 2,
+    y + 98.5
+  );
+
+  // Indicador discreto ✨ AURA sobre el personaje si el jugador compró varias auras/skins!
+  if (isUser && playerProfile.getOwnedCount('skin') > 1) {
+    drawLiquidGlassRect(ctx, x + 10, y + 73, 48, 11, 5.5, {
+      tint: 'rgba(88, 28, 135, 0.65)',
+      border: 'rgba(216, 180, 254, 0.6)',
+    });
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#f5d0fe';
+    ctx.font = '800 5.6px -apple-system, "Segoe UI", system-ui, sans-serif';
+    ctx.fillText('✨ AURA ▸', x + 34, y + 80.5);
+  }
 
   // Botón Liquid Glass de sexo (♂ MASC / ♀ FEM) abajo-derecha de la tarjeta
   drawPillBtn(

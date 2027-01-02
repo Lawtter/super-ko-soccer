@@ -5,6 +5,7 @@ import type { LanClient, LanRoomState, OpenLanRoom } from '../net/LanClient';
 export interface LanLobbyHooks {
   onHostStartMatch: (room: LanRoomState) => void;
   onHostReturnToLobby: () => void;
+  onOpenShop?: () => void;
   onLeaveMatch: () => void;
 }
 
@@ -13,6 +14,9 @@ export class LanLobbyModal {
   private client: LanClient;
   private hooks: LanLobbyHooks;
   private rooms: OpenLanRoom[] = [];
+  private prepTimer: number | null = null;
+  private prepSeconds = 30;
+  private prepActive = false;
   private statusMsg = '';
   private statusKind: 'info' | 'ok' | 'warn' = 'info';
   private team0Index = 0;
@@ -52,9 +56,63 @@ export class LanLobbyModal {
   }
 
   public close(): void {
+    this.stopPrepTimer();
     this.postMatchInfo = null;
     this.isOpen = false;
     this.overlay.classList.remove('open');
+  }
+
+  private stopPrepTimer(): void {
+    if (this.prepTimer !== null) {
+      window.clearInterval(this.prepTimer);
+      this.prepTimer = null;
+    }
+    this.prepActive = false;
+  }
+
+  private startPrepTimerIfNeeded(hasGuest: boolean, isHost: boolean): void {
+    if (!hasGuest || this.postMatchInfo) {
+      this.stopPrepTimer();
+      return;
+    }
+    if (this.prepActive) return;
+    this.prepActive = true;
+    this.prepSeconds = 30;
+    this.prepTimer = window.setInterval(() => {
+      if (!this.isOpen || this.postMatchInfo) {
+        this.stopPrepTimer();
+        return;
+      }
+      this.prepSeconds = Math.max(0, this.prepSeconds - 1);
+      const el = this.overlay.querySelector('#lan-prep-countdown');
+      if (el) el.textContent = `${this.prepSeconds}s`;
+      if (this.prepSeconds <= 0) {
+        this.stopPrepTimer();
+        if (isHost) {
+          this.triggerHostStartMatch();
+        }
+      }
+    }, 1000);
+  }
+
+  private triggerHostStartMatch(): void {
+    const room = this.client.roomState;
+    const currentRoom: LanRoomState = {
+      code: this.client.roomCode,
+      hostName: room?.hostName || this.playerName,
+      guestName: room?.guestName || this.client.peerName,
+      team0Index: this.team0Index,
+      team0Division: this.team0Division,
+      team1Index: this.team1Index,
+      team1Division: this.team1Division,
+      pitchIndex: this.pitchIndex,
+      hostReady: false,
+      guestReady: false,
+    };
+    this.stopPrepTimer();
+    this.client.startMatch(currentRoom);
+    this.close();
+    this.hooks.onHostStartMatch(currentRoom);
   }
 
   public setRooms(rooms: OpenLanRoom[]): void {
@@ -68,6 +126,10 @@ export class LanLobbyModal {
     this.team1Index = room.team1Index;
     this.team1Division = room.team1Division;
     this.pitchIndex = room.pitchIndex;
+    if (this.client.role === 'host' && room.hostReady && room.guestReady && !this.postMatchInfo && this.isOpen) {
+      this.triggerHostStartMatch();
+      return;
+    }
     if (this.isOpen) this.render();
   }
 
@@ -204,6 +266,10 @@ export class LanLobbyModal {
     } else if (role === 'host' || role === 'guest') {
       const isHost = role === 'host';
       const hasGuest = Boolean(room?.guestName || this.client.peerName);
+      const hostReady = Boolean(room?.hostReady);
+      const guestReady = Boolean(room?.guestReady);
+      const myReady = isHost ? hostReady : guestReady;
+      this.startPrepTimerIfNeeded(hasGuest, isHost);
       const homeSide = room?.homeSide ?? 0;
       const wins = room?.seriesWins ?? [0, 0];
       const p1HomeTag = homeSide === 0 ? ' · 🏠 LOCAL' : '';
@@ -221,7 +287,11 @@ export class LanLobbyModal {
             ${isHost ? `SALA ${this.client.roomCode} · ERES JUGADOR 1` : `SALA ${this.client.roomCode} · ERES JUGADOR 2`}${seriesTag}
           </div>
           <div class="lan-peer-inline ${hasGuest ? 'ready' : ''}">
-            ${hasGuest ? '✅ 2/2 Listos en Wi-Fi' : '⏳ Esperando a J2 en Wi-Fi...'}
+            ${
+              hasGuest
+                ? `⏱️ Prep: <strong id="lan-prep-countdown">${this.prepSeconds}s</strong> · J1 ${hostReady ? '✅' : '⏳'} · J2 ${guestReady ? '✅' : '⏳'}`
+                : '⏳ Esperando a J2 en Wi-Fi...'
+            }
           </div>
         </div>
 
@@ -242,11 +312,16 @@ export class LanLobbyModal {
           </div>
           <div class="lan-actions">
             ${
-              isHost
-                ? `<button id="lan-start-btn" class="lan-btn primary" type="button" ${hasGuest ? '' : 'disabled'}>
-                    ⚽ ¡INICIAR PARTIDO 1 vs 1!
+              hasGuest
+                ? `<button id="lan-prep-shop-btn" class="lan-btn blue" type="button">🛍️ TIRO / JUGADORES</button>
+                   <button id="lan-ready-btn" class="lan-btn primary" type="button">
+                     ${myReady ? '✅ LISTO (Esperando rival)' : '⚡ ¡LISTO PARA JUGAR!'}
                    </button>`
-                : `<div class="lan-wait-host">⏳ Elige tu equipo y género (♂/♀). Esperando que ${room?.hostName || 'J1'} inicie...</div>`
+                : isHost
+                  ? `<button id="lan-start-btn" class="lan-btn primary" type="button" disabled>
+                      ⚽ ¡INICIAR PARTIDO 1 vs 1!
+                     </button>`
+                  : `<div class="lan-wait-host">⏳ Elige tu equipo y género (♂/♀)...</div>`
             }
             <button id="lan-leave-btn" class="lan-btn danger" type="button">
               ${isHost ? 'Cerrar Sala' : 'Salir'}
@@ -393,20 +468,25 @@ export class LanLobbyModal {
       this.client.joinRoom(this.manualCode, gName);
     });
 
+    this.overlay.querySelector('#lan-prep-shop-btn')?.addEventListener('click', () => {
+      this.hooks.onOpenShop?.();
+    });
+
+    this.overlay.querySelector('#lan-ready-btn')?.addEventListener('click', () => {
+      const isHost = role === 'host';
+      const nextReady = isHost ? !room?.hostReady : !room?.guestReady;
+      if (isHost) {
+        this.client.updateRoom({ hostReady: nextReady });
+        if (nextReady && room?.guestReady) {
+          this.triggerHostStartMatch();
+        }
+      } else {
+        this.client.updateRoom({ guestReady: nextReady });
+      }
+    });
+
     this.overlay.querySelector('#lan-start-btn')?.addEventListener('click', () => {
-      const currentRoom: LanRoomState = {
-        code: this.client.roomCode,
-        hostName: room?.hostName || this.playerName,
-        guestName: room?.guestName || this.client.peerName,
-        team0Index: this.team0Index,
-        team0Division: this.team0Division,
-        team1Index: this.team1Index,
-        team1Division: this.team1Division,
-        pitchIndex: this.pitchIndex,
-      };
-      this.client.startMatch(currentRoom);
-      this.close();
-      this.hooks.onHostStartMatch(currentRoom);
+      this.triggerHostStartMatch();
     });
 
     // Botones post-partido (Revancha / Cambiar equipos)

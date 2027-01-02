@@ -23,6 +23,8 @@ export interface LanRoomState {
   homeSide?: 0 | 1;
   seriesWins?: [number, number];
   matchesPlayed?: number;
+  hostReady?: boolean;
+  guestReady?: boolean;
 }
 
 export type OpenLanRoom = LanRoomState;
@@ -251,7 +253,14 @@ export class LanClient {
     this.send({ type: 'join_room', code, guestName });
   }
 
-  public updateRoom(patch: Partial<Pick<LanRoomState, 'team0Index' | 'team0Division' | 'team1Index' | 'team1Division' | 'pitchIndex'>>): void {
+  public updateRoom(
+    patch: Partial<
+      Pick<
+        LanRoomState,
+        'team0Index' | 'team0Division' | 'team1Index' | 'team1Division' | 'pitchIndex' | 'hostReady' | 'guestReady'
+      >
+    >
+  ): void {
     this.send({ type: 'update_room', ...patch });
   }
 

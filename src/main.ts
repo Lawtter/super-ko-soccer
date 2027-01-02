@@ -218,6 +218,9 @@ const lanClient = new LanClient({
 });
 
 const lanLobby = new LanLobbyModal(lanClient, {
+  onOpenShop: () => {
+    shopModal.open(selectState.userTeamIdx);
+  },
   onHostStartMatch: (room: LanRoomState) => {
     audio.confirm();
     selectState.mode = 'quick';
@@ -330,6 +333,9 @@ const worldCupModal = new WorldCupModal({
     worldCupManager.startNewCup(selectState.userTeamIdx, selectState.division);
     worldCupModal.open(true);
   },
+  onOpenShop: () => {
+    shopModal.open(worldCupManager.state?.userTeamIdx ?? selectState.userTeamIdx);
+  },
   onCloseToSelect: () => {
     screen = 'select';
   },
@@ -341,8 +347,33 @@ const btnBEl = document.querySelector<HTMLButtonElement>('.btn-retro.btn-b');
 const btnBCaptionEl = btnBEl?.parentElement?.querySelector<HTMLElement>('.btn-caption') ?? null;
 let grabMaxNotified = false;
 let slideMaxNotified = false;
+let lastObservedMatchPhase = '';
 
 function syncDribbleButtonIndicator(): void {
+  const curPhase = screen === 'match' && engine ? engine.phase : '';
+  const emoteFabWrap = document.getElementById('emote-fab-wrap');
+  emoteFabWrap?.classList.toggle('visible', screen === 'match' && Boolean(engine) && curPhase === 'playing');
+  const pracBar = document.getElementById('practice-toolbar');
+  pracBar?.classList.toggle('visible', screen === 'match' && Boolean(engine?.practiceMode) && curPhase === 'playing');
+  const missionsBtnTop = document.getElementById('btn-missions');
+  missionsBtnTop?.classList.toggle('has-claim', playerProfile.hasClaimableDailyMission());
+  // La música de fondo SOLO suena durante el partido activo (nunca en menús, tienda, copa o pausa!)
+  audio.setInMatch(
+    screen === 'match' &&
+      Boolean(engine) &&
+      !gameMenuOpen &&
+      !loadingTipOverlay?.classList.contains('open') &&
+      curPhase !== 'fulltime' &&
+      curPhase !== 'halftime' &&
+      curPhase !== 'paused'
+  );
+  audio.setHypeMode(screen === 'match' && Boolean(engine?.isHypeMode) && curPhase === 'playing');
+  if (lastObservedMatchPhase === 'playing' && curPhase !== 'playing') {
+    // Al interrumpirse el juego (gol, saque, pausa, entretiempo o fin) soltamos cualquier botón táctil pegado!
+    input.resetTouchButtons();
+  }
+  lastObservedMatchPhase = curPhase;
+
   if (screen !== 'match' || !engine || engine.phase !== 'playing') {
     if (btnAEl && btnACaptionEl) {
       btnAEl.classList.remove('dribble-ready', 'dribble-cd', 'grab-charging', 'grab-max');
@@ -415,10 +446,28 @@ function syncDribbleButtonIndicator(): void {
     }
   }
 
-  // Indicador de carga del agarre (Botón B) + aviso inconfundible al llegar al 100% (MAX)
+  // Indicador de carga del agarre (sin balón) o carga híbrida 3 niveles del Súper Tiro (con balón) en Botón B
   if (btnBEl && btnBCaptionEl) {
     const grab = engine.grabChargeState[teamIdx];
-    if (grab.active && grab.chargeTime > 0.05) {
+    const shotAim = engine.shotAimState[teamIdx];
+    if (cap?.hasBall && shotAim.active && shotAim.chargeTime > 0.12) {
+      const superFull = engine.superCharge[teamIdx] >= 100;
+      const tier = Math.min(3, Math.floor(shotAim.chargeTime / 2));
+      const pct = superFull ? 100 : Math.min(100, Math.round((shotAim.chargeTime / 6) * 100));
+      btnBEl.style.setProperty('--grab-pct', `${pct}%`);
+      if (superFull || tier >= 3) {
+        btnBEl.classList.remove('grab-charging');
+        btnBEl.classList.add('grab-max');
+        btnBCaptionEl.classList.add('grab-max-caption');
+        btnBCaptionEl.textContent = '🔥 ¡SÚPER!';
+      } else {
+        btnBEl.classList.add('grab-charging');
+        btnBEl.classList.remove('grab-max');
+        btnBCaptionEl.classList.remove('grab-max-caption');
+        btnBCaptionEl.textContent = `⚡ ${tier}/3`;
+      }
+      grabMaxNotified = false;
+    } else if (grab.active && grab.chargeTime > 0.05) {
       const ratio = Math.min(1, grab.chargeTime / 0.95);
       btnBEl.style.setProperty('--grab-pct', `${Math.round(ratio * 100)}%`);
       if (ratio >= 0.98) {
@@ -456,7 +505,18 @@ const gameMenuOverlay = document.getElementById('game-menu-modal') as HTMLElemen
 const gameMenuTitle = document.getElementById('game-menu-title') as HTMLElement | null;
 const menuBtn = document.getElementById('btn-menu') as HTMLButtonElement | null;
 const menuResumeBtn = document.getElementById('menu-resume') as HTMLButtonElement | null;
+const menuPracticeBtn = document.getElementById('menu-practice') as HTMLButtonElement | null;
 const menuHelpBtn = document.getElementById('menu-help') as HTMLButtonElement | null;
+const missionsBtnTop = document.getElementById('btn-missions') as HTMLButtonElement | null;
+const profileBtnTop = document.getElementById('btn-profile') as HTMLButtonElement | null;
+const profileOverlay = document.getElementById('profile-modal') as HTMLElement | null;
+const profileCloseBtn = document.getElementById('profile-close-btn') as HTMLButtonElement | null;
+const profileBodyEl = document.getElementById('profile-body') as HTMLElement | null;
+const missionsOverlay = document.getElementById('missions-modal') as HTMLElement | null;
+const missionsCloseBtn = document.getElementById('missions-close-btn') as HTMLButtonElement | null;
+const missionsListEl = document.getElementById('missions-list') as HTMLElement | null;
+const emoteToggleBtn = document.getElementById('btn-emote-toggle') as HTMLButtonElement | null;
+const emoteTrayEl = document.getElementById('emote-tray') as HTMLElement | null;
 const helpBtnTop = document.getElementById('btn-help') as HTMLButtonElement | null;
 const helpOverlay = document.getElementById('help-modal') as HTMLElement | null;
 const helpCloseBtn = document.getElementById('help-close-btn') as HTMLButtonElement | null;
@@ -464,6 +524,10 @@ const loadingTipOverlay = document.getElementById('loading-tip-overlay') as HTML
 const loadingTipMatchEl = document.getElementById('loading-tip-match') as HTMLElement | null;
 const loadingTipTextEl = document.getElementById('loading-tip-text') as HTMLElement | null;
 const menuMuteBtn = document.getElementById('menu-mute') as HTMLButtonElement | null;
+const audioChBgmBtn = document.getElementById('audio-ch-bgm') as HTMLButtonElement | null;
+const audioChSfxBtn = document.getElementById('audio-ch-sfx') as HTMLButtonElement | null;
+const audioChCombatBtn = document.getElementById('audio-ch-combat') as HTMLButtonElement | null;
+const audioChSuperBtn = document.getElementById('audio-ch-super') as HTMLButtonElement | null;
 const menuFsBtn = document.getElementById('menu-fullscreen') as HTMLButtonElement | null;
 const menuTouchBtn = document.getElementById('menu-touch') as HTMLButtonElement | null;
 const menuHomeBtn = document.getElementById('menu-home') as HTMLButtonElement | null;
@@ -550,6 +614,200 @@ function closeHelpModal(): void {
 helpBtnTop?.addEventListener('click', openHelpModal);
 menuHelpBtn?.addEventListener('click', openHelpModal);
 helpCloseBtn?.addEventListener('click', closeHelpModal);
+
+// --- MODO ENTRENAMIENTO LIBRE (PRÁCTICA SIN RELOJ + MINI BARRA + DUMMIES) ---
+const pracBallBtn = document.getElementById('prac-ball-btn') as HTMLButtonElement | null;
+const pracSuperBtn = document.getElementById('prac-super-btn') as HTMLButtonElement | null;
+const pracDummiesBtn = document.getElementById('prac-dummies-btn') as HTMLButtonElement | null;
+
+pracBallBtn?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  engine?.practiceGiveBall();
+});
+pracSuperBtn?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  engine?.practiceFillSuper();
+});
+pracDummiesBtn?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (!engine || !engine.practiceMode) return;
+  engine.practiceDummiesActive = !engine.practiceDummiesActive;
+  pracDummiesBtn.classList.toggle('active', engine.practiceDummiesActive);
+  pracDummiesBtn.textContent = engine.practiceDummiesActive ? '🎯 Dummies: Activos' : '🎯 Dummies: Quietos';
+  audio.blip();
+});
+
+menuPracticeBtn?.addEventListener('click', () => {
+  closeGameMenu();
+  const diffId = (DIFFICULTIES[selectState.difficultyIdx] ?? DIFFICULTIES[1]).id;
+  launchMatch(selectState.cpuTeamIdx, selectState.pitchIdx, diffId, undefined, false);
+  engine?.enablePracticeMode();
+  if (pracDummiesBtn) {
+    pracDummiesBtn.classList.remove('active');
+    pracDummiesBtn.textContent = '🎯 Dummies: Quietos';
+  }
+});
+
+// --- PERFIL DE JUGADOR, LOGOS/ESCUDOS Y RANGO COMPETITIVO ---
+const PROFILE_LOGOS = [
+  { id: 'lion', emoji: '🦁', name: 'León Dorado', bg: 'linear-gradient(135deg,#b45309,#facc15)' },
+  { id: 'eagle', emoji: '🦅', name: 'Águila Real', bg: 'linear-gradient(135deg,#1d4ed8,#38bdf8)' },
+  { id: 'dragon', emoji: '🐉', name: 'Dragón Fuego', bg: 'linear-gradient(135deg,#991b1b,#f97316)' },
+  { id: 'bolt', emoji: '⚡', name: 'Rayo Azul', bg: 'linear-gradient(135deg,#0284c7,#a5f3fc)' },
+  { id: 'crown', emoji: '👑', name: 'Corona Real', bg: 'linear-gradient(135deg,#7e22ce,#facc15)' },
+  { id: 'shark', emoji: '🦈', name: 'Tiburón Pro', bg: 'linear-gradient(135deg,#0f172a,#0ea5e9)' },
+  { id: 'phoenix', emoji: '🔥', name: 'Fénix FC', bg: 'linear-gradient(135deg,#dc2626,#fde047)' },
+  { id: 'wolf', emoji: '🐺', name: 'Lobo Alpha', bg: 'linear-gradient(135deg,#334155,#94a3b8)' },
+  { id: 'shield', emoji: '🛡️', name: 'Escudo Acero', bg: 'linear-gradient(135deg,#065f46,#34d399)' },
+  { id: 'star', emoji: '⭐', name: 'Estrella Pro', bg: 'linear-gradient(135deg,#ca8a04,#fef08a)' },
+  { id: 'target', emoji: '🎯', name: 'Francotirador', bg: 'linear-gradient(135deg,#be123c,#fb7185)' },
+  { id: 'trophy', emoji: '🏆', name: 'Campeón', bg: 'linear-gradient(135deg,#a16207,#fde047)' },
+];
+
+function renderProfileModal(): void {
+  if (!profileBodyEl) return;
+  const nick = playerProfile.getNickname();
+  const logoId = playerProfile.getLogoId();
+  const curLogo = PROFILE_LOGOS.find((l) => l.id === logoId) ?? PROFILE_LOGOS[0];
+  const rank = playerProfile.getCompetitiveRank();
+  const st = playerProfile.data.stats;
+  const club = playerProfile.getCustomTeamName();
+
+  profileBodyEl.innerHTML = `
+    <div class="profile-hero-card">
+      <div class="profile-logo-big" style="background:${curLogo.bg}">${curLogo.emoji}</div>
+      <div style="flex:1;">
+        <input id="profile-nick-input" class="profile-nick-input" type="text" maxlength="14" value="${nick}" placeholder="Tu Apodo Online" />
+        <div class="profile-rank-pill" style="color:${rank.color};">
+          <span>${rank.badge} RANGO ${rank.name}</span>
+          <span>· ${rank.points} PTS</span>
+          ${club ? `<span>· 🏟️ ${club}</span>` : ''}
+        </div>
+      </div>
+    </div>
+    <div class="profile-stats-row">
+      <div class="profile-stat-box"><strong>${st.matchesWon}</strong><span>Victorias</span></div>
+      <div class="profile-stat-box"><strong>${st.totalGoals}</strong><span>Goles</span></div>
+      <div class="profile-stat-box"><strong>${st.totalKOs}</strong><span>KOs</span></div>
+      <div class="profile-stat-box"><strong>${st.cupsWon}</strong><span>🏆 Copas</span></div>
+    </div>
+    <div style="font-size:11px;font-weight:900;color:#94a3b8;letter-spacing:0.06em;">ELIGE TU LOGO / ESCUDO DE PERFIL</div>
+    <div class="profile-logos-grid">
+      ${PROFILE_LOGOS.map(
+        (l) => `
+        <button type="button" class="profile-logo-opt${l.id === logoId ? ' active' : ''}" data-logo-id="${l.id}">
+          <span class="pl-ico">${l.emoji}</span>
+          <span>${l.name}</span>
+        </button>`
+      ).join('')}
+    </div>
+  `;
+
+  const nickEl = profileBodyEl.querySelector('#profile-nick-input') as HTMLInputElement | null;
+  nickEl?.addEventListener('change', () => {
+    playerProfile.setNickname(nickEl.value);
+    audio.blip();
+  });
+  profileBodyEl.querySelectorAll<HTMLButtonElement>('[data-logo-id]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.logoId;
+      if (!id) return;
+      playerProfile.setLogoId(id);
+      audio.confirm();
+      renderProfileModal();
+    });
+  });
+}
+
+profileBtnTop?.addEventListener('click', () => {
+  audio.blip();
+  renderProfileModal();
+  profileOverlay?.classList.add('open');
+  profileOverlay?.setAttribute('aria-hidden', 'false');
+});
+profileCloseBtn?.addEventListener('click', () => {
+  audio.blip();
+  profileOverlay?.classList.remove('open');
+  profileOverlay?.setAttribute('aria-hidden', 'true');
+});
+profileOverlay?.addEventListener('click', (e) => {
+  if (e.target === profileOverlay) {
+    profileOverlay.classList.remove('open');
+    profileOverlay.setAttribute('aria-hidden', 'true');
+  }
+});
+
+// --- MISIONES DIARIAS (SOLO ⚽ BALONES) ---
+function renderDailyMissionsModal(): void {
+  if (!missionsListEl) return;
+  const list = playerProfile.getDailyMissions();
+  missionsListEl.innerHTML = list
+    .map((m) => {
+      const pct = Math.min(100, Math.round((m.progress / m.target) * 100));
+      const ready = !m.claimed && m.progress >= m.target;
+      return `
+        <div class="mission-row">
+          <div class="mission-info">
+            <div class="mission-title">${m.title}</div>
+            <div class="mission-bar"><div class="mission-bar-fill" style="width:${pct}%"></div></div>
+            <div class="mission-prog">${m.progress} / ${m.target} · Premio: +${m.rewardCoins} ⚽ Balones</div>
+          </div>
+          <button type="button" class="mission-claim-btn" data-claim-id="${m.id}" ${ready ? '' : 'disabled'}>
+            ${m.claimed ? '✓ Listo' : ready ? `+${m.rewardCoins} ⚽` : `${pct}%`}
+          </button>
+        </div>
+      `;
+    })
+    .join('');
+  missionsListEl.querySelectorAll<HTMLButtonElement>('[data-claim-id]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.claimId as 'goals3' | 'kos4' | 'supers3';
+      const got = playerProfile.claimDailyMission(id);
+      if (got > 0) {
+        audio.confirm();
+        renderDailyMissionsModal();
+      }
+    });
+  });
+}
+
+missionsBtnTop?.addEventListener('click', () => {
+  audio.blip();
+  renderDailyMissionsModal();
+  missionsOverlay?.classList.add('open');
+  missionsOverlay?.setAttribute('aria-hidden', 'false');
+});
+missionsCloseBtn?.addEventListener('click', () => {
+  audio.blip();
+  missionsOverlay?.classList.remove('open');
+  missionsOverlay?.setAttribute('aria-hidden', 'true');
+});
+missionsOverlay?.addEventListener('click', (e) => {
+  if (e.target === missionsOverlay) {
+    missionsOverlay.classList.remove('open');
+    missionsOverlay.setAttribute('aria-hidden', 'true');
+  }
+});
+
+// --- EMOTES RÁPIDOS EN PARTIDO ---
+emoteToggleBtn?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  emoteTrayEl?.classList.toggle('open');
+  audio.blip();
+});
+emoteTrayEl?.querySelectorAll<HTMLButtonElement>('[data-emote]').forEach((btn) => {
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const txt = btn.dataset.emote ?? '🔥';
+    if (engine) {
+      const cap = engine.getUserCaptain();
+      cap.emoteText = txt;
+      cap.emoteTimer = 2.4;
+      audio.blip();
+    }
+    emoteTrayEl.classList.remove('open');
+  });
+});
 helpOverlay?.addEventListener('click', (e) => {
   if (e.target === helpOverlay) closeHelpModal();
 });
@@ -570,9 +828,18 @@ function refreshGameMenuLabels(): void {
   }
   if (menuMuteBtn) {
     menuMuteBtn.innerHTML = audio.muted
-      ? `${ICO_VOL_OFF}<span>Sonido: Silenciado</span>`
-      : `${ICO_VOL_ON}<span>Sonido: Activo</span>`;
+      ? `${ICO_VOL_OFF}<span>Sonido General: Silenciado</span>`
+      : `${ICO_VOL_ON}<span>Sonido General: Activo</span>`;
   }
+  const syncChBtn = (btn: HTMLButtonElement | null, label: string, on: boolean) => {
+    if (!btn) return;
+    btn.classList.toggle('active', on && !audio.muted);
+    btn.textContent = `${label}: ${on ? 'ON' : 'OFF'}`;
+  };
+  syncChBtn(audioChBgmBtn, '🎵 Música', audio.channels.bgm);
+  syncChBtn(audioChSfxBtn, '🔔 Efectos', audio.channels.sfx);
+  syncChBtn(audioChCombatBtn, '💥 Golpes', audio.channels.combat);
+  syncChBtn(audioChSuperBtn, '⚡ Súper Tiros', audio.channels.superShots);
   if (menuFsBtn) {
     menuFsBtn.innerHTML = `${ICO_FS}<span>${
       document.fullscreenElement ? 'Salir de pantalla completa' : 'Pantalla completa'
@@ -669,6 +936,25 @@ menuMuteBtn?.addEventListener('click', () => {
   audio.toggleMute();
   refreshGameMenuLabels();
 });
+audioChBgmBtn?.addEventListener('click', () => {
+  audio.setChannel('bgm', !audio.channels.bgm);
+  refreshGameMenuLabels();
+});
+audioChSfxBtn?.addEventListener('click', () => {
+  audio.setChannel('sfx', !audio.channels.sfx);
+  audio.blip();
+  refreshGameMenuLabels();
+});
+audioChCombatBtn?.addEventListener('click', () => {
+  audio.setChannel('combat', !audio.channels.combat);
+  audio.tackle();
+  refreshGameMenuLabels();
+});
+audioChSuperBtn?.addEventListener('click', () => {
+  audio.setChannel('superShots', !audio.channels.superShots);
+  audio.blip();
+  refreshGameMenuLabels();
+});
 
 function enterFullscreen(): void {
   const docEl = document.documentElement as HTMLElement & {
@@ -740,6 +1026,23 @@ canvas.addEventListener('pointerdown', (e) => {
   }
 
   if (screen === 'match' && engine && engine.phase === 'playing') {
+    // Nunca seleccionar aliados si el toque cayó sobre la cruceta táctil o los botones de acción!
+    const touchRoot = document.getElementById('touch-controls');
+    if (touchRoot?.classList.contains('visible')) {
+      const pads = touchRoot.querySelectorAll<HTMLElement>('#touch-dpad, .action-pad');
+      for (const pad of pads) {
+        const pr = pad.getBoundingClientRect();
+        if (
+          pr.width > 0 &&
+          e.clientX >= pr.left - 18 &&
+          e.clientX <= pr.right + 18 &&
+          e.clientY >= pr.top - 18 &&
+          e.clientY <= pr.bottom + 18
+        ) {
+          return;
+        }
+      }
+    }
     // Toques en el campo (por encima de la barra HUD inferior) para seleccionar un aliado y mandarlo a una posición!
     if (cy < GAME_CONFIG.CANVAS_H - 36) {
       const worldX = cx + engine.camX;
@@ -774,6 +1077,20 @@ canvas.addEventListener('pointerdown', (e) => {
         playerProfile.setAvatarGender(selectState.division);
         audio.blip();
         return;
+      }
+      // Cápsula de SÚPER TIRO dentro de TU EQUIPO (x: 24..136, y: 108..136) -> rota entre tiros comprados!
+      if (cx >= 24 && cx <= 18 + cardW - 66 && cy >= 108 && cy <= 136) {
+        if (playerProfile.cycleOwnedSuperShot(selectState.division)) {
+          audio.confirm();
+          return;
+        }
+      }
+      // Avatar / botón ✨ AURA dentro de TU EQUIPO (x: 22..80, y: 48..108) -> rota entre auras/skins compradas!
+      if (cx >= 22 && cx <= 80 && cy >= 48 && cy <= 108) {
+        if (playerProfile.cycleOwnedAura()) {
+          audio.confirm();
+          return;
+        }
       }
       // Botón ♂/♀ abajo-derecha DENTRO de la tarjeta RIVAL CPU (x: rightCardX+122..rightCardX+188, y: 108..136)
       if (
@@ -883,7 +1200,11 @@ function launchMatch(
   wifiPauseRemainingSec = 0;
   wifiNoPauseBannerTimer = 0;
   updateWifiPausePill();
-  const uTeam = TEAMS[selectState.userTeamIdx];
+  const rawUTeam = TEAMS[selectState.userTeamIdx];
+  const customClub = playerProfile.getCustomTeamName();
+  const uTeam = customClub
+    ? { ...rawUTeam, name: customClub, code: customClub.replace(/\s+/g, '').slice(0, 3).toUpperCase() }
+    : rawUTeam;
   const cTeam = TEAMS[cpuIdx];
   const tactic = TACTICS[selectState.tacticIdx].id;
   const pitch = PITCHES[pitchIdx] ?? PITCHES[0];
@@ -901,6 +1222,9 @@ function launchMatch(
   );
   engine.allowDraw = allowDraw;
   if (cupLabel) {
+    const lowLbl = cupLabel.toLowerCase();
+    engine.cpuFortifiedSuper =
+      lowLbl.includes('semi') || (lowLbl.includes('final') && !lowLbl.includes('cuartos') && !lowLbl.includes('octavos'));
     engine.banner = {
       text: `🏆 ${cupLabel}`,
       subtext: `${uTeam.name} vs ${cTeam.name} · ${pitch.name}`,
@@ -1176,7 +1500,8 @@ function update(dt: number): void {
           engine.score[0],
           engine.koCount[0],
           won,
-          wonCup
+          wonCup,
+          engine.superShotsFired[0]
         );
         if (wonCup) {
           audio.cupChampion();
@@ -1286,7 +1611,8 @@ function render(): void {
       activeEngine.activeRocks,
       activeEngine.activeSandPits,
       activeEngine.activePuddles,
-      activeEngine.stormLightning
+      activeEngine.stormLightning,
+      activeEngine.isHypeMode
     );
 
     drawMeteorCraters(ctx, activeEngine.meteorCraters, camX, camY);
@@ -1357,6 +1683,8 @@ function render(): void {
       const isP2Cap = activeEngine.p2Controlled && p.teamIndex === 1 && p.isCaptain;
       const aimState = p.isCaptain && p.hasBall ? activeEngine.shotAimState[p.teamIndex] : null;
       const passAimState = p.isCaptain && p.hasBall ? activeEngine.passAimState[p.teamIndex] : null;
+      const slideAimState = p.isCaptain && !p.hasBall ? activeEngine.slideChargeState[p.teamIndex] : null;
+      const grabAimState = p.isCaptain && !p.hasBall ? activeEngine.grabChargeState[p.teamIndex] : null;
       const aimArrow =
         aimState && aimState.active
           ? {
@@ -1374,7 +1702,23 @@ function render(): void {
                 chargePulse: passAimState.holdTime,
                 mode: 'pass' as const,
               }
-            : undefined;
+            : slideAimState && slideAimState.active && slideAimState.chargeTime > 0.08
+              ? {
+                  dx: slideAimState.dx,
+                  dy: slideAimState.dy,
+                  superReady: slideAimState.chargeTime >= 0.93,
+                  chargePulse: slideAimState.chargeTime,
+                  mode: 'slide' as const,
+                }
+              : grabAimState && grabAimState.active && grabAimState.chargeTime > 0.08
+                ? {
+                    dx: grabAimState.dx,
+                    dy: grabAimState.dy,
+                    superReady: grabAimState.chargeTime >= 0.93,
+                    chargePulse: grabAimState.chargeTime,
+                    mode: 'grab' as const,
+                  }
+                : undefined;
       return {
         y: p.y,
         draw: () =>
@@ -1397,8 +1741,7 @@ function render(): void {
       y: activeEngine.ball.y + 0.5,
       draw: () => drawBall(ctx, activeEngine.ball, camX, camY),
     });
-    if (activeEngine.fieldTornado) {
-      const tor = activeEngine.fieldTornado;
+    for (const tor of activeEngine.fieldTornados) {
       items.push({
         y: tor.y + 1,
         draw: () => drawFieldTornado(ctx, tor, camX, camY),
